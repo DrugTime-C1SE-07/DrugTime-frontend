@@ -14,6 +14,7 @@ import '../scene/greeting_name.dart';
 import '../scene/home_pet_signals.dart';
 import '../scene/living_banner.dart';
 import '../home_screen.dart' show HomeLayout, HomeScrollArea;
+import '../widgets/home_dose_timeline.dart' show PressScale;
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -273,7 +274,8 @@ class _Shortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Material(
+        child: PressScale(
+            child: Material(
           color: Colors.white,
           elevation: 1,
           shadowColor: const Color(0x591C2024),
@@ -308,7 +310,7 @@ class _Shortcut extends StatelessWidget {
               ),
             ),
           ),
-        ),
+        )),
       );
 }
 

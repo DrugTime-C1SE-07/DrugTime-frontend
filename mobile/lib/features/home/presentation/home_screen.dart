@@ -329,34 +329,36 @@ class _Shortcut extends StatelessWidget {
   final IconData? icon;
   final String? image;
   @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        elevation: 2,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-              child: Column(children: [
-                Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                        color: const Color(0xFFFFF0DF),
-                        borderRadius: BorderRadius.circular(12)),
-                    child: image == null
-                        ? icon == LucideIcons.pill
-                            ? const _OrangePill()
-                            : Icon(icon, color: AppColors.brand, size: 30)
-                        : Image.asset(image!, fit: BoxFit.contain)),
-                const SizedBox(height: 4),
-                Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15))
-              ]),
-            )),
+  Widget build(BuildContext context) => PressScale(
+        child: Material(
+          color: Colors.white,
+          elevation: 2,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                child: Column(children: [
+                  Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                          color: const Color(0xFFFFF0DF),
+                          borderRadius: BorderRadius.circular(12)),
+                      child: image == null
+                          ? icon == LucideIcons.pill
+                              ? const _OrangePill()
+                              : Icon(icon, color: AppColors.brand, size: 30)
+                          : Image.asset(image!, fit: BoxFit.contain)),
+                  const SizedBox(height: 4),
+                  Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 15))
+                ]),
+              )),
+        ),
       );
 }
 
