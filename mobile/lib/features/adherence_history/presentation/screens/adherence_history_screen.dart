@@ -8,6 +8,7 @@ import '../../domain/entities/adherence_history.dart';
 import '../state/adherence_history_controller.dart';
 import '../utils/adherence_history_format.dart';
 import '../widgets/dose_history_tile.dart';
+import '../widgets/directional_swipe.dart';
 import '../widgets/dose_timeline_rail.dart';
 import '../widgets/history_week_selector.dart';
 import '../widgets/history_motion.dart';
@@ -232,7 +233,24 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
     }
   }
 
-  /// Swipe on the dose list: left → next day, right → previous day. `selectDay` ignores
+  /// Day swipe over the whole content below the header. It only claims a direction it can
+  /// act on (no later day than today, date mode, access not removed); otherwise the swipe
+  /// falls through to the tab switcher instead of being swallowed.
+  Widget _daySwipe(AdherenceHistoryController c,
+          {Key? key, required Widget child}) =>
+      DirectionalSwipe(
+        key: key,
+        allows: (dir) =>
+            c.mode == HistoryMode.date &&
+            c.error?.removesAccess != true &&
+            (dir < 0 || c.selectedDay.isBefore(c.today)),
+        onStart: (_) => _drag = 0,
+        onUpdate: (d) => _drag += d.primaryDelta ?? 0,
+        onEnd: _swipeDay,
+        child: child,
+      );
+
+  /// Swipe on the content: left → next day, right → previous day. `selectDay` ignores
   /// future days, so a left swipe on today changes nothing (and does not buzz).
   void _swipeDay(DragEndDetails details) {
     final c = _controller!;
@@ -371,79 +389,95 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
                     ),
                   ]),
                 ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      HistoryWeekSelector(controller: c),
-                      const SizedBox(height: 8),
-                      if (c.loading || c.error != null)
-                        HistoryLoadState(controller: c, onRetry: widget.onRetry)
-                      else if (c.history?.mode == HistoryMode.date) ...[
-                        HistoryEntrance(
-                          key: ValueKey((c, c.contentRevision, 'overview')),
-                          offset: entranceOffset,
-                          child: ReminderDayOverview(
-                              day: c.selectedDay, today: c.today, group: group),
-                        ),
-                        const SizedBox(height: 10),
-                        GestureDetector(
-                          key: const Key('history-day-swipe'),
-                          behavior: HitTestBehavior.translucent,
-                          onHorizontalDragStart: (_) => _drag = 0,
-                          onHorizontalDragUpdate: (d) =>
-                              _drag += d.primaryDelta ?? 0,
-                          onHorizontalDragEnd: _swipeDay,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (doses.isEmpty) const HistoryEmpty(),
-                              for (final section in sections.entries)
-                                HistoryEntrance(
-                                  key: ValueKey(
-                                      (c, c.contentRevision, section.key)),
-                                  index: ++sectionIndex,
-                                  offset: entranceOffset,
-                                  child: Container(
-                                    key: ValueKey(section.key),
-                                    margin: const EdgeInsets.only(bottom: 10),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        _ReminderPeriodHeader(
-                                          title: section.key,
-                                          doses: section.value,
-                                          isConfirmed: c.isHomeConfirmed,
-                                        ),
-                                        const SizedBox(height: 6),
-                                        for (final (i, dose)
-                                            in section.value.indexed) ...[
-                                          if (dose == nowBefore)
-                                            NowMarker(now: now),
-                                          _railedTile(
-                                            c: c,
-                                            dose: dose,
-                                            now: now,
-                                            asOf: asOf,
-                                            first: i == 0,
-                                            last: i == section.value.length - 1,
+                SliverToBoxAdapter(
+                  child: _daySwipe(
+                    c,
+                    key: const Key('history-day-swipe-area'),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            HistoryWeekSelector(controller: c),
+                            const SizedBox(height: 8),
+                            if (c.loading || c.error != null)
+                              HistoryLoadState(
+                                  controller: c, onRetry: widget.onRetry)
+                            else if (c.history?.mode == HistoryMode.date) ...[
+                              HistoryEntrance(
+                                key: ValueKey(
+                                    (c, c.contentRevision, 'overview')),
+                                offset: entranceOffset,
+                                child: ReminderDayOverview(
+                                    day: c.selectedDay,
+                                    today: c.today,
+                                    group: group),
+                              ),
+                              const SizedBox(height: 10),
+                              KeyedSubtree(
+                                key: const Key('history-day-swipe'),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (doses.isEmpty) const HistoryEmpty(),
+                                    for (final section in sections.entries)
+                                      HistoryEntrance(
+                                        key: ValueKey((
+                                          c,
+                                          c.contentRevision,
+                                          section.key
+                                        )),
+                                        index: ++sectionIndex,
+                                        offset: entranceOffset,
+                                        child: Container(
+                                          key: ValueKey(section.key),
+                                          margin:
+                                              const EdgeInsets.only(bottom: 10),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              _ReminderPeriodHeader(
+                                                title: section.key,
+                                                doses: section.value,
+                                                isConfirmed: c.isHomeConfirmed,
+                                              ),
+                                              const SizedBox(height: 6),
+                                              for (final (i, dose)
+                                                  in section.value.indexed) ...[
+                                                if (dose == nowBefore)
+                                                  NowMarker(now: now),
+                                                _railedTile(
+                                                  c: c,
+                                                  dose: dose,
+                                                  now: now,
+                                                  asOf: asOf,
+                                                  first: i == 0,
+                                                  last: i ==
+                                                      section.value.length - 1,
+                                                ),
+                                                if (nowAfterLast &&
+                                                    dose == doses.last)
+                                                  NowMarker(now: now),
+                                              ],
+                                            ],
                                           ),
-                                          if (nowAfterLast &&
-                                              dose == doses.last)
-                                            NowMarker(now: now),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
+                              ),
                             ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.xxl),
-                    ]),
+                            const SizedBox(height: AppSpacing.xxl),
+                          ]),
+                    ),
                   ),
+                ),
+                // khoảng trống dưới danh sách ngắn cũng vuốt đổi ngày, không lọt sang vuốt tab
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _daySwipe(c, child: const SizedBox()),
                 ),
               ],
             ),
