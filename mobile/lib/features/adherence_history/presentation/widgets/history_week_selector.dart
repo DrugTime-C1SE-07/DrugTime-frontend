@@ -6,6 +6,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../state/adherence_history_controller.dart';
 import '../utils/adherence_history_format.dart';
 import '../utils/reminder_palette.dart';
+import 'directional_swipe.dart';
 import 'history_motion.dart';
 
 class HistoryWeekSelector extends StatefulWidget {
@@ -262,12 +263,13 @@ class _HistoryWeekSelectorState extends State<HistoryWeekSelector> {
         ),
       );
       if (overflows) return card;
-      return GestureDetector(
+      return DirectionalSwipe(
         key: const Key('history-week-swipe'),
-        behavior: HitTestBehavior.translucent,
-        onHorizontalDragStart: (_) => _drag = 0,
-        onHorizontalDragUpdate: (d) => _drag += d.primaryDelta ?? 0,
-        onHorizontalDragEnd: _swipeWeek,
+        // tuần chứa hôm nay không tiến được: nhường cú vuốt trái cho lớp ngoài
+        allows: (dir) => dir < 0 || !days.contains(c.today),
+        onStart: (_) => _drag = 0,
+        onUpdate: (d) => _drag += d.primaryDelta ?? 0,
+        onEnd: _swipeWeek,
         child: card,
       );
     });
