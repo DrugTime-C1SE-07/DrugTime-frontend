@@ -97,4 +97,34 @@ class PatientMonitorRepository {
     }
     return json;
   }
+
+  Future<List<DrugCatalogItem>> searchCatalog(
+    String patientId,
+    String query, {
+    int limit = 20,
+  }) async {
+    final q = query.trim();
+    if (q.isEmpty) return const [];
+    final json = await api.getJson(
+      '/patients/$patientId/catalog/medications',
+      query: {'q': q, 'limit': '$limit'},
+    );
+    return MedicationApiMapper.catalogListFromJson(json);
+  }
+
+  Future<DrugCatalogDetail> catalogDetail(
+      String patientId, String catalogId) async {
+    final json = await api.getJson(
+      '/patients/$patientId/catalog/medications/${Uri.encodeComponent(catalogId)}',
+    ) as Map<String, dynamic>;
+    return MedicationApiMapper.catalogDetailFromJson(json);
+  }
+
+  Future<Medication> medicationDetail(
+      String patientId, String medicationId) async {
+    final json = await api.getJson(
+      '/patients/$patientId/medications/${Uri.encodeComponent(medicationId)}',
+    ) as Map<String, dynamic>;
+    return MedicationApiMapper.medicationFromJson(json);
+  }
 }

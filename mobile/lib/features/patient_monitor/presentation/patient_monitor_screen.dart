@@ -14,6 +14,9 @@ import '../../meal_suggestion/presentation/state/dietary_session.dart';
 import '../../meal_suggestion/presentation/state/meal_choice_controller.dart';
 import '../../meal_suggestion/presentation/state/meal_plan_controller.dart';
 import '../../meal_suggestion/presentation/state/meal_plan_scope.dart';
+import '../../medication/domain/entities/medication.dart';
+import '../../medication/presentation/widgets/drug_catalog_sheet.dart';
+import '../../medication/presentation/widgets/drug_info_sheet.dart';
 import '../../patient_dose_reminders/data/patient_dose_reminder_repository.dart';
 import '../domain/monitor_digest.dart';
 import '../domain/monitor_models.dart';
@@ -83,6 +86,8 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
   Timer? _ticker;
   _PatientMealHost? _mealHost;
   PatientMonitorController? _observedController;
+  bool _lookupModalOpen = false;
+  ModalRoute<Object?>? _ownRoute;
 
   /// Tên cuối cùng đã biết, để màn R8 vẫn gọi đúng tên sau khi danh sách bị thu hồi.
   String _lastName = '';
@@ -101,12 +106,13 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _ownRoute = ModalRoute.of(context);
     final next = _controller;
     if (!identical(_observedController, next)) {
-      _observedController?.removeListener(_syncMealHostAccess);
+      _observedController?.removeListener(_onControllerChanged);
       _observedController = next;
-      _observedController?.addListener(_syncMealHostAccess);
-      _syncMealHostAccess();
+      _observedController?.addListener(_onControllerChanged);
+      _onControllerChanged();
     }
   }
 
@@ -120,10 +126,26 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
 
   @override
   void dispose() {
-    _observedController?.removeListener(_syncMealHostAccess);
+    _observedController?.removeListener(_onControllerChanged);
     _clearMealHost();
     _ticker?.cancel();
     super.dispose();
+  }
+
+  void _onControllerChanged() {
+    _syncMealHostAccess();
+    final c = _observedController;
+    final valid = c != null &&
+        c.ready &&
+        !c.denied &&
+        c.patientId == widget.patientId;
+    if (!valid && _lookupModalOpen && mounted) {
+      _lookupModalOpen = false;
+      final route = _ownRoute ?? ModalRoute.of(context);
+      if (route != null && !route.isCurrent) {
+        Navigator.of(context).popUntil((r) => identical(r, route) || r.isFirst);
+      }
+    }
   }
 
   void _syncMealHostAccess() {
@@ -579,7 +601,71 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
             ...((m as Map)['warnings'] as List? ?? const [])
         ].length,
         onOpenInteractions: () => _open('interactions'),
+        onTapMedication: (med) => _openMedicationDetail(controller, med),
+        onOpenLookup: () => _openCatalogLookup(controller),
       );
+
+  Future<void> _openMedicationDetail(
+    PatientMonitorController controller,
+    Medication medication,
+  ) async {
+    if (!controller.ready ||
+        controller.denied ||
+        controller.patientId != widget.patientId) {
+      return;
+    }
+    _ownRoute = ModalRoute.of(context);
+    _lookupModalOpen = true;
+    try {
+      await showMedicationInfoSheet(
+        context,
+        medication,
+        load: () => controller.loadPatientCatalogDetail(medication.catalogId),
+      );
+    } finally {
+      _lookupModalOpen = false;
+    }
+  }
+
+  Future<void> _openCatalogLookup(PatientMonitorController controller) async {
+    if (!controller.ready ||
+        controller.denied ||
+        controller.patientId != widget.patientId) {
+      return;
+    }
+    _ownRoute = ModalRoute.of(context);
+    _lookupModalOpen = true;
+    DrugCatalogItem? picked;
+    try {
+      picked = await showDrugCatalogSheet(
+        context,
+        search: controller.searchPatientCatalog,
+        isInUse: (id) =>
+            controller.snapshot?.medications.any((m) => m.catalogId == id) ??
+            false,
+      );
+    } finally {
+      _lookupModalOpen = false;
+    }
+    if (picked == null ||
+        !mounted ||
+        !controller.ready ||
+        controller.denied ||
+        controller.patientId != widget.patientId) {
+      return;
+    }
+    final selected = picked;
+    _lookupModalOpen = true;
+    try {
+      await showDrugInfoSheet(
+        context,
+        selected,
+        load: () => controller.loadPatientCatalogDetail(selected.id),
+      );
+    } finally {
+      _lookupModalOpen = false;
+    }
+  }
 
   List<Widget> _interactions(PatientMonitorController controller) {
     final drugs = controller.interactions, food = controller.food;
