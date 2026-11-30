@@ -285,4 +285,84 @@ void main() {
     expect(tester.getRect(find.text('Dumi AI')), shortcut);
     expect(tester.takeException(), isNull);
   });
+
+  group('adhoc-20261130-client-data-cache', () {
+    Finder skeleton() => find.byWidgetPredicate((widget) =>
+        widget is Semantics && widget.properties.label == 'Đang tải trang chủ');
+
+    Future<ValueNotifier<bool>> showSwitchable(
+        WidgetTester tester, ProfileController controller) async {
+      final active = ValueNotifier(true);
+      addTearDown(active.dispose);
+      await tester.pumpWidget(ProfileScope(
+        controller: controller,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: active,
+              builder: (_, on, __) =>
+                  HomeScreen(active: on, onFamily: () {}, onSchedule: () {}),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return active;
+    }
+
+    testWidgets('first visit shows skeleton (AC4)', (tester) async {
+      final repo = FakeProfileRepository()
+        ..pendingRead = Completer<HealthProfile>();
+      final controller = ProfileController(repo);
+      addTearDown(controller.dispose);
+      await showHome(tester, controller);
+      expect(skeleton(), findsOneWidget);
+      repo.pendingRead!.complete(repo.value);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+        'returning to Home keeps name, no skeleton, refetches once (AC1)',
+        (tester) async {
+      final repo = FakeProfileRepository();
+      final controller = ProfileController(repo);
+      addTearDown(controller.dispose);
+      final active = await showSwitchable(tester, controller);
+      expect(find.textContaining(', Mai'), findsOneWidget);
+      final reads = repo.reads;
+
+      active.value = false;
+      await tester.pump();
+      repo.pendingRead = Completer<HealthProfile>();
+      active.value = true;
+      await tester.pump();
+      await tester.pump();
+
+      expect(controller.loading, isTrue);
+      expect(skeleton(), findsNothing);
+      expect(find.textContaining(', Mai'), findsOneWidget);
+      expect(repo.reads, reads + 1);
+      repo.pendingRead!.complete(const HealthProfile(fullName: 'Lan Mới'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(', Mới'), findsOneWidget);
+    });
+
+    testWidgets('failed refresh keeps name and shows stale notice (AC12)',
+        (tester) async {
+      final repo = FakeProfileRepository();
+      final controller = ProfileController(repo);
+      addTearDown(controller.dispose);
+      final active = await showSwitchable(tester, controller);
+
+      active.value = false;
+      await tester.pump();
+      repo.fetchFailure = const ProfileFailure(ProfileFailureKind.network);
+      active.value = true;
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(', Mai'), findsOneWidget);
+      expect(find.byKey(const Key('stale-data-notice')), findsOneWidget);
+      expect(find.text('Tải lại hồ sơ'), findsNothing);
+    });
+  });
 }

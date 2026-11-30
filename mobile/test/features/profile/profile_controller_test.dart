@@ -134,4 +134,52 @@ void main() {
     repo.pendingRead!.complete(repo.value);
     await pending;
   });
+
+  group('adhoc-20261130-client-data-cache', () {
+    test('reload keeps profile while loading (AC1)', () async {
+      await c.load();
+      repo.pendingRead = Completer();
+      final reload = c.load();
+      expect(c.loading, isTrue);
+      expect(c.profile, isNotNull);
+      repo.pendingRead!.complete(repo.value);
+      await reload;
+      expect(c.profile, isNotNull);
+      expect(c.stale, isFalse);
+    });
+    test('network failure keeps profile and marks stale (AC12)', () async {
+      await c.load();
+      repo.fetchFailure = const ProfileFailure(ProfileFailureKind.network);
+      await c.load();
+      expect(c.profile, isNotNull);
+      expect(c.denied, isFalse);
+      expect(c.stale, isTrue);
+    });
+    test('forbidden reload clears profile and is not stale (AC5)', () async {
+      await c.load();
+      repo.fetchFailure = const ProfileFailure(ProfileFailureKind.forbidden);
+      await c.load();
+      expect(c.profile, isNull);
+      expect(c.denied, isTrue);
+      expect(c.stale, isFalse);
+    });
+    test('failed save keeps real error and is not stale', () async {
+      await c.load();
+      repo.writeFailure = const ProfileFailure(ProfileFailureKind.network);
+      expect(await c.update(draft), isFalse);
+      expect(c.error, isNotNull);
+      expect(c.profile, isNotNull);
+      expect(c.stale, isFalse);
+    });
+    test('failed save after a stale reload clears stale', () async {
+      await c.load();
+      repo.fetchFailure = const ProfileFailure(ProfileFailureKind.network);
+      await c.load();
+      expect(c.stale, isTrue);
+      repo.fetchFailure = null;
+      repo.writeFailure = const ProfileFailure(ProfileFailureKind.network);
+      expect(await c.update(draft), isFalse);
+      expect(c.stale, isFalse);
+    });
+  });
 }

@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../app/router.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/utils/app_assets.dart';
+import '../../../shared/widgets/stale_data_notice.dart';
 import '../../profile/presentation/state/profile_controller.dart';
 import '../../profile/presentation/widgets/profile_notices.dart';
 import '../../adherence_history/presentation/utils/adherence_history_format.dart';
@@ -111,9 +112,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final profile = ProfileScope.of(context);
-    final loading = !_started || profile.loading;
-    final name =
-        profile.error == null ? profile.profile?.fullName?.trim() : null;
+    // Đã có hồ sơ thì giữ hiện trong lúc tải lại; chỉ lần đầu mới có placeholder.
+    final loading = !_started || (profile.loading && profile.profile == null);
+    final name = profile.error == null || profile.stale
+        ? profile.profile?.fullName?.trim()
+        : null;
     final schedule = HomeScheduleScope.maybeOf(context);
     final now = _now();
     final signals = HomePetSignals.from(schedule, now);
@@ -155,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       signals: signals,
       active: widget.active,
       height: HomeLayout.bannerHeight,
-      showPet: !loading && profile.error == null,
+      showPet: !loading && (profile.error == null || profile.stale),
       sheetColor: _sheet,
       title: (context, ink, at) => loading
           ? const _Placeholder(width: 220, height: 30)
@@ -223,8 +226,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               key: const Key('home-dose-list'),
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
               children: [
-                if (profile.error != null) const ProfileNotices(),
-                if (loading || schedule?.loading == true)
+                if (profile.error != null && !profile.stale)
+                  const ProfileNotices(),
+                if (profile.stale || schedule?.stale == true)
+                  StaleDataNotice(onRetry: _load),
+                if (loading ||
+                    (schedule?.loading == true && schedule?.day == null))
                   Semantics(
                       label: 'Đang tải trang chủ',
                       child: const Column(children: [

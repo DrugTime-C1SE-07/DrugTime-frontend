@@ -1,3 +1,4 @@
+import 'package:drugtime_mobile/core/api/api_exception.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drugtime_mobile/features/adherence_history/data/models/adherence_history_api_mapper.dart';
 import 'package:drugtime_mobile/features/adherence_history/domain/entities/adherence_history.dart';
@@ -221,5 +222,80 @@ void main() {
     repo.failure = null;
     await c.load();
     expect(c.history, isNotNull);
+  });
+
+  group('adhoc-20261130-client-data-cache', () {
+    test('refresh keeps history and does not set loading (AC2)', () async {
+      await c.load();
+      final before = c.history;
+      repo.delayed = true;
+      final refresh = c.refresh();
+      expect(c.loading, isFalse);
+      expect(c.history, same(before));
+      repo.pending.single
+          .complete(AdherenceHistoryApiMapper.parse(historyFixture()));
+      await refresh;
+      expect(c.history, isNotNull);
+      expect(c.history, isNot(same(before)));
+      expect(repo.calls.length, 2);
+      expect(c.stale, isFalse);
+    });
+    for (final error in [
+      const HistoryFailure(HistoryFailureKind.forbidden),
+      const ApiException('denied', statusCode: 403),
+    ]) {
+      test('refresh ${error.runtimeType} forbidden clears history (AC5)',
+          () async {
+        await c.load();
+        repo.failure = error;
+        await c.refresh();
+        expect(c.history, isNull);
+        expect(c.error?.removesAccess, isTrue);
+        expect(c.stale, isFalse);
+      });
+    }
+    test('refresh network failure keeps history and marks stale (AC12)',
+        () async {
+      await c.load();
+      repo.failure = const HistoryFailure(HistoryFailureKind.network);
+      await c.refresh();
+      expect(c.history, isNotNull);
+      expect(c.error, isNull);
+      expect(c.stale, isTrue);
+      repo.failure = null;
+      await c.refresh();
+      expect(c.stale, isFalse);
+    });
+    test('refresh without data behaves like load (AC4)', () async {
+      repo.delayed = true;
+      final first = c.refresh();
+      expect(c.loading, isTrue);
+      repo.pending.single
+          .complete(AdherenceHistoryApiMapper.parse(historyFixture()));
+      await first;
+      expect(c.history, isNotNull);
+    });
+    test('refresh result after revoke is ignored (AC5)', () async {
+      await c.load();
+      repo.delayed = true;
+      final refresh = c.refresh();
+      c.revoke();
+      repo.pending.single
+          .complete(AdherenceHistoryApiMapper.parse(historyFixture()));
+      await refresh;
+      expect(c.history, isNull);
+      expect(c.error?.kind, HistoryFailureKind.consent);
+    });
+    test('refresh result after patient switch is ignored (AC6)', () async {
+      await c.load();
+      repo.delayed = true;
+      final refresh = c.refresh();
+      c.setPatient('two');
+      expect(c.history, isNull);
+      repo.pending.single
+          .complete(AdherenceHistoryApiMapper.parse(historyFixture()));
+      await refresh;
+      expect(c.history, isNull);
+    });
   });
 }
