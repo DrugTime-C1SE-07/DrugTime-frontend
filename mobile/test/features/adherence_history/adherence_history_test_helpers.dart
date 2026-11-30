@@ -142,7 +142,8 @@ Future<AdherenceHistoryController> pumpHistory(
     double scale = 1,
     bool reducedMotion = false,
     DateTime Function()? clock,
-    EdgeInsets safeInsets = EdgeInsets.zero}) async {
+    EdgeInsets safeInsets = EdgeInsets.zero,
+    Widget Function(Widget screen)? wrap}) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -160,7 +161,9 @@ Future<AdherenceHistoryController> pumpHistory(
                   padding: safeInsets,
                   viewPadding: safeInsets),
               child: child!),
-          home: Scaffold(body: AdherenceHistoryScreen(clock: clock ?? () => historyNow)))));
+          home: Scaffold(
+              body: (wrap ?? (screen) => screen)(
+                  AdherenceHistoryScreen(clock: clock ?? () => historyNow))))));
   await tester.pumpAndSettle();
   return controller;
 }
