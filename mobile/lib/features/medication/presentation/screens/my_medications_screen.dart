@@ -4,6 +4,8 @@ import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/utils/app_assets.dart';
 import '../../../adherence_history/presentation/utils/reminder_palette.dart';
+import '../../../home/presentation/widgets/home_dose_timeline.dart'
+    show PressScale;
 import '../../domain/entities/medication.dart';
 import '../../domain/entities/medication_failure.dart';
 import '../state/medication_controller.dart';
@@ -29,11 +31,25 @@ class _MyMedicationsScreenState extends State<MyMedicationsScreen> {
     super.dispose();
   }
 
-  bool _matchesQuery(Medication m) {
+  /// Chuỗi tìm kiếm đã hạ chữ của mỗi thuốc, dựng lại chỉ khi danh sách đổi (không phải
+  /// mỗi phím gõ).
+  List<Medication>? _indexed;
+  List<(String, String)> _searchKeys = const [];
+
+  List<Medication> _filter(List<Medication> all) {
     final q = _query.trim().toLowerCase();
-    return q.isEmpty ||
-        m.name.toLowerCase().contains(q) ||
-        m.activeIngredient.toLowerCase().contains(q);
+    if (q.isEmpty) return all;
+    if (!identical(all, _indexed)) {
+      _indexed = all;
+      _searchKeys = [
+        for (final m in all)
+          (m.name.toLowerCase(), m.activeIngredient.toLowerCase())
+      ];
+    }
+    return [
+      for (final (i, m) in all.indexed)
+        if (_searchKeys[i].$1.contains(q) || _searchKeys[i].$2.contains(q)) m
+    ];
   }
 
   void _clearSearch() {
@@ -64,7 +80,7 @@ class _MyMedicationsScreenState extends State<MyMedicationsScreen> {
   Widget build(BuildContext context) {
     final controller = MedicationScope.of(context);
     final all = controller.medications;
-    final matches = all.where(_matchesQuery).toList();
+    final matches = _filter(all);
     final active = matches.where((m) => m.isActive).toList();
     final stopped = matches.where((m) => !m.isActive).toList();
     final loadError = controller.loadError;
@@ -163,9 +179,12 @@ class _MyMedicationsScreenState extends State<MyMedicationsScreen> {
       const SizedBox(height: AppSpacing.sm),
       for (final (i, m) in meds.indexed) ...[
         if (i > 0) const SizedBox(height: AppSpacing.md),
-        MedicationCard(
-          medication: m,
-          onTap: () => _openMedicationDetail(m),
+        PressScale(
+          key: ValueKey(m.id),
+          child: MedicationCard(
+            medication: m,
+            onTap: () => _openMedicationDetail(m),
+          ),
         ),
       ],
     ];
@@ -197,7 +216,12 @@ class _Header extends StatelessWidget {
               ),
             ),
             ExcludeSemantics(
-              child: Image.asset(AppAssets.mascotHappy, width: 40, height: 40),
+              // PNG gốc ~1300px: giải mã đúng cỡ hiển thị thay vì cả ảnh
+              child: Image.asset(AppAssets.mascotHappy,
+                  width: 40,
+                  height: 40,
+                  cacheWidth:
+                      (40 * MediaQuery.devicePixelRatioOf(context)).round()),
             ),
             const SizedBox(width: AppSpacing.sm),
             _RoundAction(
@@ -243,17 +267,19 @@ class _RoundAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: ReminderPalette.surface,
-        shape: const CircleBorder(),
-        elevation: 1,
-        shadowColor: ReminderPalette.outline,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: AppSizes.tapTarget,
-            child: Icon(icon, color: ReminderPalette.teal),
+      child: PressScale(
+        child: Material(
+          color: ReminderPalette.surface,
+          shape: const CircleBorder(),
+          elevation: 1,
+          shadowColor: ReminderPalette.outline,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox.square(
+              dimension: AppSizes.tapTarget,
+              child: Icon(icon, color: ReminderPalette.teal),
+            ),
           ),
         ),
       ),
