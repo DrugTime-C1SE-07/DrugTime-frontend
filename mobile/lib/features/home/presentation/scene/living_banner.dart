@@ -85,6 +85,10 @@ class _LivingBannerState extends State<LivingBanner>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_onTick);
   final _frame = _Frame();
+  // Cảnh nền (mây, sao, lá) trôi chậm: vẽ lại 30 lần/giây là đủ mượt; pet vẫn theo từng khung.
+  final _sceneFrame = _Frame();
+  final _sceneCache = SceneLayerCache();
+  double _sinceScene = 0;
   final _stackKey = GlobalKey(),
       _titleKey = GlobalKey(),
       _trailingKey = GlobalKey();
@@ -141,6 +145,8 @@ class _LivingBannerState extends State<LivingBanner>
     _gestures.cancel();
     _ticker.dispose();
     _frame.dispose();
+    _sceneFrame.dispose();
+    _sceneCache.dispose();
     _rig?.dispose();
     super.dispose();
   }
@@ -214,6 +220,11 @@ class _LivingBannerState extends State<LivingBanner>
       }
     }
     _frame.ping();
+    _sinceScene += dt;
+    if (dt == 0 || _sinceScene >= _sceneInterval) {
+      _sinceScene = 0;
+      _sceneFrame.ping();
+    }
   }
 
   // ------------------------------------------------------------ đo bố cục
@@ -262,6 +273,7 @@ class _LivingBannerState extends State<LivingBanner>
     }
     if (!LivingBanner.autoplay) _advance(0);
     _frame.ping();
+    _sceneFrame.ping();
   }
 
   // ------------------------------------------------------------ vẽ
@@ -308,7 +320,9 @@ class _LivingBannerState extends State<LivingBanner>
                       palette: _palette,
                       layout: layout,
                       time: () => _time,
-                      repaint: _frame,
+                      cache: _sceneCache,
+                      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                      repaint: _sceneFrame,
                     ),
                   ),
                 ),
@@ -540,6 +554,8 @@ class _LivingBannerState extends State<LivingBanner>
 }
 
 enum _Zone { pet, blanket, pillow, sky, rub }
+
+const _sceneInterval = 1 / 30;
 
 class _Frame extends ChangeNotifier {
   void ping() => notifyListeners();

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -247,14 +248,31 @@ class PressScale extends StatefulWidget {
 
 class _PressScaleState extends State<PressScale> {
   bool _down = false;
+  Offset? _origin;
 
   void _set(bool v) {
     if (_down != v && mounted) setState(() => _down = v);
   }
 
+  // Nhận trên Listener, không qua TapGestureRecognizer: phản hồi ngay lúc chạm xuống,
+  // không chờ kPressTimeout khi màn có cử chỉ vuốt cạnh tranh.
+  void _onDown(PointerDownEvent e) {
+    _origin = e.position;
+    _set(true);
+  }
+
+  // Ngón tay đã kéo đi (cuộn, vuốt tab): bỏ trạng thái nhấn.
+  void _onMove(PointerMoveEvent e) {
+    final origin = _origin;
+    if (origin != null && (e.position - origin).distance > kTouchSlop) {
+      _set(false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Listener(
-        onPointerDown: widget.enabled ? (_) => _set(true) : null,
+        onPointerDown: widget.enabled ? _onDown : null,
+        onPointerMove: _onMove,
         onPointerUp: (_) => _set(false),
         onPointerCancel: (_) => _set(false),
         child: AnimatedScale(
@@ -428,7 +446,10 @@ class DoseIcon extends StatelessWidget {
         child: Opacity(
           opacity: muted ? 0.55 : 1,
           child: PillAppearanceIcon(
-              shape: m.pillShape, color: m.pillColor, dosageForm: m.dosageForm, size: 28),
+              shape: m.pillShape,
+              color: m.pillColor,
+              dosageForm: m.dosageForm,
+              size: 28),
         ),
       );
     }
