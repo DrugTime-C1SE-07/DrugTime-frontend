@@ -8,30 +8,54 @@ import 'dosage_form_icon.dart';
 import 'medication_labels.dart';
 
 /// Mở S07-M2i "Thông tin thuốc" cho [drug] (bước thêm thuốc).
-Future<void> showDrugInfoSheet(BuildContext context, DrugCatalogItem drug) =>
-    _show(context, DrugCatalogDetail(
-      id: drug.id,
-      name: drug.name,
-      activeIngredient: _orNull(drug.activeIngredient),
-      strength: _orNull(drug.strength),
-      dosageForm: _orNull(drug.dosageForm),
-    ));
+Future<void> showDrugInfoSheet(
+  BuildContext context,
+  DrugCatalogItem drug, {
+  Future<DrugCatalogDetail> Function()? load,
+}) =>
+    _show(
+      context,
+      DrugCatalogDetail(
+        id: drug.id,
+        name: drug.name,
+        activeIngredient: _orNull(drug.activeIngredient),
+        strength: _orNull(drug.strength),
+        dosageForm: _orNull(drug.dosageForm),
+      ),
+      load: load,
+    );
 
 /// Mở S07-M2i cho một thuốc đang dùng.
-Future<void> showMedicationInfoSheet(BuildContext context, Medication medication) =>
-    _show(context, DrugCatalogDetail(
-      id: medication.catalogId,
-      name: medication.name,
-      activeIngredient: _orNull(medication.activeIngredient),
-      strength: _orNull(medication.strength),
-      dosageForm: _orNull(medication.dosageForm),
-    ));
+Future<void> showMedicationInfoSheet(
+  BuildContext context,
+  Medication medication, {
+  Future<DrugCatalogDetail> Function()? load,
+}) =>
+    _show(
+      context,
+      DrugCatalogDetail(
+        id: medication.catalogId,
+        name: medication.name,
+        activeIngredient: _orNull(medication.activeIngredient),
+        strength: _orNull(medication.strength),
+        dosageForm: _orNull(medication.dosageForm),
+      ),
+      load: load,
+    );
 
 String? _orNull(String? value) =>
     value == null || value.trim().isEmpty ? null : value.trim();
 
-Future<void> _show(BuildContext context, DrugCatalogDetail known) {
-  final controller = MedicationScope.read(context);
+Future<void> _show(
+  BuildContext context,
+  DrugCatalogDetail known, {
+  Future<DrugCatalogDetail> Function()? load,
+}) {
+  final loader = load ??
+      (() {
+        final controller = MedicationScope.read(context);
+        return () => controller.fetchCatalogDetail(known.id);
+      })();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -39,7 +63,7 @@ Future<void> _show(BuildContext context, DrugCatalogDetail known) {
     backgroundColor: AppColors.surface,
     builder: (_) => DrugInfoSheet(
       known: known,
-      load: () => controller.fetchCatalogDetail(known.id),
+      load: loader,
     ),
   );
 }

@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../core/api/api_exception.dart';
 import '../../adherence/domain/entities/adherence_history.dart';
 import '../domain/monitor_digest.dart';
 import '../../family_link/presentation/state/linked_patients_controller.dart';
 import '../../interaction_check/domain/entities/interaction_check_result.dart';
+import '../../medication/data/models/medication_api_mapper.dart';
+import '../../medication/domain/entities/medication.dart';
+import '../../medication/domain/entities/medication_failure.dart';
 import '../../patient_dose_reminders/data/patient_dose_reminder_repository.dart';
 import '../../patient_dose_reminders/presentation/patient_dose_reminder_controller.dart';
 import '../data/patient_monitor_repository.dart';
@@ -308,6 +312,62 @@ class PatientMonitorController extends ChangeNotifier {
       }
     } finally {
       if (_current(session, selection, id)) notifyListeners();
+    }
+  }
+
+  Future<List<DrugCatalogItem>> searchPatientCatalog(String query) async {
+    final id = patientId;
+    if (id == null || !ready || denied || _disposed) {
+      throw const MedicationFailure(MedicationFailureKind.forbidden);
+    }
+    final session = _sessionRevision, selection = _selectionRevision;
+    try {
+      return await repository.searchCatalog(id, query);
+    } on MedicationFailure catch (failure) {
+      if ((failure.kind == MedicationFailureKind.forbidden ||
+              failure.kind == MedicationFailureKind.consentRevoked) &&
+          !_disposed &&
+          session == _sessionRevision) {
+        revoke(id);
+      }
+      rethrow;
+    } on ApiException catch (e) {
+      if (e.statusCode == 403) {
+        if (!_disposed && session == _sessionRevision) {
+          revoke(id);
+        }
+        throw MedicationFailure(MedicationFailureKind.forbidden, e.message);
+      }
+      if (!_current(session, selection, id)) {
+        throw const MedicationFailure(MedicationFailureKind.forbidden);
+      }
+      throw MedicationApiMapper.failureFrom(e);
+    } on TimeoutException catch (e) {
+      throw MedicationFailure(MedicationFailureKind.network, e.message);
+    } on http.ClientException catch (e) {
+      throw MedicationFailure(MedicationFailureKind.network, e.message);
+    } on FormatException catch (e) {
+      throw MedicationFailure(MedicationFailureKind.unknown, e.message);
+    } on TypeError catch (e) {
+      throw MedicationFailure(MedicationFailureKind.unknown, e.toString());
+    } on Object catch (e) {
+      throw MedicationFailure(MedicationFailureKind.network, e.toString());
+    }
+  }
+
+  Future<DrugCatalogDetail> loadPatientCatalogDetail(String catalogId) async {
+    final id = patientId;
+    if (id == null || !ready || denied || _disposed) {
+      throw const MedicationFailure(MedicationFailureKind.forbidden);
+    }
+    final session = _sessionRevision;
+    try {
+      return await repository.catalogDetail(id, catalogId);
+    } on ApiException catch (e) {
+      if (e.statusCode == 403 && !_disposed && session == _sessionRevision) {
+        revoke(id);
+      }
+      rethrow;
     }
   }
 

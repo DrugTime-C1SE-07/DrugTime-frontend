@@ -17,6 +17,8 @@ class CabinetView extends StatelessWidget {
     required this.interactions,
     required this.foodWarnings,
     required this.onOpenInteractions,
+    this.onTapMedication,
+    this.onOpenLookup,
   });
 
   final List<Medication> medications;
@@ -25,6 +27,8 @@ class CabinetView extends StatelessWidget {
   final InteractionCheckResult? interactions;
   final int foodWarnings;
   final VoidCallback onOpenInteractions;
+  final ValueChanged<Medication>? onTapMedication;
+  final VoidCallback? onOpenLookup;
 
   @override
   Widget build(BuildContext context) {
@@ -75,35 +79,61 @@ class CabinetView extends StatelessWidget {
           ),
         ),
       if (interactions != null) const SizedBox(height: 12),
+      if (onOpenLookup != null) ...[
+        OutlinedButton.icon(
+          key: const Key('cabinet-lookup-button'),
+          onPressed: onOpenLookup,
+          icon: const Icon(Icons.search),
+          label: const Text('Tra cứu thuốc'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(AppSizes.tapTarget),
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       if (medications.isEmpty) const Text('Chưa có thuốc đang dùng.'),
       for (final medication in medications)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(20)),
-            child: Row(children: [
-              MedicationTile(seed: medication.id.hashCode, size: 56),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                          [medication.name, medication.strength]
-                              .where((s) => s.isNotEmpty)
-                              .join(' '),
-                          style: AppTextStyles.heading),
-                      const SizedBox(height: 2),
-                      Text(
-                          '${_amount(medication.dosePerIntake)} ${medication.unit} · ${medication.timing.label}',
-                          style: AppTextStyles.caption),
-                      const SizedBox(height: 8),
-                      StockChip(medication: medication),
-                    ]),
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: onTapMedication == null
+                  ? null
+                  : () => onTapMedication!(medication),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  MedicationTile(seed: medication.id.hashCode, size: 56),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                              [medication.name, medication.strength]
+                                  .where((s) => s.isNotEmpty)
+                                  .join(' '),
+                              style: AppTextStyles.heading),
+                          const SizedBox(height: 2),
+                          Text(
+                              '${_amount(medication.dosePerIntake)} ${medication.unit} · ${medication.timing.label}',
+                              style: AppTextStyles.caption),
+                          const SizedBox(height: 8),
+                          StockChip(medication: medication),
+                        ]),
+                  ),
+                  if (onTapMedication != null)
+                    const Icon(Icons.chevron_right, color: AppColors.inkMuted),
+                ]),
               ),
-            ]),
+            ),
           ),
         ),
     ]);
