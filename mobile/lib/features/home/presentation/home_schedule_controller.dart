@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../core/storage/local_db/local_models.dart';
 import '../../../core/sync/schedule_sync_service.dart';
 import '../../adherence_history/domain/entities/adherence_history.dart';
 import '../../adherence_history/domain/repositories/adherence_history_repository.dart';
@@ -35,9 +36,13 @@ class HomeScheduleController extends ChangeNotifier {
   (int, DateTime)? lastConfirmed;
   int get accessRevision => _access;
   final _pending = <(int, DateTime)>{};
+  Map<int, LocalMedicationSchedule> _schedulesById = {};
 
   bool isPending(HistoryDose dose) =>
       _pending.contains((dose.scheduleId, dose.scheduledAt.toUtc()));
+
+  LocalMedicationSchedule? scheduleOf(int scheduleId) =>
+      _schedulesById[scheduleId];
 
   void setAccess(String? patient, bool allowed) {
     if (_patient == patient && _allowed == allowed) return;
@@ -50,6 +55,7 @@ class HomeScheduleController extends ChangeNotifier {
     loading = saving = false;
     failed = !allowed;
     _pending.clear();
+    _schedulesById = {};
     message = null;
     notifyListeners();
   }
@@ -105,12 +111,15 @@ class HomeScheduleController extends ChangeNotifier {
       }
       final rows = await schedules.fetchSchedules(patientId: patient);
       if (request != _request) return;
+      _schedulesById = {for (final row in rows) row.id: row};
+      final now = clock();
       day = mergeUpcomingDoses(
         schedules: rows,
         history: entries,
         firstDay: today,
         lastDay: today,
-        now: clock(),
+        // Bao gồm cả liều có giờ uống trùng đúng thời điểm hiện tại.
+        now: now.subtract(const Duration(milliseconds: 1)),
       )[today];
       if (day != null) {
         for (final dose in day!.doses) {

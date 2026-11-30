@@ -53,6 +53,8 @@ import 'features/profile/data/repositories/remote_health_setup_repository.dart';
 import 'core/security/app_lock_controller.dart';
 import 'core/security/app_lock_settings_store.dart';
 import 'core/security/device_authenticator.dart';
+import 'features/simple_mode/data/simple_mode_store.dart';
+import 'features/simple_mode/presentation/state/simple_mode_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -256,6 +258,8 @@ Future<void> main() async {
     caregiverRepository: RemoteCaregiverRepository(apiClient),
     inviteLinkSource: AppLinksInviteLinkSource(),
     notificationService: notificationService,
+    simpleModeController:
+        SimpleModeController(store: SharedPreferencesSimpleModeStore()),
     profileRepository: profileRepository,
     healthSetupRepository: RemoteHealthSetupRepository(apiClient),
     mealSuggestionRepository: RemoteMealSuggestionRepository(apiClient),

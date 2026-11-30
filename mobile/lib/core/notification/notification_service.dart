@@ -305,8 +305,11 @@ class NotificationService {
   /// Callback chuyển tiếp payload khi người dùng bấm vào thông báo nhắc uống thuốc.
   final void Function(NotificationPayload payload)? onNotificationAction;
   void Function(NotificationPayload payload)? _actionHandler;
+  void Function(NotificationPayload payload, String? actionId)?
+      _actionResponseHandler;
 
   NotificationPayload? _pendingPayload;
+  String? _pendingActionId;
   NotificationPayload? get pendingPayload => _pendingPayload;
 
   /// Đăng ký handler nhận hành động tương tác thông báo.
@@ -318,7 +321,22 @@ class NotificationService {
     if (handler != null && _pendingPayload != null) {
       final payload = _pendingPayload!;
       _pendingPayload = null;
+      _pendingActionId = null;
       handler(payload);
+    }
+  }
+
+  /// Đăng ký handler nhận cả [NotificationPayload] và `actionId` (ví dụ `take_dose`).
+  void setNotificationActionResponseHandler(
+    void Function(NotificationPayload payload, String? actionId)? handler,
+  ) {
+    _actionResponseHandler = handler;
+    if (handler != null && _pendingPayload != null) {
+      final payload = _pendingPayload!;
+      final actionId = _pendingActionId;
+      _pendingPayload = null;
+      _pendingActionId = null;
+      handler(payload, actionId);
     }
   }
 
@@ -326,6 +344,7 @@ class NotificationService {
   NotificationPayload? consumePendingPayload() {
     final payload = _pendingPayload;
     _pendingPayload = null;
+    _pendingActionId = null;
     return payload;
   }
 
@@ -403,17 +422,12 @@ class NotificationService {
     // Kiểm tra và đệm payload khi khởi động lạnh từ thông báo (cold start)
     final launchDetails = await _platform.getNotificationAppLaunchDetails();
     if (launchDetails?.didNotificationLaunchApp ?? false) {
-      final raw = launchDetails?.notificationResponse?.payload;
+      final response = launchDetails?.notificationResponse;
+      final raw = response?.payload;
       _handleFamily(raw);
       final payload = NotificationPayload.tryParse(raw);
       if (payload != null) {
-        if (_actionHandler != null) {
-          _actionHandler!(payload);
-        } else if (onNotificationAction != null) {
-          onNotificationAction!(payload);
-        } else {
-          _pendingPayload = payload;
-        }
+        _dispatchPayload(payload, response?.actionId);
       }
     }
 
@@ -427,13 +441,20 @@ class NotificationService {
 
     final payload = NotificationPayload.tryParse(rawPayload);
     if (payload != null) {
-      if (_actionHandler != null) {
-        _actionHandler!(payload);
-      } else if (onNotificationAction != null) {
-        onNotificationAction!(payload);
-      } else {
-        _pendingPayload = payload;
-      }
+      _dispatchPayload(payload, response.actionId);
+    }
+  }
+
+  void _dispatchPayload(NotificationPayload payload, String? actionId) {
+    if (_actionResponseHandler != null) {
+      _actionResponseHandler!(payload, actionId);
+    } else if (_actionHandler != null) {
+      _actionHandler!(payload);
+    } else if (onNotificationAction != null) {
+      onNotificationAction!(payload);
+    } else {
+      _pendingPayload = payload;
+      _pendingActionId = actionId;
     }
   }
 }
