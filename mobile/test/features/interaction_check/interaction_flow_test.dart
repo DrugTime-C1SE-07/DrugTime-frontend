@@ -55,6 +55,16 @@ Future<void> _confirmDrugIfPresent(WidgetTester tester) async {
   }
 }
 
+Future<void> _advanceAndConfirmAdd(WidgetTester tester) async {
+  while (find.text('Tiếp tục').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(find.byKey(const Key('confirm-add')));
+  await tester.tap(find.byKey(const Key('confirm-add')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('Interaction Check Flow on Add Medication', () {
     testWidgets(
@@ -139,21 +149,7 @@ void main() {
       await tester.tap(find.text('Amlor 5mg'));
       await tester.pumpAndSettle();
       await _confirmDrugIfPresent(tester);
-
-      final nextBtn = find.text('Tiếp tục');
-      if (nextBtn.evaluate().isNotEmpty) {
-        await tester.tap(nextBtn);
-        await tester.pumpAndSettle();
-      }
-
-      // Bấm Lưu thuốc
-      await tester.scrollUntilVisible(
-        find.text('Lưu thuốc'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Lưu thuốc'));
-      await tester.pumpAndSettle();
+      await _advanceAndConfirmAdd(tester);
 
       // Hộp thoại cảnh báo xuất hiện
       expect(find.text('CẦN THẬN TRỌNG PHỐI HỢP'), findsOneWidget);
@@ -165,10 +161,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Vẫn đang ở màn hình Thêm thuốc
-      expect(find.text('Thêm thuốc mới'), findsOneWidget);
+      expect(find.byKey(const Key('confirm-add')), findsOneWidget);
 
       // Bấm Lưu thuốc lần 2
-      await tester.tap(find.text('Lưu thuốc'));
+      await tester.tap(find.byKey(const Key('confirm-add')));
       await tester.pumpAndSettle();
 
       // Hộp thoại cảnh báo xuất hiện lại, lần này bấm "Đã hiểu & Tiếp tục"
@@ -220,21 +216,7 @@ void main() {
       await tester.tap(find.text('Paracetamol 500mg'));
       await tester.pumpAndSettle();
       await _confirmDrugIfPresent(tester);
-
-      final nextBtn = find.text('Tiếp tục');
-      if (nextBtn.evaluate().isNotEmpty) {
-        await tester.tap(nextBtn);
-        await tester.pumpAndSettle();
-      }
-
-      // Bấm Lưu thuốc
-      await tester.scrollUntilVisible(
-        find.text('Lưu thuốc'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Lưu thuốc'));
-      await tester.pumpAndSettle();
+      await _advanceAndConfirmAdd(tester);
 
       // Không xuất hiện dialog cảnh báo
       expect(find.text('CẦN THẬN TRỌNG PHỐI HỢP'), findsNothing);
@@ -290,20 +272,7 @@ void main() {
       await tester.tap(find.text('Paracetamol 500mg'));
       await tester.pumpAndSettle();
       await _confirmDrugIfPresent(tester);
-
-      final nextBtn = find.text('Tiếp tục');
-      if (nextBtn.evaluate().isNotEmpty) {
-        await tester.tap(nextBtn);
-        await tester.pumpAndSettle();
-      }
-
-      await tester.scrollUntilVisible(
-        find.text('Lưu thuốc'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Lưu thuốc'));
-      await tester.pumpAndSettle();
+      await _advanceAndConfirmAdd(tester);
 
       // Xuất hiện dialog thiếu dữ liệu
       expect(find.text('THIẾU DỮ LIỆU ĐỐI SOÁT TƯƠNG TÁC'), findsOneWidget);
@@ -312,10 +281,10 @@ void main() {
       // Bấm "Quay lại chỉnh sửa"
       await tester.tap(find.text('Quay lại chỉnh sửa'));
       await tester.pumpAndSettle();
-      expect(find.text('Thêm thuốc mới'), findsOneWidget);
+      expect(find.byKey(const Key('confirm-add')), findsOneWidget);
 
       // Bấm Lưu lần 2 và chọn "Vẫn tiếp tục lưu"
-      await tester.tap(find.text('Lưu thuốc'));
+      await tester.tap(find.byKey(const Key('confirm-add')));
       await tester.pumpAndSettle();
       expect(find.text('THIẾU DỮ LIỆU ĐỐI SOÁT TƯƠNG TÁC'), findsOneWidget);
       await tester.tap(find.text('Vẫn tiếp tục lưu'));
@@ -406,20 +375,7 @@ void main() {
       await tester.tap(find.text('Amlor 5mg'));
       await tester.pumpAndSettle();
       await _confirmDrugIfPresent(tester);
-
-      final nextBtn = find.text('Tiếp tục');
-      if (nextBtn.evaluate().isNotEmpty) {
-        await tester.tap(nextBtn);
-        await tester.pumpAndSettle();
-      }
-
-      await tester.scrollUntilVisible(
-        find.text('Lưu thuốc'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Lưu thuốc'));
-      await tester.pumpAndSettle();
+      await _advanceAndConfirmAdd(tester);
 
       // Kiểm tra hộp thoại hiển thị trọn vẹn:
       // 1. Cảnh báo tương tác
@@ -488,20 +444,7 @@ void main() {
       await tester.tap(find.text('Paracetamol 500mg'));
       await tester.pumpAndSettle();
       await _confirmDrugIfPresent(tester);
-
-      final nextBtn = find.text('Tiếp tục');
-      if (nextBtn.evaluate().isNotEmpty) {
-        await tester.tap(nextBtn);
-        await tester.pumpAndSettle();
-      }
-
-      await tester.scrollUntilVisible(
-        find.text('Lưu thuốc'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Lưu thuốc'));
-      await tester.pumpAndSettle();
+      await _advanceAndConfirmAdd(tester);
 
       // Xuất hiện dialog lỗi mạng
       expect(find.text('KHÔNG THỂ KIỂM TRA TƯƠNG TÁC'), findsOneWidget);
@@ -510,10 +453,10 @@ void main() {
       // Bấm "Quay lại"
       await tester.tap(find.text('Quay lại'));
       await tester.pumpAndSettle();
-      expect(find.text('Thêm thuốc mới'), findsOneWidget);
+      expect(find.byKey(const Key('confirm-add')), findsOneWidget);
 
       // Bấm Lưu lần 2 và chọn "Vẫn tiếp tục lưu"
-      await tester.tap(find.text('Lưu thuốc'));
+      await tester.tap(find.byKey(const Key('confirm-add')));
       await tester.pumpAndSettle();
       expect(find.text('KHÔNG THỂ KIỂM TRA TƯƠNG TÁC'), findsOneWidget);
       await tester.tap(find.text('Vẫn tiếp tục lưu'));

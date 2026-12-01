@@ -38,6 +38,54 @@ class FlakyRepository extends InMemoryMedicationRepository {
 void main() {
   const network = MedicationFailure(MedicationFailureKind.network);
 
+  group('adhoc-20261130-client-data-cache', () {
+    test('refreshIfStale does nothing when data is fresh (AC10)', () async {
+      final repo = FlakyRepository();
+      final c = MedicationController(repo);
+      await c.load();
+      await c.refreshIfStale();
+      expect(repo.fetches, 1);
+    });
+
+    test('refreshIfStale reloads once after markStale (AC10)', () async {
+      final repo = FlakyRepository();
+      final c = MedicationController(repo);
+      await c.load();
+      c.markStale();
+      await c.refreshIfStale();
+      await c.refreshIfStale();
+      expect(repo.fetches, 2);
+    });
+
+    test('failed stale refresh retries on next visit (AC10)', () async {
+      final repo = FlakyRepository();
+      final c = MedicationController(repo);
+      await c.load();
+      c.markStale();
+      repo.failFetch = network;
+      await c.refreshIfStale();
+      repo.failFetch = null;
+      await c.refreshIfStale();
+      await c.refreshIfStale();
+      expect(repo.fetches, 3);
+      expect(c.loadError, isNull);
+    });
+
+    test('refreshIfStale skips before first load and after clear', () async {
+      final repo = FlakyRepository();
+      final c = MedicationController(repo);
+      c.markStale();
+      await c.refreshIfStale();
+      expect(repo.fetches, 0);
+      await c.load();
+      c
+        ..markStale()
+        ..clear();
+      await c.refreshIfStale();
+      expect(repo.fetches, 1);
+    });
+  });
+
   test('load lỗi đặt loadError và giữ danh sách cũ', () async {
     final repo = FlakyRepository();
     final controller = MedicationController(repo);
@@ -71,7 +119,8 @@ void main() {
     expect(controller.getMedicationById(id)?.isActive, isFalse);
   });
 
-  test('thao tác lỗi ném MedicationFailure, danh sách không đổi, không tải lại', () async {
+  test('thao tác lỗi ném MedicationFailure, danh sách không đổi, không tải lại',
+      () async {
     final repo = FlakyRepository();
     final controller = MedicationController(repo);
     await controller.load();
@@ -106,7 +155,8 @@ void main() {
   });
 
   test('add cùng clientUuid hai lần chỉ có một thuốc (AC9)', () async {
-    final controller = MedicationController(InMemoryMedicationRepository(seed: []));
+    final controller =
+        MedicationController(InMemoryMedicationRepository(seed: []));
     final draft = sampleMedications.first.copyWith(id: '');
 
     final first = await controller.add(draft, clientUuid: 'u-1');
@@ -129,7 +179,8 @@ void main() {
     expect(controller.loadError, isNull);
   });
 
-  test('TC-606-15b: saveEdit 2 bước không gửi PATCH rỗng, reload khi bước 2 lỗi',
+  test(
+      'TC-606-15b: saveEdit 2 bước không gửi PATCH rỗng, reload khi bước 2 lỗi',
       () async {
     final repo = _ScheduleTestRepo();
     var changes = 0;

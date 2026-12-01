@@ -8,6 +8,7 @@ import '../../../family_link/presentation/garden/care_garden.dart';
 import '../../../family_link/presentation/garden/garden_mood.dart';
 import '../../../home/presentation/scene/living_banner.dart';
 import '../../domain/entities/dose_reminder.dart';
+import '../../../medication/presentation/state/medication_controller.dart';
 import '../state/dose_reminder_controller.dart';
 import '../widgets/dose_reminder_card.dart';
 import '../widgets/reminder_mascot.dart';
@@ -125,6 +126,8 @@ class _DoseReminderScreenState extends State<DoseReminderScreen> {
 
   Future<void> _confirmItem(DoseReminderItem item) async {
     await _controller.confirmItem(item);
+    // Tồn kho đổi sau khi liều được ghi: lần vào Thuốc của tôi tải lại.
+    if (mounted) MedicationScope.maybeOf(context)?.markStale();
   }
 
   Future<void> _snooze() async {
@@ -590,6 +593,7 @@ class _DoseReminderScreenState extends State<DoseReminderScreen> {
         await _confirmItem(_group.items.first);
       } else if (selectedUnconfirmed.length == unconfirmedItems.length) {
         await _controller.confirmAll();
+        if (mounted) MedicationScope.maybeOf(context)?.markStale();
       } else {
         // Chỉ gửi các thuốc đang được tích chọn (mỗi thuốc enqueue riêng)
         for (final item in selectedUnconfirmed) {

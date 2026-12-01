@@ -15,6 +15,7 @@ class ProfileController extends ChangeNotifier {
   int _generation = 0;
   int _read = 0;
   bool _disposed = false;
+  bool _loadFailed = false;
   HealthProfile? profile;
   List<ConditionItem> catalogItems = const [];
   int _nextOffset = 0;
@@ -29,6 +30,10 @@ class ProfileController extends ChangeNotifier {
   String? avatarError;
   int get generation => _generation;
   bool get denied => error?.removesAccess == true;
+
+  /// Làm mới thất bại (không phải mất quyền) nhưng hồ sơ cũ vẫn còn để hiện.
+  /// Lỗi khi lưu không tính: lỗi đó hiện qua thông báo lỗi thật.
+  bool get stale => _loadFailed && error != null && !denied && profile != null;
   bool _valid(int generation) => !_disposed && generation == _generation;
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -46,6 +51,7 @@ class ProfileController extends ChangeNotifier {
     _nextOffset = 0;
     hasMore = true;
     loading = saving = catalogLoading = false;
+    _loadFailed = false;
     error = catalogError = null;
     notice = null;
     if (clearAvatar) {
@@ -113,6 +119,7 @@ class ProfileController extends ChangeNotifier {
     final gen = _generation;
     final read = ++_read;
     loading = true;
+    _loadFailed = false;
     error = null;
     notice = null;
     _notify();
@@ -120,7 +127,10 @@ class ProfileController extends ChangeNotifier {
       final result = await _remote.fetch();
       if (_valid(gen) && read == _read) profile = result;
     } on ProfileFailure catch (failure) {
-      if (_valid(gen) && read == _read) _fail(failure);
+      if (_valid(gen) && read == _read) {
+        _fail(failure);
+        _loadFailed = true;
+      }
     } finally {
       if (_valid(gen) && read == _read) loading = false;
       _notify();
@@ -171,6 +181,7 @@ class ProfileController extends ChangeNotifier {
     final gen = _generation;
     _read++;
     saving = true;
+    _loadFailed = false;
     error = null;
     notice = null;
     _notify();

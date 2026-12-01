@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/sync/sync_engine.dart';
@@ -1035,7 +1034,7 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
                         right: 0,
                         bottom: 0,
                         child: Container(
-                            decoration: BoxDecoration(
+                            decoration: const BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.vertical(
                                     top: Radius.circular(28))),

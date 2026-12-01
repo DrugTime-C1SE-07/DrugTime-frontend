@@ -33,7 +33,8 @@ class MascotView extends StatefulWidget {
       this.palette = MascotPalette.blue,
       this.onTap,
       this.semanticLabel = 'Linh vật DrugTime',
-      this.random});
+      this.random,
+      this.settleInTests = true});
 
   final MascotController controller;
   final double size;
@@ -49,6 +50,9 @@ class MascotView extends StatefulWidget {
 
   /// Chỉ dùng cho test để chuyển động ngẫu nhiên xác định được.
   final math.Random? random;
+
+  /// Cho phép widget test dùng `pumpAndSettle` dừng ticker sau khi tư thế ổn định.
+  final bool settleInTests;
 
   @override
   State<MascotView> createState() => _MascotViewState();
@@ -178,7 +182,7 @@ class _MascotViewState extends State<MascotView>
         : math.min(.05, (now - _last).inMicroseconds / 1e6);
     _last = now;
     _rig.tick(dt, ctl: widget.controller, still: false);
-    if (_inTest && _rig.isSettled) {
+    if (widget.settleInTests && _inTest && _rig.isSettled) {
       if (_ticker.isActive) _ticker.stop();
     }
   }

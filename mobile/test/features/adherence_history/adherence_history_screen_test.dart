@@ -14,6 +14,8 @@ import 'package:drugtime_mobile/core/sync/schedule_sync_service.dart';
 import 'package:drugtime_mobile/features/adherence_history/presentation/screens/adherence_history_screen.dart';
 import 'package:drugtime_mobile/features/adherence_history/presentation/state/adherence_history_controller.dart';
 import 'package:drugtime_mobile/features/home/presentation/home_schedule_controller.dart';
+import 'package:drugtime_mobile/features/adherence_history/data/models/adherence_history_api_mapper.dart';
+import 'package:drugtime_mobile/features/adherence_history/presentation/widgets/history_summary.dart';
 import 'adherence_history_test_helpers.dart';
 
 class _ScheduleSource implements ScheduleRemoteDataSource {
@@ -423,8 +425,11 @@ void main() {
       expect(marker, findsOneWidget);
       expect(find.text('Bây giờ · 10:00'), findsOneWidget);
       // The line uses the neutral accent, never the "Bỏ lỡ" red.
-      final pill = tester.widget<Container>(find.ancestor(
-          of: find.text('Bây giờ · 10:00'), matching: find.byType(Container)).first);
+      final pill = tester.widget<Container>(find
+          .ancestor(
+              of: find.text('Bây giờ · 10:00'),
+              matching: find.byType(Container))
+          .first);
       expect((pill.decoration as BoxDecoration).color, NowMarker.color);
       expect(NowMarker.color, isNot(ReminderPalette.missed));
       expect(tester.getTopLeft(marker).dy,
@@ -582,6 +587,109 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
       await tester.pump();
       expect(find.text('Bây giờ · 10:06'), findsOneWidget);
+    });
+  });
+
+  group('adhoc-20261130-client-data-cache', () {
+    late FakeHistoryRepository repo;
+    late AdherenceHistoryController controller;
+    final now = DateTime.parse('2026-10-21T08:36:00+07:00');
+    Future<void> showTab(WidgetTester tester, bool active,
+        {bool settle = true}) async {
+      await tester.pumpWidget(MaterialApp(
+        home: AdherenceHistoryScope(
+          controller: controller,
+          child: Scaffold(
+              body: AdherenceHistoryScreen(active: active, clock: () => now)),
+        ),
+      ));
+      settle ? await tester.pumpAndSettle() : await tester.pump();
+    }
+
+    setUp(() {
+      repo = FakeHistoryRepository();
+      controller = AdherenceHistoryController(repo, clock: () => now)
+        ..setPatient('one');
+    });
+    tearDown(() => controller.dispose());
+
+    /// Mở tab và chọn ngày có liều trong fixture (19/10).
+    Future<void> openDoseDay(WidgetTester tester) async {
+      await showTab(tester, true);
+      await controller.selectDay(DateTime.utc(2026, 10, 19));
+      await tester.pumpAndSettle();
+      expect(find.byType(DoseHistoryTile), findsWidgets);
+    }
+
+    testWidgets('first visit shows load state (AC4)', (tester) async {
+      repo.delayed = true;
+      await showTab(tester, true, settle: false);
+      await tester.pump();
+      expect(controller.loading, isTrue);
+      expect(find.byType(HistoryLoadState), findsOneWidget);
+      repo.pending.single
+          .complete(AdherenceHistoryApiMapper.parse(historyFixture()));
+      await tester.pumpAndSettle();
+      expect(find.byType(HistoryLoadState), findsNothing);
+    });
+
+    testWidgets('tab return keeps dose list while refetching (AC2)',
+        (tester) async {
+      await openDoseDay(tester);
+      final before = controller.history;
+      await showTab(tester, false);
+      expect(controller.history, same(before));
+      final gets = repo.calls.length;
+      repo.delayed = true;
+      await showTab(tester, true, settle: false);
+      await tester.pump();
+      expect(controller.loading, isFalse);
+      expect(find.byType(HistoryLoadState), findsNothing);
+      expect(find.byType(DoseHistoryTile), findsWidgets);
+      expect(repo.calls.length, gets + 1);
+      repo.pending.single
+          .complete(AdherenceHistoryApiMapper.parse(historyFixture()));
+      await tester.pumpAndSettle();
+      expect(controller.history, isNot(same(before)));
+      expect(find.byType(DoseHistoryTile), findsWidgets);
+      expect(repo.calls.length, gets + 1);
+    });
+
+    testWidgets('pull to refresh replaces data without load state (AC2)',
+        (tester) async {
+      await openDoseDay(tester);
+      final before = controller.history;
+      final gets = repo.calls.length;
+      await tester.fling(
+          find.byType(CustomScrollView).first, const Offset(0, 400), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(HistoryLoadState), findsNothing);
+      await tester.pumpAndSettle();
+      expect(repo.calls.length, gets + 1);
+      expect(controller.history, isNot(same(before)));
+      expect(find.byType(DoseHistoryTile), findsWidgets);
+    });
+
+    testWidgets('failed background refresh shows stale notice (AC12)',
+        (tester) async {
+      await openDoseDay(tester);
+      await showTab(tester, false);
+      repo.failure = const HistoryFailure(HistoryFailureKind.network);
+      await showTab(tester, true);
+      expect(find.byKey(const Key('stale-data-notice')), findsOneWidget);
+      expect(find.byType(DoseHistoryTile), findsWidgets);
+      expect(find.byType(HistoryLoadState), findsNothing);
+    });
+
+    testWidgets('forbidden refresh clears history (AC5)', (tester) async {
+      await showTab(tester, true);
+      await showTab(tester, false);
+      repo.failure = const HistoryFailure(HistoryFailureKind.forbidden);
+      await showTab(tester, true);
+      expect(controller.history, isNull);
+      expect(find.byType(HistoryLoadState), findsOneWidget);
+      expect(find.byKey(const Key('stale-data-notice')), findsNothing);
     });
   });
 }

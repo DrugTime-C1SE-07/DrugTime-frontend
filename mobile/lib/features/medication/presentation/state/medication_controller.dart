@@ -26,6 +26,7 @@ class MedicationController extends ChangeNotifier {
   bool _isLoading = false;
   bool _hasLoaded = false;
   MedicationFailure? _loadError;
+  bool _stale = false;
 
   List<Medication> get medications => _medications;
   bool get isLoading => _isLoading;
@@ -41,6 +42,8 @@ class MedicationController extends ChangeNotifier {
     try {
       _medications = await _repository.fetchAll();
       _hasLoaded = true;
+      // Chỉ bỏ cờ khi tải được: lỗi thì lần vào tab sau thử lại.
+      _stale = false;
     } on MedicationFailure catch (failure) {
       _loadError = failure;
     } finally {
@@ -49,8 +52,18 @@ class MedicationController extends ChangeNotifier {
     }
   }
 
+  /// Tồn kho có thể đã đổi (xác nhận liều, app trở lại): lần vào tab sau tải lại.
+  void markStale() => _stale = true;
+
+  /// Vào tab Thuốc của tôi: chỉ gọi API khi dữ liệu đã bị đánh dấu cũ.
+  Future<void> refreshIfStale() async {
+    if (!_stale || !_hasLoaded || _isLoading) return;
+    await load();
+  }
+
   /// Đăng xuất: bỏ dữ liệu của người dùng trước.
   void clear() {
+    _stale = false;
     _hasLoaded = false;
     _medications = const [];
     _loadError = null;
@@ -142,7 +155,8 @@ class MedicationController extends ChangeNotifier {
     if (repository is CatalogDetailSource) {
       return (repository as CatalogDetailSource).fetchCatalogDetail(catalogId);
     }
-    return Future.error(const MedicationFailure(MedicationFailureKind.notFound));
+    return Future.error(
+        const MedicationFailure(MedicationFailureKind.notFound));
   }
 
   /// Kiểm tra tương tác thuốc của người bệnh (PB24, Task 4.02).
@@ -193,14 +207,20 @@ class MedicationScope extends InheritedNotifier<MedicationController> {
   /// Lấy controller và đăng ký rebuild khi dữ liệu thay đổi.
   static MedicationController of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<MedicationScope>();
-    assert(scope != null, 'Không tìm thấy MedicationScope phía trên widget này');
+    assert(
+        scope != null, 'Không tìm thấy MedicationScope phía trên widget này');
     return scope!.notifier!;
   }
+
+  /// Như [read] nhưng trả `null` khi không có scope (màn mở ngoài app shell).
+  static MedicationController? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<MedicationScope>()?.notifier;
 
   /// Lấy controller mà không rebuild — dùng trong callback / initState.
   static MedicationController read(BuildContext context) {
     final scope = context.getInheritedWidgetOfExactType<MedicationScope>();
-    assert(scope != null, 'Không tìm thấy MedicationScope phía trên widget này');
+    assert(
+        scope != null, 'Không tìm thấy MedicationScope phía trên widget này');
     return scope!.notifier!;
   }
 }

@@ -41,8 +41,8 @@ Future<AuthController> pumpApp(
   return auth;
 }
 
-Finder _tab(String label) => find.byWidgetPredicate(
-    (w) => w is NavigationDestination && w.label == label);
+Finder _tab(String label) => find
+    .byWidgetPredicate((w) => w is NavigationDestination && w.label == label);
 
 void main() {
   for (final trigger in ['logout', '401', 'consent', '403', 'background']) {
@@ -253,5 +253,30 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('history-error')), findsOneWidget);
+  });
+
+  // adhoc-20261130-client-data-cache: rời tab giữ dữ liệu, chỉ vào nền mới xoá.
+  testWidgets('leaving tab keeps history in memory', (tester) async {
+    final repo = FakeHistoryRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(_tab('Lịch nhắc'));
+    await tester.pumpAndSettle();
+    final c = AdherenceHistoryScope.read(
+        tester.element(find.byKey(const Key('history-title'))));
+    await c.selectDay(DateTime.utc(2026, 10, 19));
+    await tester.pumpAndSettle();
+    final before = c.history;
+    expect(before, isNotNull);
+
+    await tester.tap(_tab('Trang chủ'));
+    await tester.pumpAndSettle();
+    expect(c.history, same(before));
+
+    await tester.tap(_tab('Lịch nhắc'));
+    await tester.pump();
+    expect(find.byType(DoseHistoryTile), findsWidgets);
+    await tester.pumpAndSettle();
+    expect(c.history, isNotNull);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../app/router.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/utils/app_assets.dart';
+import '../../../shared/widgets/stale_data_notice.dart';
 import '../../profile/presentation/state/profile_controller.dart';
 import '../../profile/presentation/widgets/profile_notices.dart';
 import '../../adherence_history/presentation/utils/adherence_history_format.dart';
@@ -85,6 +86,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// Kéo xuống để tải lại: chờ cả hồ sơ lẫn lịch hôm nay để vòng tải tắt đúng lúc.
+  Future<void> _refresh() async {
+    final schedule = HomeScheduleScope.maybeOf(context);
+    await Future.wait([
+      ProfileScope.read(context).load(),
+      if (schedule != null) schedule.load(),
+    ]);
+  }
+
   @override
   void didUpdateWidget(HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -111,9 +121,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final profile = ProfileScope.of(context);
-    final loading = !_started || profile.loading;
-    final name =
-        profile.error == null ? profile.profile?.fullName?.trim() : null;
+    // Đã có hồ sơ thì giữ hiện trong lúc tải lại; chỉ lần đầu mới có placeholder.
+    final loading = !_started || (profile.loading && profile.profile == null);
+    final name = profile.error == null || profile.stale
+        ? profile.profile?.fullName?.trim()
+        : null;
     final schedule = HomeScheduleScope.maybeOf(context);
     final now = _now();
     final signals = HomePetSignals.from(schedule, now);
@@ -155,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       signals: signals,
       active: widget.active,
       height: HomeLayout.bannerHeight,
-      showPet: !loading && profile.error == null,
+      showPet: !loading && (profile.error == null || profile.stale),
       sheetColor: _sheet,
       title: (context, ink, at) => loading
           ? const _Placeholder(width: 220, height: 30)
@@ -219,32 +231,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         Expanded(
           child: HomeScrollArea(
             color: _sheet,
-            child: ListView(
-              key: const Key('home-dose-list'),
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-              children: [
-                if (profile.error != null) const ProfileNotices(),
-                if (loading || schedule?.loading == true)
-                  Semantics(
-                      label: 'Đang tải trang chủ',
-                      child: const Column(children: [
-                        SizedBox(height: 12),
-                        _SkeletonCard(),
-                        SizedBox(height: 12),
-                        _SkeletonCard(),
-                        SizedBox(height: 12),
-                        _SkeletonCard(tall: true)
-                      ]))
-                else if (schedule != null)
-                  HomeDoseTimeline(
-                    controller: schedule,
-                    now: now,
-                    onAdd: () => _openMedication(AppRoutes.addMedication),
-                    onScan: () => _openMedication(AppRoutes.scanMedication),
-                  ),
-                // Món đã chọn hôm nay (Dumi AI); ẩn khi chưa chọn món nào.
-                const TodayMenuRow(),
-              ],
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                key: const Key('home-dose-list'),
+                // Luôn nhận vuốt dọc, kể cả khi lịch ngắn: kéo xuống để tải lại thay vì
+                // để vuốt hơi chéo rơi vào thao tác chuyển tab.
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                children: [
+                  if (profile.error != null && !profile.stale)
+                    const ProfileNotices(),
+                  if (profile.stale || schedule?.stale == true)
+                    StaleDataNotice(onRetry: _load),
+                  if (loading ||
+                      (schedule?.loading == true && schedule?.day == null))
+                    Semantics(
+                        label: 'Đang tải trang chủ',
+                        child: const Column(children: [
+                          SizedBox(height: 12),
+                          _SkeletonCard(),
+                          SizedBox(height: 12),
+                          _SkeletonCard(),
+                          SizedBox(height: 12),
+                          _SkeletonCard(tall: true)
+                        ]))
+                  else if (schedule != null)
+                    HomeDoseTimeline(
+                      controller: schedule,
+                      now: now,
+                      onAdd: () => _openMedication(AppRoutes.addMedication),
+                      onScan: () => _openMedication(AppRoutes.scanMedication),
+                    ),
+                  // Món đã chọn hôm nay (Dumi AI); ẩn khi chưa chọn món nào.
+                  const TodayMenuRow(),
+                ],
+              ),
             ),
           ),
         ),

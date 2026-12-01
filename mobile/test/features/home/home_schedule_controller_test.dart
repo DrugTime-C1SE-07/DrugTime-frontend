@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:drugtime_mobile/core/storage/local_db/local_models.dart';
 import 'package:drugtime_mobile/core/sync/schedule_sync_service.dart';
+import 'package:drugtime_mobile/core/api/api_exception.dart';
 import 'package:drugtime_mobile/features/adherence_history/domain/entities/adherence_history.dart';
+import 'package:drugtime_mobile/features/adherence_history/domain/entities/adherence_history_failure.dart';
 import 'package:drugtime_mobile/features/adherence_history/domain/repositories/adherence_history_repository.dart';
 import 'package:drugtime_mobile/features/home/presentation/home_schedule_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,13 +16,17 @@ const _empty = AdherenceSummary(
 
 class _History implements AdherenceHistoryRepository {
   Completer<void>? waiting;
+  Object? failure;
+  int calls = 0;
 
   @override
   Future<AdherenceHistory> fetch(
       {required DateTime from,
       required DateTime to,
       required HistoryMode mode}) async {
+    calls++;
     await waiting?.future;
+    if (failure case final error?) throw error;
     return AdherenceHistory(
         patientId: 'p1',
         from: from,
@@ -131,6 +137,95 @@ void main() {
       await c.confirm(dose);
       expect((c.confirmedSeq, c.confirmFailedSeq), (0, 0));
       expect(c.isPending(dose), isTrue);
+    });
+  });
+
+  group('adhoc-20261130-client-data-cache', () {
+    Future<(HomeScheduleController, _History)> loaded() async {
+      final history = _History();
+      final controller = HomeScheduleController(
+          history, _Schedules(), (_, __) async => HomeConfirmation.synced,
+          clock: () => _now);
+      addTearDown(controller.dispose);
+      controller.setAccess('p1', true);
+      await controller.load();
+      return (controller, history);
+    }
+
+    test('reload keeps today until the result arrives (AC3)', () async {
+      final (c, history) = await loaded();
+      history.waiting = Completer<void>();
+      final reload = c.load();
+      expect(c.loading, isTrue);
+      expect(c.day, isNotNull);
+      history.waiting!.complete();
+      await reload;
+      expect(c.day, isNotNull);
+      expect(c.stale, isFalse);
+      expect(history.calls, 2);
+    });
+
+    for (final (name, error) in [
+      (
+        'HistoryFailure forbidden',
+        const HistoryFailure(HistoryFailureKind.forbidden)
+      ),
+      ('ApiException 403', const ApiException('denied', statusCode: 403)),
+      ('ApiException 401', const ApiException('expired', statusCode: 401)),
+    ]) {
+      test('$name on reload clears today (AC5)', () async {
+        final (c, history) = await loaded();
+        history.failure = error;
+        await c.load();
+        expect(c.day, isNull);
+        expect(c.streak, isNull);
+        expect(c.failed, isTrue);
+        expect(c.stale, isFalse);
+      });
+    }
+
+    test('network failure keeps today and marks stale (AC12)', () async {
+      final (c, history) = await loaded();
+      history.failure = const HistoryFailure(HistoryFailureKind.network);
+      await c.load();
+      expect(c.day, isNotNull);
+      expect(c.failed, isFalse);
+      expect(c.stale, isTrue);
+    });
+
+    test('switching patient drops cached day and late result (AC6)', () async {
+      final (c, history) = await loaded();
+      history.waiting = Completer<void>();
+      final late = c.load();
+      c.setAccess('p2', true);
+      expect(c.day, isNull);
+      history.waiting!.complete();
+      await late;
+      expect(c.day, isNull);
+    });
+
+    test('revoking access drops cached day and late result (AC5)', () async {
+      final (c, history) = await loaded();
+      history.waiting = Completer<void>();
+      final late = c.load();
+      c.setAccess('p1', false);
+      expect(c.day, isNull);
+      history.waiting!.complete();
+      await late;
+      expect(c.day, isNull);
+      expect(c.stale, isFalse);
+    });
+
+    test('confirm allowed during background refresh', () async {
+      final (c, history) = await loaded();
+      final dose = c.day!.doses.single;
+      history.waiting = Completer<void>();
+      final refresh = c.load();
+      final confirming = c.confirm(dose);
+      history.waiting!.complete();
+      await Future.wait([refresh, confirming]);
+      expect(c.confirmedSeq, 1);
+      expect(c.day, isNotNull);
     });
   });
 }

@@ -290,8 +290,8 @@ class _SelectedDayCard extends StatelessWidget {
                   child: Text(isToday
                       ? 'Xem chi tiết ngày hôm nay'
                       : 'Xem chi tiết ngày này')),
-              SizedBox(width: 8),
-              Icon(Icons.chevron_right),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right),
             ]),
           ),
         ),

@@ -219,7 +219,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               onFamily: () => _select(AppTab.family),
               onMedications: () => _select(AppTab.medications),
             ),
-          const MyMedicationsScreen(),
+          MyMedicationsScreen(active: _tab == AppTab.medications),
           AdherenceHistoryScreen(active: _tab == AppTab.reminders),
           FamilyTabScreen(active: _tab == AppTab.family),
           ProfileScreen(active: _tab == AppTab.profile),

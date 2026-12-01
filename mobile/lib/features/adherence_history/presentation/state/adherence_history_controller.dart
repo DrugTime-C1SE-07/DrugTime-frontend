@@ -31,6 +31,9 @@ class AdherenceHistoryController extends ChangeNotifier {
   AdherenceHistory? history;
   HistoryFailure? error;
   bool loading = false;
+
+  /// Làm mới ngầm thất bại (không phải mất quyền); dữ liệu cũ vẫn đang hiện.
+  bool stale = false;
   String? _patientId;
   int _generation = 0;
   int _accessRevision = 0;
@@ -141,6 +144,16 @@ class AdherenceHistoryController extends ChangeNotifier {
     error = null;
     _expanded.clear();
     loading = false;
+    stale = false;
+  }
+
+  /// Bỏ dữ liệu đang hiện mà không đổi `_generation` của lần đọc đang chạy.
+  void _dropData() {
+    _contentRevision++;
+    history = null;
+    _upcomingGroups = {};
+    _expanded.clear();
+    stale = false;
   }
 
   void deactivate() {
@@ -162,9 +175,21 @@ class AdherenceHistoryController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> load() async {
+  Future<void> load() => _read(keep: false);
+
+  /// Vào lại tab hoặc kéo để tải lại: dữ liệu đang hiện được giữ tới khi có kết quả mới.
+  /// Vẫn gọi API (qua PEP) như [load]; chưa có dữ liệu thì giống [load].
+  Future<void> refresh() => _read(
+      keep:
+          history != null && error == null && !_revoked && _patientId != null);
+
+  Future<void> _read({required bool keep}) async {
     if (_disposed) return;
-    _invalidateRead();
+    if (keep) {
+      _generation++;
+    } else {
+      _invalidateRead();
+    }
     if (_revoked) {
       error = const HistoryFailure(HistoryFailureKind.consent);
       _notify();
@@ -192,7 +217,7 @@ class AdherenceHistoryController extends ChangeNotifier {
     final patient = _patientId!;
     final requestedMode = mode;
     final range = HistoryFormat.period(selectedMonth, _clock());
-    loading = true;
+    loading = !keep;
     _notify();
     try {
       final result = await _repository.fetch(
@@ -224,13 +249,20 @@ class AdherenceHistoryController extends ChangeNotifier {
       }
       _reconcileHomeConfirmation(result);
       history = result;
+      stale = false;
     } on ApiException catch (failure) {
       if (_disposed || request != _generation) return;
-      error = HistoryFailure(switch (failure.statusCode) {
+      final kind = switch (failure.statusCode) {
         401 => HistoryFailureKind.unauthorized,
         403 => HistoryFailureKind.forbidden,
         _ => HistoryFailureKind.unavailable,
-      });
+      };
+      if (keep && kind == HistoryFailureKind.unavailable) {
+        stale = true;
+        return;
+      }
+      if (keep) _dropData();
+      error = HistoryFailure(kind);
       if (error!.removesAccess) {
         _accessRevision++;
         _homeConfirmedOccurrence = null;
@@ -238,7 +270,15 @@ class AdherenceHistoryController extends ChangeNotifier {
       }
     } on HistoryFailure catch (failure) {
       if (_disposed || request != _generation) return;
-      history = null;
+      if (keep && !failure.removesAccess) {
+        stale = true;
+        return;
+      }
+      if (keep) {
+        _dropData();
+      } else {
+        history = null;
+      }
       error = failure;
       if (failure.removesAccess) {
         _accessRevision++;
