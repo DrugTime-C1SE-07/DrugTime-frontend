@@ -56,6 +56,16 @@ Future<void> _confirmDrugIfPresent(WidgetTester tester) async {
   }
 }
 
+Future<void> _advanceAndConfirmAdd(WidgetTester tester) async {
+  while (find.text('Tiếp tục').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(find.byKey(const Key('confirm-add')));
+  await tester.tap(find.byKey(const Key('confirm-add')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('Food Warning Flow on Add/Edit Medication', () {
     testWidgets(
@@ -94,21 +104,7 @@ void main() {
       await tester.tap(find.text('Atorvastatin 20mg'));
       await tester.pumpAndSettle();
       await _confirmDrugIfPresent(tester);
-
-      final nextBtn = find.text('Tiếp tục');
-      if (nextBtn.evaluate().isNotEmpty) {
-        await tester.tap(nextBtn);
-        await tester.pumpAndSettle();
-      }
-
-      // Scroll to Save button
-      await tester.scrollUntilVisible(
-        find.text('Lưu thuốc'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Lưu thuốc'));
-      await tester.pumpAndSettle();
+      await _advanceAndConfirmAdd(tester);
 
       // Food warning dialog should appear
       expect(find.text('TƯƠNG TÁC THỨC ĂN NGUY CƠ CAO'), findsOneWidget);
@@ -119,11 +115,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Still on AddMedicationScreen, medication was not added
-      expect(find.text('Thêm thuốc mới'), findsOneWidget);
+      expect(find.byKey(const Key('confirm-add')), findsOneWidget);
       expect(medController.medications.any((m) => m.name == 'Atorvastatin 20mg'), isFalse);
 
       // Tap Save again
-      await tester.tap(find.text('Lưu thuốc'));
+      await tester.tap(find.byKey(const Key('confirm-add')));
       await tester.pumpAndSettle();
 
       // Tap "Tôi đã hiểu và tiếp tục" -> proceeds to save
@@ -244,21 +240,7 @@ void main() {
       await tester.tap(find.text('Atorvastatin 20mg'));
       await tester.pumpAndSettle();
       await _confirmDrugIfPresent(tester);
-
-      final nextBtn = find.text('Tiếp tục');
-      if (nextBtn.evaluate().isNotEmpty) {
-        await tester.tap(nextBtn);
-        await tester.pumpAndSettle();
-      }
-
-      // Tap save
-      await tester.scrollUntilVisible(
-        find.text('Lưu thuốc'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Lưu thuốc'));
-      await tester.pumpAndSettle();
+      await _advanceAndConfirmAdd(tester);
 
       // Network error dialog should appear
       expect(find.text('Không thể kiểm tra thức ăn'), findsOneWidget);
