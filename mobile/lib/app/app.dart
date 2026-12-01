@@ -74,6 +74,7 @@ import '../features/reminder/domain/entities/dose_reminder.dart';
 import '../features/patient_dose_reminders/application/caregiver_reminder_launcher.dart';
 import '../features/profile/domain/repositories/profile_repository.dart';
 import '../features/profile/data/repositories/secure_profile_avatar_preferences.dart';
+import '../features/profile/domain/repositories/profile_avatar_preferences.dart';
 import '../features/profile/data/repositories/cached_health_setup_repository.dart';
 import '../features/profile/domain/repositories/health_setup_repository.dart';
 import '../features/profile/presentation/state/profile_controller.dart';
@@ -550,7 +551,10 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     clock: widget.clock,
   );
   late final ProfileController _profiles = ProfileController(
-      widget.profileRepository, SecureProfileAvatarPreferences());
+      widget.profileRepository,
+      widget.preview
+          ? _MemoryProfileAvatarPreferences()
+          : SecureProfileAvatarPreferences());
   late final HealthSetupStatusController _healthSetup =
       HealthSetupStatusController(widget.healthSetupRepository);
   late final HomeScheduleController _homeSchedule = HomeScheduleController(
@@ -1227,4 +1231,16 @@ class _MemoryReminderPreferencesStore implements ReminderPreferencesStore {
 
   @override
   Future<void> clear() async => _value = const ReminderPreferences();
+}
+
+class _MemoryProfileAvatarPreferences implements ProfileAvatarPreferences {
+  final Map<String, String> _values = {};
+
+  @override
+  Future<String?> read(String userId) async => _values[userId];
+
+  @override
+  Future<void> write(String userId, String assetPath) async {
+    _values[userId] = assetPath;
+  }
 }

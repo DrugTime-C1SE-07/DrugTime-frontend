@@ -44,15 +44,15 @@ void main() {
   });
 
   testWidgets('month header is a compact month toolbar', (tester) async {
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
         body: CustomScrollView(
           slivers: [
             ReminderSceneHeader(
               title: 'Tháng 9, 2026',
               monthMode: true,
-              leading: const Icon(Icons.chevron_left),
-              trailing: const Icon(Icons.more_horiz),
+              leading: Icon(Icons.chevron_left),
+              trailing: Icon(Icons.more_horiz),
             ),
           ],
         ),
