@@ -86,6 +86,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// Kéo xuống để tải lại: chờ cả hồ sơ lẫn lịch hôm nay để vòng tải tắt đúng lúc.
+  Future<void> _refresh() async {
+    final schedule = HomeScheduleScope.maybeOf(context);
+    await Future.wait([
+      ProfileScope.read(context).load(),
+      if (schedule != null) schedule.load(),
+    ]);
+  }
+
   @override
   void didUpdateWidget(HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -222,36 +231,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         Expanded(
           child: HomeScrollArea(
             color: _sheet,
-            child: ListView(
-              key: const Key('home-dose-list'),
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-              children: [
-                if (profile.error != null && !profile.stale)
-                  const ProfileNotices(),
-                if (profile.stale || schedule?.stale == true)
-                  StaleDataNotice(onRetry: _load),
-                if (loading ||
-                    (schedule?.loading == true && schedule?.day == null))
-                  Semantics(
-                      label: 'Đang tải trang chủ',
-                      child: const Column(children: [
-                        SizedBox(height: 12),
-                        _SkeletonCard(),
-                        SizedBox(height: 12),
-                        _SkeletonCard(),
-                        SizedBox(height: 12),
-                        _SkeletonCard(tall: true)
-                      ]))
-                else if (schedule != null)
-                  HomeDoseTimeline(
-                    controller: schedule,
-                    now: now,
-                    onAdd: () => _openMedication(AppRoutes.addMedication),
-                    onScan: () => _openMedication(AppRoutes.scanMedication),
-                  ),
-                // Món đã chọn hôm nay (Dumi AI); ẩn khi chưa chọn món nào.
-                const TodayMenuRow(),
-              ],
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                key: const Key('home-dose-list'),
+                // Luôn nhận vuốt dọc, kể cả khi lịch ngắn: kéo xuống để tải lại thay vì
+                // để vuốt hơi chéo rơi vào thao tác chuyển tab.
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                children: [
+                  if (profile.error != null && !profile.stale)
+                    const ProfileNotices(),
+                  if (profile.stale || schedule?.stale == true)
+                    StaleDataNotice(onRetry: _load),
+                  if (loading ||
+                      (schedule?.loading == true && schedule?.day == null))
+                    Semantics(
+                        label: 'Đang tải trang chủ',
+                        child: const Column(children: [
+                          SizedBox(height: 12),
+                          _SkeletonCard(),
+                          SizedBox(height: 12),
+                          _SkeletonCard(),
+                          SizedBox(height: 12),
+                          _SkeletonCard(tall: true)
+                        ]))
+                  else if (schedule != null)
+                    HomeDoseTimeline(
+                      controller: schedule,
+                      now: now,
+                      onAdd: () => _openMedication(AppRoutes.addMedication),
+                      onScan: () => _openMedication(AppRoutes.scanMedication),
+                    ),
+                  // Món đã chọn hôm nay (Dumi AI); ẩn khi chưa chọn món nào.
+                  const TodayMenuRow(),
+                ],
+              ),
             ),
           ),
         ),

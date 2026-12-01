@@ -365,4 +365,77 @@ void main() {
       expect(find.text('Tải lại hồ sơ'), findsNothing);
     });
   });
+
+  group('Home pull to refresh', () {
+    final list = find.byKey(const Key('home-dose-list'));
+
+    /// Shell giả: nghe vuốt ngang như SharedAxisTabSwitcher.
+    Future<List<int>> showInShell(
+        WidgetTester tester, ProfileController controller) async {
+      // Màn cao: lịch ngắn hơn khung, danh sách không tự cuộn được.
+      tester.view.physicalSize = const Size(375, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final swipes = <int>[];
+      await tester.pumpWidget(ProfileScope(
+        controller: controller,
+        child: MaterialApp(
+          home: Scaffold(
+            body: GestureDetector(
+              onHorizontalDragStart: (_) => swipes.add(1),
+              child:
+                  HomeScreen(active: true, onFamily: () {}, onSchedule: () {}),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return swipes;
+    }
+
+    testWidgets('pulling down a short list reloads the profile',
+        (tester) async {
+      final repo = FakeProfileRepository();
+      final controller = ProfileController(repo);
+      addTearDown(controller.dispose);
+      final swipes = await showInShell(tester, controller);
+      final reads = repo.reads;
+
+      await tester.drag(list, const Offset(0, 700));
+      await tester.pumpAndSettle();
+
+      expect(repo.reads, reads + 1);
+      expect(swipes, isEmpty);
+    });
+
+    // Chặn hồi quy: test này cũng pass trên code trước khi sửa (chưa tái hiện được
+    // vuốt chéo bị bắt thành chuyển tab trong widget test); kiểm thật trên máy.
+    testWidgets('slightly diagonal downward swipe does not switch tab',
+        (tester) async {
+      final repo = FakeProfileRepository();
+      final controller = ProfileController(repo);
+      addTearDown(controller.dispose);
+      final swipes = await showInShell(tester, controller);
+
+      await tester.drag(list, const Offset(60, 700));
+      await tester.pumpAndSettle();
+
+      expect(swipes, isEmpty);
+    });
+
+    testWidgets('horizontal swipe on the list still reaches the tab switcher',
+        (tester) async {
+      final repo = FakeProfileRepository();
+      final controller = ProfileController(repo);
+      addTearDown(controller.dispose);
+      final swipes = await showInShell(tester, controller);
+      final reads = repo.reads;
+
+      await tester.drag(list, const Offset(-300, 10));
+      await tester.pumpAndSettle();
+
+      expect(swipes, hasLength(1));
+      expect(repo.reads, reads);
+    });
+  });
 }
