@@ -33,8 +33,9 @@ class _HistoryWeekSelectorState extends State<HistoryWeekSelector> {
     if (c.selectedDay != before) unawaited(HapticFeedback.selectionClick());
   }
 
-  /// Swipe right → previous week (D−7); swipe left → next week, never past today.
-  void _swipeWeek(DragEndDetails details) {
+  /// Swipe right → previous day; swipe left → next day, never past today. Crossing a
+  /// week edge moves the strip to that week.
+  void _swipeDay(DragEndDetails details) {
     final c = widget.controller;
     final velocity = details.primaryVelocity ?? 0;
     final distance = _drag;
@@ -46,11 +47,9 @@ class _HistoryWeekSelectorState extends State<HistoryWeekSelector> {
         (velocity.abs() <= HistoryMotion.swipeVelocity &&
             distance > HistoryMotion.swipeDistance);
     if (back) {
-      unawaited(_choose(c.selectedDay.subtract(const Duration(days: 7))));
-    } else if (forward) {
-      if (HistoryFormat.week(c.selectedDay).contains(c.today)) return;
-      final next = c.selectedDay.add(const Duration(days: 7));
-      unawaited(_choose(next.isAfter(c.today) ? c.today : next));
+      unawaited(_choose(c.selectedDay.subtract(const Duration(days: 1))));
+    } else if (forward && c.selectedDay.isBefore(c.today)) {
+      unawaited(_choose(c.selectedDay.add(const Duration(days: 1))));
     }
   }
 
@@ -265,11 +264,11 @@ class _HistoryWeekSelectorState extends State<HistoryWeekSelector> {
       if (overflows) return card;
       return DirectionalSwipe(
         key: const Key('history-week-swipe'),
-        // tuần chứa hôm nay không tiến được: nhường cú vuốt trái cho lớp ngoài
-        allows: (dir) => dir < 0 || !days.contains(c.today),
+        // hôm nay không tiến được: cú vuốt trái rơi vào khung trên, không chuyển tab
+        allows: (dir) => dir < 0 || c.selectedDay.isBefore(c.today),
         onStart: (_) => _drag = 0,
         onUpdate: (d) => _drag += d.primaryDelta ?? 0,
-        onEnd: _swipeWeek,
+        onEnd: _swipeDay,
         child: card,
       );
     });
