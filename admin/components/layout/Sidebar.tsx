@@ -9,6 +9,7 @@ import {
   Notebook,
   PillIcon,
   ScanText,
+  ShieldCheck,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -42,6 +43,11 @@ const sidebarItems: SidebarItem[] = [
     label: "Nhật ký",
     href: "/dashboard/scraper-logs",
     icon: Notebook,
+  },
+  {
+    label: "Nhật ký truy cập",
+    href: "/dashboard/access-logs",
+    icon: ShieldCheck,
   },
   {
     label: "Đối soát OCR",

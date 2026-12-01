@@ -981,3 +981,184 @@ html:has(.admin-theme)::-webkit-scrollbar-track,
     margin-top: 14px;
   }
 }
+
+/* ---------- Kiểm toán & Nhật ký truy cập PDPL ---------- */
+.admin-theme .access-logs-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-theme .access-logs-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.admin-theme .access-logs-filters-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 16px;
+}
+
+.admin-theme .access-logs-filters-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-theme .access-logs-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.admin-theme .access-logs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-theme .access-logs-field__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.admin-theme .access-logs-filters-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.admin-theme .access-logs-filters-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-theme .access-logs-filters-count {
+  font-size: 13px;
+  color: var(--color-secondary-text);
+}
+
+.admin-theme .access-logs-validation-error {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-danger);
+}
+
+.admin-theme .access-logs-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-card);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.admin-theme .access-logs-error-banner__icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.admin-theme .access-logs-error-banner__content {
+  flex: 1 1 280px;
+}
+
+.admin-theme .access-logs-error-banner__content h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.admin-theme .access-logs-error-banner__content p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.admin-theme .access-logs-cell-primary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.admin-theme .access-logs-actor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-theme .access-logs-uuid {
+  margin-top: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  color: var(--color-muted);
+  word-break: break-all;
+}
+
+.admin-theme .access-logs-scope-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.admin-theme .access-logs-result-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.admin-theme .access-logs-reason-text {
+  font-size: 12px;
+  color: var(--color-danger);
+}
+
+.admin-theme .access-logs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-theme .access-logs-badge--role {
+  background: var(--color-surface-muted);
+  color: var(--color-secondary-text);
+  border: 1px solid var(--color-border);
+}
+
+.admin-theme .access-logs-badge--allowed {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  border: 1px solid var(--color-success);
+}
+
+.admin-theme .access-logs-badge--denied {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+}
+
+.admin-theme .access-logs-ellipsis {
+  padding: 0 6px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
