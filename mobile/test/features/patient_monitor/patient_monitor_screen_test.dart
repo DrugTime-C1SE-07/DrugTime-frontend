@@ -137,6 +137,45 @@ class ScreenRepo extends PatientMonitorRepository {
       reminded = true;
       return _json(_receipt(), 201);
     }
+    if (r.method == 'GET' && r.url.path == '/patients/mother/health-setup') {
+      return _json({
+        'revision': 'v1',
+        'allergies': {'status': 'none_known'},
+        'conditions': {'status': 'none_known'},
+        'physiological_states': {'status': 'none_known'},
+      }, 200);
+    }
+    if (r.method == 'POST' &&
+        r.url.path == '/patients/mother/meal-suggestions') {
+      final body = jsonDecode(r.body) as Map<String, dynamic>;
+      return _json({
+        'suggestion_id': 0,
+        'meal_type': body['meal_type'],
+        'suggestions': [
+          {
+            'name': 'Cháo yến mạch thịt bằm',
+            'dish_type': 'chao_sup',
+            'is_new': true,
+            'tags': ['Ít muối'],
+            'kcal_estimate': 360,
+            'cook_minutes': 20,
+            'image': null,
+            'benefits': [
+              {
+                'text': 'Cân bằng chất xơ và đạm dễ hấp thu',
+                'related_to': {'type': 'general', 'label': null},
+              }
+            ],
+            'ingredients': [],
+          }
+        ],
+        'food_check': {'status': 'da_kiem_tra_khong_thay', 'warnings': []},
+        'disclaimer':
+            'Gợi ý do AI tạo, chỉ mang tính tham khảo, không thay thế tư vấn của bác sĩ hay chuyên gia dinh dưỡng.',
+        'refreshes_remaining': 0,
+        'created_at': '2026-11-19T09:00:00+07:00',
+      }, 200);
+    }
     return _json({'detail': 'not found'}, 404);
   }
 

@@ -100,7 +100,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                         ),
                         child: MealDishHero(
                           tag: mealDishHeroTag(
-                              widget.result.suggestionId, widget.index),
+                              widget.meal,
+                              widget.result.suggestionId,
+                              widget.index),
                           dish: d,
                           plan: widget.plan,
                           radius: 28,

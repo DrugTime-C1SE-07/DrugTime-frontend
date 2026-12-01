@@ -8,8 +8,8 @@ import 'meal_ui.dart';
 import 'meal_widgets.dart';
 
 /// Hero tag chung cho ảnh một món (đĩa màn chờ ↔ thẻ ↔ chi tiết).
-String mealDishHeroTag(int suggestionId, int index) =>
-    'meal-dish-$suggestionId-$index';
+String mealDishHeroTag(MealType meal, int suggestionId, int index) =>
+    'meal-dish-${meal.apiValue}-$suggestionId-$index';
 
 /// Ảnh món bay giữa các màn; bo góc nội suy trong lúc bay (tròn → thẻ → khung chi tiết).
 class MealDishHero extends StatelessWidget {

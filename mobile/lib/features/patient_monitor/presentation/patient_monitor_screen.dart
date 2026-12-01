@@ -45,7 +45,7 @@ class PatientMonitorScreen extends StatefulWidget {
   });
   final String patientId;
 
-  /// Cho phép test/tầng ngoài thay thế kho `MOCK(6.11)`.
+  /// Cho phép test/tầng ngoài thay thế kho gợi ý bữa ăn khi cần.
   final MealSuggestionRepository Function(PatientMonitorController controller)?
       mealRepositoryBuilder;
   final AllergyProfileRepository Function(PatientMonitorController controller)?
@@ -70,10 +70,10 @@ class _PatientMealHost {
   final DietarySession dietarySession;
 
   void dispose() {
+    plan.dispose();
     plan.reset();
     dietarySession.clear();
     unawaited(choices.clear());
-    plan.dispose();
     choices.dispose();
   }
 }
@@ -183,9 +183,16 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
             : null;
     final session = DietarySession.isolated();
     final repo = widget.mealRepositoryBuilder?.call(controller) ??
-        FamilyMealSuggestionRepository(accessCheck: checkAccess, now: controller.clock);
+        FamilyMealSuggestionRepository.fromApi(
+          controller.repository.api,
+          accessCheck: checkAccess,
+        );
     final allergyRepo = widget.mealAllergyRepositoryBuilder?.call(controller) ??
-        FamilyAllergyProfileRepository(patientId: id, accessCheck: checkAccess);
+        FamilyAllergyProfileRepository(
+          api: controller.repository.api,
+          patientId: id,
+          accessCheck: checkAccess,
+        );
     final plan = MealPlanController(
       repository: repo,
       allergyRepository: allergyRepo,
@@ -231,10 +238,9 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
                 controller.patientId != widget.patientId,
             onAccessDenied: (failure) {
               if (identical(_mealHost, host)) {
-                _clearMealHost();
-              } else {
-                host.dispose();
+                _mealHost = null;
               }
+              scheduleMicrotask(host.dispose);
               if (failure.kind == MealFailureKind.forbidden) {
                 controller.revoke(widget.patientId);
               }
