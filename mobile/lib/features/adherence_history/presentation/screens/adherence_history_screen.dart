@@ -60,6 +60,9 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
   int _dayDirection = 0;
   double _drag = 0;
 
+  /// Khung trên chiếm tối đa phần này của chiều cao; chữ lớn thì khung trên tự cuộn.
+  static const _topPaneMaxFraction = 0.6;
+
   @override
   void initState() {
     super.initState();
@@ -345,142 +348,152 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
     final dateLabel =
         '$weekday, ${HistoryFormat.shortDay(c.selectedDay, reference: c.today)}';
     var sectionIndex = 0;
+    final showDay =
+        !c.loading && c.error == null && c.history?.mode == HistoryMode.date;
+    final top = _daySwipe(
+      c,
+      key: const Key('history-day-swipe-area'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ReminderSceneHeader(
+          asBox: true,
+          title: 'Lịch nhắc',
+          subtitle: dateLabel,
+          now: now,
+          mascot: _todayMascot(c),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (preview != null) const AppPreviewBadge(),
+            IconButton(
+              tooltip: 'Mở lịch tháng',
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                backgroundColor: ReminderPalette.surface,
+                shape: const CircleBorder(),
+              ),
+              onPressed: blocked ? null : () => unawaited(_openPage()),
+              icon: const Icon(Icons.calendar_month_outlined,
+                  color: ReminderPalette.teal),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Tùy chọn lịch sử',
+              enabled: !blocked,
+              icon: const Icon(Icons.more_horiz, color: ReminderPalette.teal),
+              onSelected: (_) => unawaited(_openPage(medication: true)),
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                    value: 'medication', child: Text('Theo thuốc'))
+              ],
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            HistoryWeekSelector(controller: c),
+            if (showDay) ...[
+              const SizedBox(height: 8),
+              HistoryEntrance(
+                key: ValueKey((c, c.contentRevision, 'overview')),
+                offset: entranceOffset,
+                child: ReminderDayOverview(
+                    day: c.selectedDay, today: c.today, group: group),
+              ),
+            ],
+          ]),
+        ),
+      ]),
+    );
+    final list =
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (c.stale) StaleDataNotice(onRetry: () => unawaited(c.refresh())),
+      if (c.loading || c.error != null)
+        HistoryLoadState(controller: c, onRetry: widget.onRetry)
+      else if (c.history?.mode == HistoryMode.date)
+        KeyedSubtree(
+          key: const Key('history-day-swipe'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (doses.isEmpty) const HistoryEmpty(),
+              for (final section in sections.entries)
+                HistoryEntrance(
+                  key: ValueKey((c, c.contentRevision, section.key)),
+                  index: ++sectionIndex,
+                  offset: entranceOffset,
+                  child: Container(
+                    key: ValueKey(section.key),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _ReminderPeriodHeader(
+                          title: section.key,
+                          doses: section.value,
+                          isConfirmed: c.isHomeConfirmed,
+                        ),
+                        const SizedBox(height: 6),
+                        for (final (i, dose) in section.value.indexed) ...[
+                          if (dose == nowBefore) NowMarker(now: now),
+                          _railedTile(
+                            c: c,
+                            dose: dose,
+                            now: now,
+                            asOf: asOf,
+                            first: i == 0,
+                            last: i == section.value.length - 1,
+                          ),
+                          if (nowAfterLast && dose == doses.last)
+                            NowMarker(now: now),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      const SizedBox(height: AppSpacing.xxl),
+    ]);
     return HistoryMotionScope(
       active: widget.active,
       child: ColoredBox(
         color: ReminderPalette.canvas,
         child: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: c.refresh,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                ReminderSceneHeader(
-                  title: 'Lịch nhắc',
-                  subtitle: dateLabel,
-                  now: now,
-                  mascot: _todayMascot(c),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (preview != null) const AppPreviewBadge(),
-                    IconButton(
-                      tooltip: 'Mở lịch tháng',
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        backgroundColor: ReminderPalette.surface,
-                        shape: const CircleBorder(),
-                      ),
-                      onPressed: blocked ? null : () => unawaited(_openPage()),
-                      icon: const Icon(Icons.calendar_month_outlined,
-                          color: ReminderPalette.teal),
-                    ),
-                    PopupMenuButton<String>(
-                      tooltip: 'Tùy chọn lịch sử',
-                      enabled: !blocked,
-                      icon: const Icon(Icons.more_horiz,
-                          color: ReminderPalette.teal),
-                      onSelected: (_) => unawaited(_openPage(medication: true)),
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(
-                            value: 'medication', child: Text('Theo thuốc'))
-                      ],
-                    ),
-                  ]),
+          child: LayoutBuilder(
+            builder: (context, box) => Column(children: [
+              // Khung trên cố định: lịch tuần và hộp thuốc. Vuốt ngang ở đây chỉ đổi
+              // ngày/tuần, không bao giờ lọt sang vuốt chuyển tab.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: box.maxHeight * _topPaneMaxFraction),
+                child: GestureDetector(
+                  key: const Key('history-top-pane'),
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragStart: (_) {},
+                  onHorizontalDragUpdate: (_) {},
+                  onHorizontalDragEnd: (_) {},
+                  // chỉ cuộn khi chữ lớn làm khung trên tràn
+                  child: SingleChildScrollView(child: top),
                 ),
-                SliverToBoxAdapter(
-                  child: _daySwipe(
-                    c,
-                    key: const Key('history-day-swipe-area'),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            HistoryWeekSelector(controller: c),
-                            const SizedBox(height: 8),
-                            if (c.stale)
-                              StaleDataNotice(
-                                  onRetry: () => unawaited(c.refresh())),
-                            if (c.loading || c.error != null)
-                              HistoryLoadState(
-                                  controller: c, onRetry: widget.onRetry)
-                            else if (c.history?.mode == HistoryMode.date) ...[
-                              HistoryEntrance(
-                                key: ValueKey(
-                                    (c, c.contentRevision, 'overview')),
-                                offset: entranceOffset,
-                                child: ReminderDayOverview(
-                                    day: c.selectedDay,
-                                    today: c.today,
-                                    group: group),
-                              ),
-                              const SizedBox(height: 10),
-                              KeyedSubtree(
-                                key: const Key('history-day-swipe'),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (doses.isEmpty) const HistoryEmpty(),
-                                    for (final section in sections.entries)
-                                      HistoryEntrance(
-                                        key: ValueKey((
-                                          c,
-                                          c.contentRevision,
-                                          section.key
-                                        )),
-                                        index: ++sectionIndex,
-                                        offset: entranceOffset,
-                                        child: Container(
-                                          key: ValueKey(section.key),
-                                          margin:
-                                              const EdgeInsets.only(bottom: 10),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              _ReminderPeriodHeader(
-                                                title: section.key,
-                                                doses: section.value,
-                                                isConfirmed: c.isHomeConfirmed,
-                                              ),
-                                              const SizedBox(height: 6),
-                                              for (final (i, dose)
-                                                  in section.value.indexed) ...[
-                                                if (dose == nowBefore)
-                                                  NowMarker(now: now),
-                                                _railedTile(
-                                                  c: c,
-                                                  dose: dose,
-                                                  now: now,
-                                                  asOf: asOf,
-                                                  first: i == 0,
-                                                  last: i ==
-                                                      section.value.length - 1,
-                                                ),
-                                                if (nowAfterLast &&
-                                                    dose == doses.last)
-                                                  NowMarker(now: now),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: AppSpacing.xxl),
-                          ]),
-                    ),
+              ),
+              // Khung dưới: vuốt dọc để xem danh sách / kéo để tải lại; vuốt ngang để
+              // chuyển tab.
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: c.refresh,
+                  child: CustomScrollView(
+                    key: const Key('history-dose-list'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 20),
+                        sliver: SliverToBoxAdapter(child: list),
+                      ),
+                    ],
                   ),
                 ),
-                // khoảng trống dưới danh sách ngắn cũng vuốt đổi ngày, không lọt sang vuốt tab
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _daySwipe(c, child: const SizedBox()),
-                ),
-              ],
-            ),
+              ),
+            ]),
           ),
         ),
       ),

@@ -19,6 +19,7 @@ class ReminderSceneHeader extends StatelessWidget {
     this.now,
     this.monthMode = false,
     this.mascot = AppAssets.mascotHappy,
+    this.asBox = false,
   });
 
   final String title;
@@ -31,21 +32,26 @@ class ReminderSceneHeader extends StatelessWidget {
   /// Dumi's pose for today's progress (day mode only).
   final String mascot;
 
+  /// Plain box at full height, for a fixed (non-scrolling) pane instead of a sliver.
+  final bool asBox;
+
   @override
   Widget build(BuildContext context) {
     final current = now ?? DateTime.now();
-    return SliverPersistentHeader(
-      pinned: !monthMode,
-      delegate: _ReminderHeaderDelegate(
-        title: title,
-        subtitle: subtitle,
-        leading: leading,
-        trailing: trailing,
-        background: ReminderPalette.headerFor(current),
-        monthMode: monthMode,
-        mascot: mascot,
-      ),
+    final delegate = _ReminderHeaderDelegate(
+      title: title,
+      subtitle: subtitle,
+      leading: leading,
+      trailing: trailing,
+      background: ReminderPalette.headerFor(current),
+      monthMode: monthMode,
+      mascot: mascot,
     );
+    if (asBox) {
+      return SizedBox(
+          height: delegate.maxExtent, child: delegate.build(context, 0, false));
+    }
+    return SliverPersistentHeader(pinned: !monthMode, delegate: delegate);
   }
 }
 

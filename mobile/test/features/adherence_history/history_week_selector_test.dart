@@ -59,29 +59,40 @@ void main() {
     expect(haptics, hasLength(1));
   });
 
-  testWidgets('week swipe goes to D−7 / min(D+7, today) (AC5, AC20)',
+  testWidgets('week strip swipe moves one day, crosses weeks, never past today',
       (tester) async {
     final haptics = recordHaptics(tester);
     final c = await pumpHistory(tester, FakeHistoryRepository());
     final card = find.byKey(const Key('history-week-swipe'));
     expect(card, findsOneWidget);
 
-    // The week already holds today: a swipe to the next week does nothing.
+    // Today (21/10): a swipe to a later day does nothing.
     await tester.fling(card, const Offset(-200, 0), 1200);
     await tester.pumpAndSettle();
     expect(c.selectedDay, DateTime.utc(2026, 10, 21));
     expect(haptics, isEmpty);
 
+    // Right swipe: previous day, one at a time.
     await tester.fling(card, const Offset(200, 0), 1200);
     await tester.pumpAndSettle();
-    expect(c.selectedDay, DateTime.utc(2026, 10, 14));
-    expect(find.byKey(const ValueKey('history-week-12')), findsOneWidget);
-    expect(haptics, hasLength(1));
+    expect(c.selectedDay, DateTime.utc(2026, 10, 20));
+    await tester.fling(card, const Offset(200, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(c.selectedDay, DateTime.utc(2026, 10, 19));
+    expect(haptics, hasLength(2));
 
+    // Past Monday the strip moves to the previous week.
+    await tester.fling(card, const Offset(200, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(c.selectedDay, DateTime.utc(2026, 10, 18));
+    expect(find.byKey(const ValueKey('history-week-12')), findsOneWidget);
+
+    // Left swipe: next day, back into this week.
     await tester.fling(card, const Offset(-200, 0), 1200);
     await tester.pumpAndSettle();
-    expect(c.selectedDay, DateTime.utc(2026, 10, 21));
-    expect(haptics, hasLength(2));
+    expect(c.selectedDay, DateTime.utc(2026, 10, 19));
+    expect(find.byKey(const ValueKey('history-week-19')), findsOneWidget);
+    expect(haptics, hasLength(4));
     // Future days stay disabled after the swipe.
     expect(
         tester
