@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../core/sync/schedule_sync_service.dart';
+import '../../../core/api/api_exception.dart';
 import '../../adherence_history/domain/entities/adherence_history.dart';
+import '../../adherence_history/domain/entities/adherence_history_failure.dart';
 import '../../adherence_history/domain/repositories/adherence_history_repository.dart';
 import '../../adherence_history/domain/schedule_occurrences.dart';
 import '../../adherence_history/presentation/utils/adherence_history_format.dart';
@@ -34,6 +36,10 @@ class HomeScheduleController extends ChangeNotifier {
   /// Liều vừa được ghi nhận gần nhất: (scheduleId, scheduledAt UTC).
   (int, DateTime)? lastConfirmed;
   int get accessRevision => _access;
+
+  /// Làm mới thất bại nhưng lịch hôm nay cũ vẫn đang hiện (`failed` giữ `false` để màn
+  /// không thay lịch bằng thẻ lỗi).
+  bool stale = false;
   final _pending = <(int, DateTime)>{};
 
   bool isPending(HistoryDose dose) =>
@@ -47,7 +53,7 @@ class HomeScheduleController extends ChangeNotifier {
     _request++;
     day = null;
     streak = null;
-    loading = saving = false;
+    loading = saving = stale = false;
     failed = !allowed;
     _pending.clear();
     message = null;
@@ -70,10 +76,10 @@ class HomeScheduleController extends ChangeNotifier {
     }
     final request = ++_request;
     final today = HistoryFormat.today(clock());
+    // Giữ lịch đang hiện tới khi có kết quả mới; mất quyền thì xóa ở nhánh lỗi.
     loading = true;
     failed = false;
-    day = null;
-    streak = null;
+    stale = false;
     notifyListeners();
     try {
       final entries = <DateHistoryGroup>[];
@@ -125,13 +131,34 @@ class HomeScheduleController extends ChangeNotifier {
               entries.any((group) => group.date == today && _complete(group))
           ? count - 1
           : count;
+    } on HistoryFailure catch (failure) {
+      if (request == _request) _failed(removesAccess: failure.removesAccess);
+    } on ApiException catch (failure) {
+      if (request == _request) {
+        _failed(
+            removesAccess:
+                failure.statusCode == 401 || failure.statusCode == 403);
+      }
     } catch (_) {
-      if (request == _request) failed = true;
+      if (request == _request) _failed(removesAccess: false);
     } finally {
       if (request == _request) {
         loading = false;
         notifyListeners();
       }
+    }
+  }
+
+  void _failed({required bool removesAccess}) {
+    if (removesAccess) {
+      day = null;
+      streak = null;
+      _pending.clear();
+    }
+    if (day == null) {
+      failed = true;
+    } else {
+      stale = true;
     }
   }
 
@@ -147,7 +174,7 @@ class HomeScheduleController extends ChangeNotifier {
     if (!_allowed ||
         patient == null ||
         saving ||
-        loading ||
+        (loading && day == null) ||
         isPending(dose) ||
         day?.doses.contains(dose) != true ||
         !canConfirm(dose, clock())) {

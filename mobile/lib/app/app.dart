@@ -74,6 +74,7 @@ import '../features/reminder/domain/entities/dose_reminder.dart';
 import '../features/patient_dose_reminders/application/caregiver_reminder_launcher.dart';
 import '../features/profile/domain/repositories/profile_repository.dart';
 import '../features/profile/data/repositories/secure_profile_avatar_preferences.dart';
+import '../features/profile/data/repositories/cached_health_setup_repository.dart';
 import '../features/profile/domain/repositories/health_setup_repository.dart';
 import '../features/profile/presentation/state/profile_controller.dart';
 import '../features/profile/presentation/state/health_setup_status_controller.dart';
@@ -254,7 +255,8 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
   String? _reminderUser;
   Future<void>? _clearingPreferences;
   late final NotificationPreferencesController _fallbackPreferences =
-      NotificationPreferencesController(store: _MemoryReminderPreferencesStore())
+      NotificationPreferencesController(
+          store: _MemoryReminderPreferencesStore())
         ..onRemindersChanged = _refreshReminders;
   bool _foreground = true, _online = true, _openingFamily = false;
   Timer? _expiryTimer;
@@ -490,6 +492,8 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     } else if (_foreground && _auth.isAuthenticated) {
       // Quay lại app: gửi hàng chờ liều và checkpoint (task 3.19).
       unawaited(widget.doseOutboxSyncEngine?.syncNow());
+      // Liều có thể đã được ghi ngoài app (thông báo): tồn kho cần tải lại.
+      _medications.markStale();
     }
     if (_foreground) {
       unawaited(_incomingRequests.load());
@@ -598,7 +602,10 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
           .watchStatus(record.clientUuid)
           .first
           .timeout(const Duration(seconds: 5), onTimeout: () => null);
-      return switch (status ?? record.syncState) {
+      final state = status ?? record.syncState;
+      // Server đã trừ tồn kho: lần vào Thuốc của tôi tải lại.
+      if (state == DoseLogSyncState.synced) _medications.markStale();
+      return switch (state) {
         DoseLogSyncState.synced => HomeConfirmation.synced,
         DoseLogSyncState.failed => HomeConfirmation.failed,
         DoseLogSyncState.pendingUpload => HomeConfirmation.pending,
@@ -878,6 +885,11 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       _history.setPatient(user);
       unawaited(_profiles.setAccount(user));
       _healthSetup.clear();
+      // Đăng xuất / đổi tài khoản: bỏ danh mục đã cache (QD-35, QD-41).
+      if (widget.healthSetupRepository
+          case final CachedHealthSetupRepository catalog) {
+        catalog.clear();
+      }
       _profileUser = user;
       // Hạn chế ăn uống khai trong phiên không được sang tài khoản khác (task 5.11).
       DietarySession.instance.clear();

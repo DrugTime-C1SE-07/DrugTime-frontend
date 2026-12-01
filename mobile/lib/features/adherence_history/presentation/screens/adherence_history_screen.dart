@@ -22,6 +22,7 @@ import '../utils/reminder_palette.dart';
 import 'adherence_month_screen.dart';
 import 'medication_history_screen.dart';
 import '../../../home/presentation/home_schedule_controller.dart';
+import '../../../../shared/widgets/stale_data_notice.dart';
 
 class AdherenceHistoryScreen extends StatefulWidget {
   const AdherenceHistoryScreen(
@@ -137,7 +138,7 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
   }
 
   void _queueLoad() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && widget.active) unawaited(_controller!.load());
+        if (mounted && widget.active) unawaited(_controller!.refresh());
       });
 
   void _changed() {
@@ -165,12 +166,8 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
   @override
   void didUpdateWidget(AdherenceHistoryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Rời tab giữ dữ liệu (làm mới ngầm khi quay lại); vào nền mới xoá.
     if (widget.active && !oldWidget.active) _queueLoad();
-    if (!widget.active && oldWidget.active) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !widget.active) _controller!.deactivate();
-      });
-    }
     if (widget.active != oldWidget.active) _scheduleTick();
   }
 
@@ -354,7 +351,7 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
         color: ReminderPalette.canvas,
         child: SafeArea(
           child: RefreshIndicator(
-            onRefresh: c.load,
+            onRefresh: c.refresh,
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
@@ -400,6 +397,9 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
                           children: [
                             HistoryWeekSelector(controller: c),
                             const SizedBox(height: 8),
+                            if (c.stale)
+                              StaleDataNotice(
+                                  onRetry: () => unawaited(c.refresh())),
                             if (c.loading || c.error != null)
                               HistoryLoadState(
                                   controller: c, onRetry: widget.onRetry)

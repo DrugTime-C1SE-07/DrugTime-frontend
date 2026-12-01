@@ -15,18 +15,53 @@ import '../widgets/medication_notices.dart';
 
 /// S06 · Thuốc của tôi (Figma node 32:4235).
 class MyMedicationsScreen extends StatefulWidget {
-  const MyMedicationsScreen({super.key});
+  const MyMedicationsScreen({super.key, this.active = false});
+
+  /// Tab đang hiện; false → true thì làm mới nếu dữ liệu đã bị đánh dấu cũ.
+  final bool active;
 
   @override
   State<MyMedicationsScreen> createState() => _MyMedicationsScreenState();
 }
 
-class _MyMedicationsScreenState extends State<MyMedicationsScreen> {
+class _MyMedicationsScreenState extends State<MyMedicationsScreen>
+    with WidgetsBindingObserver {
   final _searchController = TextEditingController();
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !widget.active) return;
+    // Microtask: chạy sau khi App đã markStale() trong cùng lượt resume.
+    Future.microtask(() {
+      if (mounted && widget.active) {
+        MedicationScope.read(context).refreshIfStale();
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(MyMedicationsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) {
+      // Đang trong build: tải sau frame để notifyListeners không đụng cây đang dựng.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.active) {
+          MedicationScope.read(context).refreshIfStale();
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     super.dispose();
   }
