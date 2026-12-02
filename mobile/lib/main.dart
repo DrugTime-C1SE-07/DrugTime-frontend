@@ -47,6 +47,7 @@ import 'features/family_link/data/repositories/remote_family_link_repository.dar
 import 'features/family_link/data/sources/invite_link_source.dart';
 import 'features/medication/data/repositories/remote_medication_repository.dart';
 import 'features/medication_capture/data/ocr_api_repository.dart';
+import 'features/drug_food_warning/data/repositories/remote_food_interaction_repository.dart';
 import 'features/interaction_check/data/repositories/remote_interaction_check_repository.dart';
 import 'features/profile/data/repositories/profile_repository_provider.dart';
 import 'features/profile/data/repositories/cached_health_setup_repository.dart';
@@ -245,6 +246,7 @@ Future<void> main() async {
     medicationRepository: RemoteMedicationRepository(apiClient),
     ocrMatchingRepository: RemoteOcrMatchingRepository(apiClient),
     interactionCheckRepository: RemoteInteractionCheckRepository(apiClient),
+    foodInteractionRepository: RemoteFoodInteractionRepository(apiClient),
     consentRepository: RemoteConsentRepository(apiClient),
     doseOutboxSyncEngine: doseSync,
     localMedicationStore: localStore,

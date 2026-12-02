@@ -1,6 +1,6 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:drugtime_mobile/features/drug_food_warning/data/repositories/in_memory_food_interaction_repository.dart';
 import 'package:drugtime_mobile/features/drug_food_warning/domain/entities/drug_food_interaction.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('InMemoryFoodInteractionRepository', () {
@@ -10,7 +10,7 @@ void main() {
       repository = InMemoryFoodInteractionRepository();
     });
 
-    test('Atorvastatin matches grapefruit interaction (Level 2 - Severe)', () async {
+    test('Atorvastatin matches grapefruit interaction (Level 3 - Severe)', () async {
       final result = await repository.checkFoodInteractions(
         patientId: 'patient-1',
         medicationName: 'Atorvastatin 20mg',
@@ -22,7 +22,7 @@ void main() {
       expect(result.warnings.length, 1);
       final warning = result.warnings.first;
       expect(warning.severity, FoodInteractionSeverity.severe);
-      expect(warning.severityLevel, 2);
+      expect(warning.severityLevel, 3);
       expect(warning.foodName, contains('Bưởi chùm'));
       expect(warning.foodCategory, 'Trái cây có múi');
       expect(warning.mechanismAndRisk, contains('CYP3A4'));
@@ -30,7 +30,7 @@ void main() {
       expect(warning.source, contains('Dược thư Quốc gia Việt Nam'));
     });
 
-    test('Metformin matches alcohol interaction (Level 1 - Contraindicated)', () async {
+    test('Metformin matches alcohol interaction (Level 4 - Contraindicated)', () async {
       final result = await repository.checkFoodInteractions(
         patientId: 'patient-1',
         medicationName: 'Metformin 500mg',
@@ -40,7 +40,7 @@ void main() {
       expect(result.status, FoodInteractionStatus.found);
       expect(result.hasWarnings, isTrue);
       expect(result.hasContraindication, isTrue);
-      expect(result.highestSeverityLevel, 1);
+      expect(result.highestSeverityLevel, 4);
       final warning = result.warnings.first;
       expect(warning.severity, FoodInteractionSeverity.contraindicated);
       expect(warning.isContraindicated, isTrue);
@@ -48,7 +48,7 @@ void main() {
       expect(warning.mechanismAndRisk, contains('acid lactic'));
     });
 
-    test('Ciprofloxacin matches dairy interaction (Level 3 - Moderate)', () async {
+    test('Ciprofloxacin matches dairy interaction (Level 2 - Moderate)', () async {
       final result = await repository.checkFoodInteractions(
         patientId: 'patient-1',
         medicationName: 'Ciprofloxacin 500mg',
@@ -59,13 +59,13 @@ void main() {
       expect(result.hasWarnings, isTrue);
       final warning = result.warnings.first;
       expect(warning.severity, FoodInteractionSeverity.moderate);
-      expect(warning.severityLevel, 3);
+      expect(warning.severityLevel, 2);
       expect(warning.foodName, contains('Sữa'));
       expect(warning.mechanismAndRisk, contains('chelate'));
       expect(warning.timingAdvice, contains('2 giờ'));
     });
 
-    test('Warfarin matches Vitamin K interaction (Level 4 - Minor)', () async {
+    test('Warfarin matches Vitamin K interaction (Level 1 - Minor)', () async {
       final result = await repository.checkFoodInteractions(
         patientId: 'patient-1',
         medicationName: 'Warfarin 5mg',
@@ -76,7 +76,7 @@ void main() {
       expect(result.hasWarnings, isTrue);
       final warning = result.warnings.first;
       expect(warning.severity, FoodInteractionSeverity.minor);
-      expect(warning.severityLevel, 4);
+      expect(warning.severityLevel, 1);
       expect(warning.foodName, contains('Rau lá xanh'));
       expect(warning.mechanismAndRisk, contains('Vitamin K'));
       expect(warning.recommendation, contains('ổn định'));
@@ -85,7 +85,7 @@ void main() {
     test('Matching by catalogId works correctly', () async {
       final result = await repository.checkFoodInteractions(
         patientId: 'patient-1',
-        catalogId: 101, // Atorvastatin
+        catalogId: 101,
       );
 
       expect(result.status, FoodInteractionStatus.found);
@@ -95,7 +95,7 @@ void main() {
     test('Matching by medicationIds list works correctly', () async {
       final result = await repository.checkFoodInteractions(
         patientId: 'patient-1',
-        medicationIds: [102, 103], // Metformin and Ciprofloxacin
+        medicationIds: [102, 103],
       );
 
       expect(result.status, FoodInteractionStatus.found);

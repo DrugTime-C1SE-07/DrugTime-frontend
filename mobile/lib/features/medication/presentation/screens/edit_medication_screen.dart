@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/notification/reminder_scheduler.dart';
 import '../../../auth/presentation/state/auth_controller.dart';
-import '../../../drug_food_warning/data/repositories/in_memory_food_interaction_repository.dart';
 import '../../../drug_food_warning/domain/repositories/food_interaction_repository.dart';
 import '../../../drug_food_warning/presentation/widgets/food_warning_dialog.dart';
 import '../../../interaction_check/presentation/widgets/interaction_warning_dialog.dart';
@@ -481,6 +480,7 @@ class _EditMedicationScreenState extends State<EditMedicationScreen> {
     if (clinicalChanged && candidateId != null) {
       final patientId =
           AuthScope.maybeOf(context)?.currentSession?.userId ?? '';
+      var drugCheckReportedInsufficient = false;
       try {
         final otherActiveIds = controller.medications
             .where((m) => m.id != widget.medication.id && m.isActive)
@@ -496,6 +496,9 @@ class _EditMedicationScreenState extends State<EditMedicationScreen> {
               widget.medication.unit.isEmpty ? null : widget.medication.unit,
           medicationIds: otherActiveIds,
         );
+        drugCheckReportedInsufficient = checkResult.isInsufficientData ||
+            checkResult.insufficientDataMedications
+                .any((m) => m.medicationId == candidateId);
 
         if (checkResult.hasInteractions) {
           if (!mounted) return;
@@ -521,20 +524,34 @@ class _EditMedicationScreenState extends State<EditMedicationScreen> {
         if (mounted) setState(() => _saving = true);
       }
 
-      final foodRepo = widget.foodInteractionRepository ??
-          InMemoryFoodInteractionRepository();
       try {
-        final foodResult = await foodRepo.checkFoodInteractions(
-          patientId: patientId,
-          medicationName: widget.medication.name,
-          activeIngredient: widget.medication.activeIngredient,
-          catalogId: candidateId,
-        );
+        final overrideRepo = widget.foodInteractionRepository;
+        final foodResult = overrideRepo != null
+            ? await overrideRepo.checkFoodInteractions(
+                patientId: patientId,
+                medicationName: widget.medication.name,
+                activeIngredient: widget.medication.activeIngredient,
+                catalogId: candidateId,
+              )
+            : await controller.checkFoodInteractions(
+                patientId: patientId,
+                medicationName: widget.medication.name,
+                activeIngredient: widget.medication.activeIngredient,
+                catalogId: candidateId,
+              );
 
         if (foodResult.hasWarnings) {
           if (!mounted) return;
           setState(() => _saving = false);
           final proceed = await showFoodWarningDialog(context, foodResult);
+          if (proceed != true) return;
+          if (mounted) setState(() => _saving = true);
+        } else if (foodResult.isInsufficientData &&
+            !drugCheckReportedInsufficient) {
+          if (!mounted) return;
+          setState(() => _saving = false);
+          final proceed =
+              await showFoodInsufficientDataDialog(context, foodResult);
           if (proceed != true) return;
           if (mounted) setState(() => _saving = true);
         }

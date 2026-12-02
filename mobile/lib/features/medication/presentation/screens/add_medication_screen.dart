@@ -22,7 +22,6 @@ import 'medication_added_screen.dart';
 import 'pill_appearance_screen.dart';
 import '../../../interaction_check/presentation/widgets/interaction_warning_dialog.dart';
 
-import '../../../drug_food_warning/data/repositories/in_memory_food_interaction_repository.dart';
 import '../../../drug_food_warning/domain/repositories/food_interaction_repository.dart';
 import '../../../drug_food_warning/presentation/widgets/food_warning_dialog.dart';
 
@@ -182,6 +181,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
 
     // Tóm tắt kết quả kiểm tra thuốc–thuốc cho S07-M4; không có mã danh mục thì chưa kiểm tra.
     var outcome = InteractionOutcome.notChecked;
+    var drugCheckReportedInsufficient = false;
     final candidateId = int.tryParse(drug.id);
     if (candidateId != null) {
       final patientId =
@@ -200,6 +200,9 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
           candidateDoseUnit: drug.unit.isEmpty ? null : drug.unit,
           medicationIds: existingIds,
         );
+        drugCheckReportedInsufficient = checkResult.isInsufficientData ||
+            checkResult.insufficientDataMedications
+                .any((m) => m.medicationId == candidateId);
 
         if (checkResult.hasInteractions) {
           if (!mounted) return;
@@ -236,16 +239,22 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
         if (mounted) setState(() => _saving = true);
       }
 
-      // Kiem tra tuong tac thuoc - thuc an / do uong (Task 4.06)
-      final foodRepo = widget.foodInteractionRepository ??
-          InMemoryFoodInteractionRepository();
+      // Kiểm tra tương tác thuốc - thức ăn / đồ uống (Task 4.06)
       try {
-        final foodResult = await foodRepo.checkFoodInteractions(
-          patientId: patientId,
-          medicationName: drug.name,
-          activeIngredient: drug.activeIngredient,
-          catalogId: candidateId,
-        );
+        final overrideRepo = widget.foodInteractionRepository;
+        final foodResult = overrideRepo != null
+            ? await overrideRepo.checkFoodInteractions(
+                patientId: patientId,
+                medicationName: drug.name,
+                activeIngredient: drug.activeIngredient,
+                catalogId: candidateId,
+              )
+            : await controller.checkFoodInteractions(
+                patientId: patientId,
+                medicationName: drug.name,
+                activeIngredient: drug.activeIngredient,
+                catalogId: candidateId,
+              );
 
         if (foodResult.hasWarnings) {
           if (!mounted) return;
@@ -253,6 +262,19 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
           final proceed = await showFoodWarningDialog(context, foodResult);
           if (proceed != true) {
             return;
+          }
+          if (mounted) setState(() => _saving = true);
+        } else if (foodResult.isInsufficientData &&
+            !drugCheckReportedInsufficient) {
+          if (!mounted) return;
+          setState(() => _saving = false);
+          final proceed =
+              await showFoodInsufficientDataDialog(context, foodResult);
+          if (proceed != true) {
+            return;
+          }
+          if (outcome == InteractionOutcome.noneFound) {
+            outcome = InteractionOutcome.insufficientData;
           }
           if (mounted) setState(() => _saving = true);
         }

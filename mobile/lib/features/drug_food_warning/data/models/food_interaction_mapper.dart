@@ -10,7 +10,53 @@ abstract final class FoodInteractionMapper {
       status: FoodInteractionStatus.fromCode(model.status),
       warnings: model.warnings.map(itemFromModel).toList(),
       insufficientDataMedications: model.insufficientDataMedications,
-      disclaimer: model.disclaimer ?? nfr03Disclaimer,
+      disclaimer: (model.disclaimer != null && model.disclaimer!.isNotEmpty)
+          ? model.disclaimer!
+          : nfr03Disclaimer,
+    );
+  }
+
+  static DrugFoodInteractionResult fromCheckResponseModel(
+      FoodInteractionCheckResponseModel model) {
+    final warnings = <FoodWarningItem>[];
+    final insufficient = <String>[];
+
+    for (final med in model.medications) {
+      if (med.status == FoodInteractionStatus.insufficientData.code) {
+        insufficient.add(med.medication.name);
+      }
+      for (final w in med.warnings) {
+        warnings.add(
+          FoodWarningItem(
+            id: '${w.ruleId}-${w.versionId}',
+            medicationName: med.medication.name,
+            activeIngredient: w.ingredient.standardName,
+            foodName: w.foodToAvoid,
+            foodCategory: '',
+            severity: FoodInteractionSeverity.fromLevel(w.severityLevel),
+            mechanismAndRisk: w.reason,
+            recommendation: '',
+            timingAdvice: null,
+            source: w.source,
+            catalogId: med.medication.id,
+          ),
+        );
+      }
+    }
+
+    // Bảo toàn thứ tự giảm dần theo severity_level (4 = Chống chỉ định cao nhất) khi gộp nhiều thuốc.
+    warnings.sort((a, b) => b.severityLevel.compareTo(a.severityLevel));
+
+    final disclaimer =
+        (model.disclaimer != null && model.disclaimer!.isNotEmpty)
+            ? model.disclaimer!
+            : nfr03Disclaimer;
+
+    return DrugFoodInteractionResult(
+      status: FoodInteractionStatus.fromCode(model.status),
+      warnings: warnings,
+      insufficientDataMedications: insufficient,
+      disclaimer: disclaimer,
     );
   }
 
@@ -31,6 +77,10 @@ abstract final class FoodInteractionMapper {
   }
 
   static DrugFoodInteractionResult fromJson(Map<String, dynamic> json) {
+    if (json.containsKey('medications')) {
+      final checkModel = FoodInteractionCheckResponseModel.fromJson(json);
+      return fromCheckResponseModel(checkModel);
+    }
     final model = DrugFoodInteractionResponseModel.fromJson(json);
     return fromModel(model);
   }
@@ -40,6 +90,7 @@ abstract final class FoodInteractionMapper {
     return itemFromModel(model);
   }
 
+  /// Dựng request body theo `FoodInteractionCheckRequest` (`additionalProperties: false`).
   static Map<String, dynamic> toRequestBody({
     String? medicationName,
     String? activeIngredient,
@@ -47,14 +98,8 @@ abstract final class FoodInteractionMapper {
     List<int>? medicationIds,
   }) {
     final body = <String, dynamic>{};
-    if (medicationName != null && medicationName.isNotEmpty) {
-      body['medication_name'] = medicationName;
-    }
-    if (activeIngredient != null && activeIngredient.isNotEmpty) {
-      body['active_ingredient'] = activeIngredient;
-    }
     if (catalogId != null) {
-      body['catalog_id'] = catalogId;
+      body['candidate_medication_id'] = catalogId;
     }
     if (medicationIds != null) {
       body['medication_ids'] = medicationIds;
