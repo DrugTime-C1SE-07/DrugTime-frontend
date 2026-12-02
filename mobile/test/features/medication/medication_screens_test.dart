@@ -408,7 +408,8 @@ void main() {
       expect(find.textContaining('Amlodipin 5mg'), findsOneWidget);
       await tester.tap(find.byKey(const Key('added-go-home')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thuốc'));
+      await tester.tap(find.byWidgetPredicate(
+          (w) => w is NavigationDestination && w.label == 'Thuốc'));
       await tester.pumpAndSettle();
       expect(find.text('Thuốc của tôi'), findsOneWidget);
       expect(find.text('Amlodipin 5mg'), findsOneWidget);

@@ -164,12 +164,12 @@ void main() {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
+                    const Text(
                       'Liều kế tiếp lúc 08:00',
                       style: SimpleModeTextStyles.heading,
                     ),
                     const SizedBox(height: SimpleModeSizes.spacingSm),
-                    Text(
+                    const Text(
                       'Amlodipine 5mg · 1 viên sau ăn',
                       style: SimpleModeTextStyles.body,
                     ),

@@ -285,10 +285,11 @@ void main() {
           matching: find.byType(TextField)));
       expect(nameField.decoration!.contentPadding,
           const EdgeInsets.symmetric(horizontal: 14, vertical: 13));
-      expect(find.byType(TextFormField), findsNWidgets(2));
+      expect(find.byType(TextFormField), findsNWidgets(3));
+      expect(find.byKey(const Key('profile-phone')), findsOneWidget);
+      expect(find.byKey(const Key('profile-email')), findsOneWidget);
       expect(find.text('LIÊN HỆ'), findsNothing);
       expect(find.text('0912345678'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
       expect(find.text('Nữ'), findsOneWidget);
     });
 
@@ -353,7 +354,7 @@ void main() {
       await tester.pumpWidget(profileApp(c, const PersonalProfileScreen()));
       await tester.pumpAndSettle();
       expect(find.text('LIÊN HỆ'), findsNothing);
-      expect(find.text('Chưa khả dụng'), findsWidgets);
+      expect(find.textContaining('chưa khả dụng'), findsNothing);
       await tester.pumpWidget(profileApp(
           c, MedicalProfileScreen(repository: FakeHealthSetupRepository())));
       await tester.pumpAndSettle();

@@ -235,35 +235,35 @@ void main() {
   });
 
   testWidgets(
-      'swipe on the content changes day; today ignores it, a non-scrolling strip does not (AC3)',
+      'swipe on the top pane changes day; today ignores it, a non-scrolling strip does not (AC3)',
       (tester) async {
     final haptics = recordHaptics(tester);
     final c = await pumpHistory(tester, FakeHistoryRepository());
-    final list = find.byKey(const Key('history-day-swipe'));
+    final overview = find.byKey(const Key('history-summary'));
 
     // Today (21/10): swiping to a later day does nothing and does not buzz.
-    await tester.fling(list, const Offset(-200, 0), 1200);
+    await tester.fling(overview, const Offset(-200, 0), 1200);
     await tester.pumpAndSettle();
     expect(c.selectedDay, DateTime.utc(2026, 10, 21));
     expect(haptics, isEmpty);
 
-    await tester.fling(list, const Offset(200, 0), 1200);
+    await tester.fling(overview, const Offset(200, 0), 1200);
     await tester.pumpAndSettle();
     expect(c.selectedDay, DateTime.utc(2026, 10, 20));
     expect(haptics, ['HapticFeedbackType.selectionClick']);
 
-    await tester.fling(list, const Offset(200, 0), 1200);
+    await tester.fling(overview, const Offset(200, 0), 1200);
     await tester.pumpAndSettle();
     expect(c.selectedDay, DateTime.utc(2026, 10, 19));
 
     // The overview's hour strip fits here, so it has nothing to scroll: the swipe changes
-    // the day instead of falling through to the tab switcher.
+    // the day.
     await tester.fling(find.byKey(const Key('history-dose-timeline-scroll')),
         const Offset(200, 0), 1200);
     await tester.pumpAndSettle();
     expect(c.selectedDay, DateTime.utc(2026, 10, 18));
 
-    await tester.fling(list, const Offset(-200, 0), 1200);
+    await tester.fling(overview, const Offset(-200, 0), 1200);
     await tester.pumpAndSettle();
     expect(c.selectedDay, DateTime.utc(2026, 10, 19));
     expect(haptics, hasLength(4));
@@ -276,7 +276,7 @@ void main() {
   });
 
   testWidgets(
-      'day swipe covers the content and hands a swipe it cannot act on to the tab swipe',
+      'top pane never hands a swipe to the tab switch; the dose list always does',
       (tester) async {
     // Stands in for SharedAxisTabSwitcher: an outer horizontal drag around the screen.
     var tabSwipes = 0;
@@ -287,37 +287,71 @@ void main() {
             child: screen));
     final list = find.byKey(const Key('history-day-swipe'));
     final week = find.byKey(const Key('history-week-swipe'));
+    final overview = find.byKey(const Key('history-summary'));
 
-    // Today: neither the list nor the current week can go later, so the tab swipe gets it.
-    await tester.fling(list, const Offset(-200, 0), 1200);
-    await tester.pumpAndSettle();
+    // Today: neither the week nor the day can go later; the top pane keeps the swipe.
     await tester.fling(week, const Offset(-200, 0), 1200);
     await tester.pumpAndSettle();
-    expect(c.selectedDay, DateTime.utc(2026, 10, 21));
-    expect(tabSwipes, 2);
-
-    // Outside the dose list (the overview card) the swipe still changes the day.
-    await tester.fling(
-        find.byKey(const Key('history-summary')), const Offset(200, 0), 1200);
+    await tester.fling(overview, const Offset(-200, 0), 1200);
     await tester.pumpAndSettle();
-    expect(c.selectedDay, DateTime.utc(2026, 10, 20));
+    expect(c.selectedDay, DateTime.utc(2026, 10, 21));
+    expect(tabSwipes, 0);
 
-    // Not today any more: a left swipe goes to the next day, not to the next tab.
+    // The dose list: a horizontal swipe switches tab and never changes the day.
     await tester.fling(list, const Offset(-200, 0), 1200);
     await tester.pumpAndSettle();
+    await tester.fling(list, const Offset(200, 0), 1200);
+    await tester.pumpAndSettle();
     expect(c.selectedDay, DateTime.utc(2026, 10, 21));
     expect(tabSwipes, 2);
 
-    // The empty space below a short day (20/10 has no doses) still changes the day.
-    await c.selectDay(DateTime.utc(2026, 10, 20));
+    // Back in the top pane, a right swipe still goes to the previous day.
+    await tester.fling(overview, const Offset(200, 0), 1200);
     await tester.pumpAndSettle();
+    expect(c.selectedDay, DateTime.utc(2026, 10, 20));
+    expect(tabSwipes, 2);
+
+    // The empty space below a short day (20/10 has no doses) belongs to the list.
     expect(find.text('Chưa có lịch sử'), findsOneWidget);
     await tester.flingFrom(const Offset(187, 960), const Offset(200, 0), 1200);
     await tester.pumpAndSettle();
-    expect(c.selectedDay, DateTime.utc(2026, 10, 19));
-    expect(tabSwipes, 2);
+    expect(c.selectedDay, DateTime.utc(2026, 10, 20));
+    expect(tabSwipes, 3);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('pulling down the dose list refreshes once, short or long day',
+      (tester) async {
+    final repo = FakeHistoryRepository();
+    final c = await pumpHistory(tester, repo);
+    final list = find.byKey(const Key('history-dose-list'));
+    for (final day in [
+      DateTime.utc(2026, 10, 20),
+      DateTime.utc(2026, 10, 21)
+    ]) {
+      await c.selectDay(day);
+      await tester.pumpAndSettle();
+      final calls = repo.calls.length;
+      await tester.fling(list, const Offset(0, 500), 1000);
+      await tester.pumpAndSettle();
+      expect(repo.calls.length, calls + 1, reason: 'day $day');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (label, width, height, scale) in [
+    ('small phone', 375.0, 667.0, 1.0),
+    ('largest text', 375.0, 667.0, 2.0),
+  ]) {
+    testWidgets('two-pane layout does not overflow on $label', (tester) async {
+      await pumpHistory(tester, FakeHistoryRepository(),
+          width: width, height: height, scale: scale);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('history-dose-list')), findsOneWidget);
+      final top = tester.getSize(find.byKey(const Key('history-top-pane')));
+      expect(top.height, lessThanOrEqualTo(height * 0.6 + 0.5));
+    });
+  }
 
   testWidgets(
       'reduced motion: swipe, week change and detail settle in one pump (AC15)',
@@ -325,7 +359,7 @@ void main() {
     final c =
         await pumpHistory(tester, FakeHistoryRepository(), reducedMotion: true);
     await tester.fling(
-        find.byKey(const Key('history-day-swipe')), const Offset(200, 0), 1200);
+        find.byKey(const Key('history-summary')), const Offset(200, 0), 1200);
     await tester.pump();
     expect(c.selectedDay, DateTime.utc(2026, 10, 20));
     expect(tester.hasRunningAnimations, isFalse);

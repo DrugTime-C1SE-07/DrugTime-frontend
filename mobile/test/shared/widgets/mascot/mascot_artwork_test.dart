@@ -24,7 +24,8 @@ void main() {
                           controller: ctl,
                           size: 224,
                           height: mood == MascotMood.thumbsUp ? 205 : 224,
-                          figmaArtwork: true))))));
+                          figmaArtwork: true,
+                          settleInTests: false))))));
       await tester.pump();
       for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 16));

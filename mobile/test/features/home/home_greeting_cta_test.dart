@@ -174,7 +174,7 @@ class _ScheduleWithDoses extends HomeScheduleController {
     ];
     day = DateHistoryGroup(
         DateTime.utc(2026, 11, 17),
-        AdherenceSummary(
+        const AdherenceSummary(
             total: 6,
             taken: 0,
             late: 0,
