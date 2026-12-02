@@ -486,7 +486,7 @@ class _PlateReveal extends StatelessWidget {
                       ],
                     ),
                     child: MealDishHero(
-                      tag: mealDishHeroTag(result.suggestionId, 0),
+                      tag: mealDishHeroTag(meal, result.suggestionId, 0),
                       dish: dish,
                       plan: plan,
                       radius: plate / 2,

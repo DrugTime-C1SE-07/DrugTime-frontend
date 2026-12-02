@@ -93,6 +93,8 @@ class _MealSuggestionScreenState extends State<MealSuggestionScreen> {
   bool _consentSyncedForCurrentFailure = false;
   MealSuggestionFailure? _deniedFailure;
   bool _unreportedAllergyReadOnly = false;
+  bool _allergyErrorReadOnly = false;
+  bool _clearingCaregiver = false;
   bool _notifiedDenied = false;
   ModalRoute<dynamic>? _ownRoute;
 
@@ -169,20 +171,25 @@ class _MealSuggestionScreenState extends State<MealSuggestionScreen> {
     MealSuggestionFailure failure, {
     bool notifyExternal = true,
   }) {
-    if (!mounted) return;
-    _autoNext?.cancel();
-    _celebrateTimer?.cancel();
-    _lookTimer?.cancel();
-    setState(() {
-      _deniedFailure ??= failure;
-      _opening = false;
-    });
-    plan.reset();
-    plan.session.clear();
-    unawaited(choices.clear());
-    if (notifyExternal && !_notifiedDenied) {
-      _notifiedDenied = true;
-      widget.onAccessDenied?.call(failure);
+    if (!mounted || _clearingCaregiver) return;
+    _clearingCaregiver = true;
+    try {
+      _autoNext?.cancel();
+      _celebrateTimer?.cancel();
+      _lookTimer?.cancel();
+      setState(() {
+        _deniedFailure ??= failure;
+        _opening = false;
+      });
+      plan.reset();
+      plan.session.clear();
+      unawaited(choices.clear());
+      if (notifyExternal && !_notifiedDenied) {
+        _notifiedDenied = true;
+        widget.onAccessDenied?.call(failure);
+      }
+    } finally {
+      _clearingCaregiver = false;
     }
   }
 
@@ -192,6 +199,7 @@ class _MealSuggestionScreenState extends State<MealSuggestionScreen> {
   void _onPlan() {
     if (!mounted) return;
     if (widget.caregiverMode) {
+      if (_deniedFailure != null || _clearingCaregiver) return;
       final failure = _firstAuthOrConsentFailure();
       if (failure != null) {
         _clearCaregiverState(failure);
@@ -287,7 +295,7 @@ class _MealSuggestionScreenState extends State<MealSuggestionScreen> {
     }
   }
 
-  Future<void> _bootCaregiver() async {
+  Future<void> _bootCaregiver({bool reloadAllergy = false}) async {
     if (!mounted) return;
     if (_deniedFailure != null || (widget.isAccessRevoked?.call() ?? false)) {
       _clearCaregiverState(
@@ -300,7 +308,8 @@ class _MealSuggestionScreenState extends State<MealSuggestionScreen> {
       _show(widget.initialMeal ?? plan.tab);
       return;
     }
-    if (plan.allergy == null && !plan.allergyLoading) {
+    if ((reloadAllergy || plan.allergy == null || !plan.allergyReported) &&
+        !plan.allergyLoading) {
       await plan.loadAllergy();
       if (!mounted) return;
     }
@@ -308,6 +317,10 @@ class _MealSuggestionScreenState extends State<MealSuggestionScreen> {
     final allergyFailure = plan.allergyFailure;
     if (allergyFailure != null && _isAuthOrConsentFailure(allergyFailure.kind)) {
       _clearCaregiverState(allergyFailure);
+      return;
+    }
+    if (plan.allergyFailed) {
+      setState(() => _allergyErrorReadOnly = true);
       return;
     }
     if (!plan.allergyReported) {
@@ -337,6 +350,11 @@ class _MealSuggestionScreenState extends State<MealSuggestionScreen> {
     } else if (!plan.hasMenu) {
       Navigator.of(context).maybePop();
     }
+  }
+
+  Future<void> _retryCaregiverAllergy() async {
+    setState(() => _allergyErrorReadOnly = false);
+    await _bootCaregiver(reloadAllergy: true);
   }
 
   void _show(MealType meal) {
@@ -496,6 +514,68 @@ class _MealSuggestionScreenState extends State<MealSuggestionScreen> {
           backgroundColor: MealColors.canvas,
           body: SafeArea(
             child: _deniedBody(context),
+          ),
+        ),
+      );
+    }
+    if (widget.caregiverMode && _allergyErrorReadOnly) {
+      final msg = plan.allergyFailure?.message ??
+          'Chưa tải được hồ sơ dị ứng. Bạn thử lại nhé.';
+      return MealTypography(
+        child: Scaffold(
+          backgroundColor: MealColors.canvas,
+          body: SafeArea(
+            child: Padding(
+              key: const ValueKey('fm-meal-allergy-error'),
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: RoundIconButton(
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      onTap: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+                  const Spacer(),
+                  const Icon(Icons.cloud_off_rounded,
+                      size: 48, color: MealColors.caution),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Chưa tải được hồ sơ dị ứng',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: MealColors.ink),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    msg,
+                    textAlign: TextAlign.center,
+                    style:
+                        const TextStyle(fontSize: 15, color: MealColors.ink2),
+                  ),
+                  const Spacer(),
+                  FilledButton.icon(
+                    key: const ValueKey('fm-meal-allergy-retry'),
+                    onPressed: _retryCaregiverAllergy,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: MealColors.brand,
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Thử lại'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    child: const Text('Quay lại'),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       );
@@ -778,24 +858,24 @@ class _MealSuggestionScreenState extends State<MealSuggestionScreen> {
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (result != null && state.status == MealTabStatus.data) ...[
             _AvoidPanel(result.foodCheck, patientName: patientLabel),
-            const SizedBox(height: 14),
-            MealRefreshButton(
-              busy: _opening,
-              left: remaining,
-              onTap: _refresh,
-              onLocked: () => showRefreshLimitSheet(context),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              remaining > 0
-                  ? 'Còn $remaining lần gợi ý khác hôm nay'
-                  : (widget.caregiverMode
-                      ? 'Hôm nay đã dùng hết lượt gợi ý khác'
-                      : 'Hôm nay bạn đã dùng hết lượt gợi ý khác'),
-              key: const ValueKey('refresh-remaining'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: MealColors.ink2),
-            ),
+            if (!widget.caregiverMode) ...[
+              const SizedBox(height: 14),
+              MealRefreshButton(
+                busy: _opening,
+                left: remaining,
+                onTap: _refresh,
+                onLocked: () => showRefreshLimitSheet(context),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                remaining > 0
+                    ? 'Còn $remaining lần gợi ý khác hôm nay'
+                    : 'Hôm nay bạn đã dùng hết lượt gợi ý khác',
+                key: const ValueKey('refresh-remaining'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 14, color: MealColors.ink2),
+              ),
+            ],
             if (_offerWidget && !widget.caregiverMode) ...[
               const SizedBox(height: 16),
               _WidgetHint(

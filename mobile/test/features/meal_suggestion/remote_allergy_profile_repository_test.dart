@@ -131,4 +131,58 @@ void main() {
     expect(controller.canRequest, isFalse);
     expect(meals.calls, isEmpty);
   });
+
+  test(
+      'TC-UNMOCK-07: patientId truyền vào đọc GET /patients/{patient_id}/health-setup',
+      () async {
+    requests = [];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response(
+        jsonEncode(snapshot({
+          'status': 'reported',
+          'catalog_ids': ['seafood'],
+          'custom_names': ['Đậu phộng'],
+          'catalog_items': [
+            {'id': 'seafood', 'category': 'food', 'name': 'Hải sản'},
+          ],
+        })),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final repo = RemoteAllergyProfileRepository(
+      ApiClient(
+        baseUrl: Uri.parse('http://api.test'),
+        httpClient: client,
+        authTokenProvider: () async => 'token',
+      ),
+      patientId: 'p-42',
+    );
+
+    final profile = await repo.load();
+    expect(requests.single.method, 'GET');
+    expect(requests.single.url.path, '/patients/p-42/health-setup');
+    expect(requests.single.url.queryParameters, isEmpty);
+    expect(profile.toDeclaration()!.items, ['Hải sản', 'Đậu phộng']);
+
+    // TC-UNMOCK-10: invalid catalog_items entry or non-string custom_names throws FormatException
+    final badItem = repoReturning(snapshot({
+      'status': 'reported',
+      'catalog_ids': ['seafood'],
+      'custom_names': <Object>[],
+      'catalog_items': [
+        {'id': 123, 'name': 'Hải sản'},
+      ],
+    }));
+    await expectLater(badItem.load(), throwsFormatException);
+
+    final badCustom = repoReturning(snapshot({
+      'status': 'reported',
+      'catalog_ids': <Object>[],
+      'custom_names': [123],
+      'catalog_items': <Object>[],
+    }));
+    await expectLater(badCustom.load(), throwsFormatException);
+  });
 }

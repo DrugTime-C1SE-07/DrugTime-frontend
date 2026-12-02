@@ -230,7 +230,8 @@ class DishCard extends StatelessWidget {
                                 : index.toDouble();
                         final d = (page - index).clamp(-1.0, 1.0);
                         return MealDishHero(
-                          tag: mealDishHeroTag(result.suggestionId, index),
+                          tag: mealDishHeroTag(
+                              meal, result.suggestionId, index),
                           dish: dish,
                           plan: plan,
                           radius: 22,

@@ -2,19 +2,22 @@ import '../../../../core/api/api_client.dart';
 import '../../domain/entities/allergy_profile.dart';
 import '../../domain/repositories/allergy_profile_repository.dart';
 
-/// Hồ sơ dị ứng thật của chính người dùng, đọc từ phần `allergies` của
-/// `GET /profile/health-setup`.
+/// Hồ sơ dị ứng thật, đọc từ phần `allergies` của `GET /profile/health-setup`
+/// (chính chủ) hoặc `GET /patients/{patient_id}/health-setup` (người thân, PB39).
 ///
 /// Tên dị ứng danh mục lấy từ `catalog_items` (backend trả cả mục đã ngừng dùng), nên không
 /// cần gọi thêm `GET /allergens` và không làm rơi dị ứng đã khai khỏi khai báo gửi đi.
 /// Lỗi mạng, lỗi API hay dữ liệu sai hình dạng đều ném lỗi: `MealPlanController` coi là
 /// "tải hồ sơ dị ứng thất bại" và không gọi API gợi ý, không suy ra "không dị ứng" (QD-40).
 class RemoteAllergyProfileRepository implements AllergyProfileRepository {
-  RemoteAllergyProfileRepository(this._api);
+  RemoteAllergyProfileRepository(this._api, {this.patientId});
 
   final ApiClient _api;
+  final String? patientId;
 
-  static const _path = '/profile/health-setup';
+  String get _path => patientId == null
+      ? '/profile/health-setup'
+      : '/patients/$patientId/health-setup';
 
   @override
   Future<AllergyProfile> load() async {
