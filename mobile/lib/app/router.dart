@@ -6,7 +6,14 @@ import '../features/patient_monitor/presentation/patient_monitor_screen.dart';
 import '../features/patient_dose_reminders/presentation/received_reminders_screen.dart';
 import '../features/medication_capture/presentation/screens/scan_medication_screen.dart';
 
+import '../core/contracts/dose_outbox.dart';
 import '../core/notification/reminder_scheduler.dart';
+import '../core/storage/local_db/local_medication_store.dart';
+import '../core/sync/sync_engine.dart';
+import '../features/simple_mode/presentation/screens/simple_mode_home_screen.dart';
+import '../features/simple_mode/presentation/screens/simple_mode_reminder_screen.dart';
+import '../features/simple_mode/presentation/state/simple_mode_controller.dart';
+import '../features/simple_mode/presentation/widgets/simple_mode_feedback.dart';
 import '../features/adherence/domain/repositories/adherence_repository.dart';
 import '../features/adherence/presentation/screens/family_adherence_screen.dart';
 import '../features/consent/presentation/screens/consent_screen.dart';
@@ -87,6 +94,8 @@ abstract final class AppRoutes {
   static const termsOfService = '/legal/terms';
   static const privacyPolicy = '/legal/privacy';
   static const doseReminder = '/reminders/dose';
+  static const simpleMode = '/simple-mode';
+  static const simpleDoseReminder = '/simple-mode/reminder';
   static const profile = '/profile';
   static const personalProfile = '/profile/personal';
   static const medicalProfile = '/profile/medical';
@@ -129,6 +138,12 @@ Route<dynamic>? onGenerateRoute(
   AdherenceRepository? adherenceRepository,
   HealthSetupRepository? healthSetupRepository,
   ValueListenable<bool>? familyAdherenceAvailability,
+  LocalMedicationStore? localMedicationStore,
+  DoseOutbox? doseOutbox,
+  ReminderScheduler? reminderScheduler,
+  DoseOutboxSyncEngine? syncEngine,
+  SimpleModeFeedback? simpleModeFeedback,
+  DateTime Function()? clock,
 }) {
   return switch (settings.name) {
     AppRoutes.accountDeletion => MaterialPageRoute<void>(
@@ -164,8 +179,7 @@ Route<dynamic>? onGenerateRoute(
     AppRoutes.profileHelp => MaterialPageRoute<void>(
         settings: settings, builder: (_) => const HelpScreen()),
     AppRoutes.interactionHistory => MaterialPageRoute<void>(
-        settings: settings,
-        builder: (_) => const InteractionHistoryScreen()),
+        settings: settings, builder: (_) => const InteractionHistoryScreen()),
     AppRoutes.profileSettings => MaterialPageRoute<void>(
         settings: settings,
         builder: (_) => ProfileSettingsScreen(
@@ -237,11 +251,30 @@ Route<dynamic>? onGenerateRoute(
     AppRoutes.home => MaterialPageRoute<void>(
         settings: settings,
         builder: (_) => ConsentGate(
-          child: AppShell(
+          child: _HomeRouteBody(
             initialTab: settings.arguments == PersonalScheduleEntry.open
                 ? AppTab.reminders
                 : initialTab,
             showWelcome: settings.arguments == HomeEntry.profileCompleted,
+            localMedicationStore: localMedicationStore,
+            doseOutbox: doseOutbox,
+            reminderScheduler: reminderScheduler,
+            syncEngine: syncEngine,
+            simpleModeFeedback: simpleModeFeedback,
+            clock: clock,
+          ),
+        ),
+      ),
+    AppRoutes.simpleMode => MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => ConsentGate(
+          child: SimpleModeHomeScreen(
+            localMedicationStore: localMedicationStore,
+            doseOutbox: doseOutbox,
+            reminderScheduler: reminderScheduler,
+            syncEngine: syncEngine,
+            feedback: simpleModeFeedback,
+            clock: clock,
           ),
         ),
       ),
@@ -308,6 +341,28 @@ Route<dynamic>? onGenerateRoute(
     AppRoutes.doseReminder => MaterialPageRoute<DoseReminderResult>(
         settings: settings,
         fullscreenDialog: true,
+        builder: (context) {
+          final arguments = settings.arguments;
+          if (arguments is! DoseReminderRouteArguments) {
+            return const _InvalidDoseReminderRouteScreen();
+          }
+          final simpleEnabled =
+              SimpleModeScope.maybeOf(context)?.enabled ?? false;
+          return LockscreenPrivacyGate(
+            platform: arguments.keyguardPlatform,
+            clock: arguments.clock,
+            child: simpleEnabled
+                ? SimpleModeReminderScreen(
+                    arguments: arguments,
+                    feedback: simpleModeFeedback,
+                  )
+                : DoseReminderScreen(arguments: arguments),
+          );
+        },
+      ),
+    AppRoutes.simpleDoseReminder => MaterialPageRoute<DoseReminderResult>(
+        settings: settings,
+        fullscreenDialog: true,
         builder: (_) {
           final arguments = settings.arguments;
           if (arguments is! DoseReminderRouteArguments) {
@@ -316,7 +371,10 @@ Route<dynamic>? onGenerateRoute(
           return LockscreenPrivacyGate(
             platform: arguments.keyguardPlatform,
             clock: arguments.clock,
-            child: DoseReminderScreen(arguments: arguments),
+            child: SimpleModeReminderScreen(
+              arguments: arguments,
+              feedback: simpleModeFeedback,
+            ),
           );
         },
       ),
@@ -406,6 +464,47 @@ Route<dynamic>? onGenerateRoute(
       ),
     _ => null,
   };
+}
+
+class _HomeRouteBody extends StatelessWidget {
+  const _HomeRouteBody({
+    required this.initialTab,
+    required this.showWelcome,
+    this.localMedicationStore,
+    this.doseOutbox,
+    this.reminderScheduler,
+    this.syncEngine,
+    this.simpleModeFeedback,
+    this.clock,
+  });
+
+  final AppTab initialTab;
+  final bool showWelcome;
+  final LocalMedicationStore? localMedicationStore;
+  final DoseOutbox? doseOutbox;
+  final ReminderScheduler? reminderScheduler;
+  final DoseOutboxSyncEngine? syncEngine;
+  final SimpleModeFeedback? simpleModeFeedback;
+  final DateTime Function()? clock;
+
+  @override
+  Widget build(BuildContext context) {
+    final simpleEnabled = SimpleModeScope.maybeOf(context)?.enabled ?? false;
+    if (simpleEnabled) {
+      return SimpleModeHomeScreen(
+        localMedicationStore: localMedicationStore,
+        doseOutbox: doseOutbox,
+        reminderScheduler: reminderScheduler,
+        syncEngine: syncEngine,
+        feedback: simpleModeFeedback,
+        clock: clock,
+      );
+    }
+    return AppShell(
+      initialTab: initialTab,
+      showWelcome: showWelcome,
+    );
+  }
 }
 
 class _InvalidFamilyAdherenceRouteScreen extends StatelessWidget {

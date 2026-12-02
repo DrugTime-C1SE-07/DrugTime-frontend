@@ -45,6 +45,7 @@ import '../features/adherence_history/domain/repositories/adherence_history_repo
 import '../features/adherence_history/presentation/state/adherence_history_controller.dart';
 import '../core/notification/device_token_coordinator.dart';
 import '../core/notification/family_push_service.dart';
+import '../core/notification/reminder_notification_scheduler.dart';
 import '../features/family/presentation/state/family_alert_controller.dart';
 import '../features/family/presentation/state/family_alert_scope.dart';
 import '../features/consent/data/repositories/in_memory_consent_repository.dart';
@@ -79,10 +80,15 @@ import '../features/profile/data/repositories/cached_health_setup_repository.dar
 import '../features/profile/domain/repositories/health_setup_repository.dart';
 import '../features/profile/presentation/state/profile_controller.dart';
 import '../features/profile/presentation/state/health_setup_status_controller.dart';
+import '../features/simple_mode/data/simple_mode_store.dart';
+import '../features/simple_mode/domain/simple_mode_link.dart';
+import '../features/simple_mode/presentation/state/simple_mode_controller.dart';
+import '../features/simple_mode/presentation/widgets/simple_mode_feedback.dart';
 import 'router.dart';
 import 'app_shell.dart';
 import '../core/utils/app_assets.dart';
 import 'theme/app_theme.dart';
+import 'theme/simple_mode_theme.dart';
 import '../features/medication_capture/data/capture_services.dart';
 import '../features/medication_capture/domain/ocr_ports.dart';
 import '../features/medication_capture/presentation/state/capture_scope.dart';
@@ -135,10 +141,14 @@ class DrugTimeApp extends StatefulWidget {
     this.accountDeletionRepository,
     this.accountDeletionStatusStore,
     this.accountDeletionRecheck,
+    this.simpleModeController,
+    this.simpleModeFeedback,
   });
 
   /// Trạng thái đăng nhập; app chạy thật dựng với RemoteAuthRepository (xem main.dart).
   final AuthController authController;
+  final SimpleModeController? simpleModeController;
+  final SimpleModeFeedback? simpleModeFeedback;
   final AccountDeletionRepository? accountDeletionRepository;
   final AccountDeletionStatusStore? accountDeletionStatusStore;
   final ValueListenable<int>? accountDeletionRecheck;
@@ -566,6 +576,10 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     _confirmHomeDose,
     clock: widget.clock,
   );
+  late final SimpleModeController _simpleMode = widget.simpleModeController ??
+      SimpleModeController(store: MemorySimpleModeStore());
+  late final SimpleModeFeedback _simpleModeFeedback =
+      widget.simpleModeFeedback ?? const SystemSimpleModeFeedback();
 
   void _updateHomeAccess() {
     _homeSchedule.setAccess(
@@ -689,18 +703,61 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     final syncEngine = widget.doseOutboxSyncEngine;
     if (syncEngine != null) unawaited(syncEngine.start());
     _auth.addListener(_onAuthChanged);
+    _simpleMode.addListener(_onSimpleModeChanged);
     _setupNotificationHandling();
     _consents.addListener(_onConsentChanged);
     // Link chỉ được giữ chờ; AppShell mở màn nhập mã khi người dùng đã đăng nhập xong.
-    _inviteLinks =
-        widget.inviteLinkSource?.links.listen((uri) => _invites.offer(
-              code: linkCodeFromInviteUri(uri, host: AppConfig.inviteLinkHost),
-            ));
+    _inviteLinks = widget.inviteLinkSource?.links.listen(_handleIncomingUri);
     _mealLinks = widget.mealWidgetLinkSource?.links.listen(_offerMealLink);
     unawaited(widget.mealWidgetLinkSource?.initial().then((link) {
       if (link != null) _offerMealLink(link);
     }));
     unawaited(_loadSession());
+  }
+
+  SimpleModeLink? _pendingSimpleModeLink;
+  ({NotificationPayload payload, String? actionId})? _pendingNotificationAction;
+
+  void _handleIncomingUri(Uri uri) {
+    final simpleLink = SimpleModeLink.parse(uri);
+    if (simpleLink != null) {
+      _offerSimpleModeLink(simpleLink);
+      return;
+    }
+    if (uri.scheme == 'drugtime' && uri.host == 'meal') return;
+    _invites.offer(
+      code: linkCodeFromInviteUri(uri, host: AppConfig.inviteLinkHost),
+    );
+  }
+
+  void _offerSimpleModeLink(SimpleModeLink link) {
+    _pendingSimpleModeLink = link;
+    unawaited(_consumeSimpleModeLink());
+  }
+
+  Future<void> _consumeSimpleModeLink() async {
+    final link = _pendingSimpleModeLink;
+    if (link == null || !_sessionLoaded || !_auth.isAuthenticated) return;
+    if (_navigatorKey.currentState == null) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => unawaited(_consumeSimpleModeLink()))
+        ..scheduleFrame();
+      return;
+    }
+    _pendingSimpleModeLink = null;
+    switch (link) {
+      case SimpleModeHomeLink():
+        await _simpleMode.setEnabled(true);
+        if (!mounted) return;
+        _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      case SimpleModeReminderLink():
+        await _handleNotificationPayload(
+          NotificationPayload(
+            medicationScheduleId: link.scheduleId,
+            scheduledAt: link.scheduledAt,
+          ),
+        );
+    }
   }
 
   StreamSubscription<MealWidgetLink>? _mealLinks;
@@ -730,16 +787,46 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
   }
 
   void _setupNotificationHandling() {
-    widget.notificationService?.setNotificationActionHandler((payload) async {
-      await _handleNotificationPayload(payload);
-    });
+    widget.notificationService?.setNotificationActionResponseHandler(
+      (payload, actionId) async {
+        await _handleNotificationPayload(payload, actionId: actionId);
+      },
+    );
+  }
+
+  void _consumePendingNotificationAction() {
+    final pending = _pendingNotificationAction;
+    if (pending == null || !_sessionLoaded || !_auth.isAuthenticated) return;
+    if (_navigatorKey.currentState == null) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => _consumePendingNotificationAction())
+        ..scheduleFrame();
+      return;
+    }
+    _pendingNotificationAction = null;
+    unawaited(
+      _handleNotificationPayload(pending.payload, actionId: pending.actionId),
+    );
   }
 
   /// Mốc giờ của màn nhắc đang mở (hoặc đang chuẩn bị mở).
   DateTime? _openReminderAt;
 
   /// Full-screen intent và lần chạm thông báo cùng giờ chỉ mở một màn nhắc.
-  Future<void> _handleNotificationPayload(NotificationPayload payload) async {
+  Future<void> _handleNotificationPayload(
+    NotificationPayload payload, {
+    String? actionId,
+  }) async {
+    if (!_sessionLoaded ||
+        !_auth.isAuthenticated ||
+        _navigatorKey.currentState == null) {
+      _pendingNotificationAction = (payload: payload, actionId: actionId);
+      return;
+    }
+    if (actionId == ReminderNotificationScheduler.actionTakeDose) {
+      await _handleTakeDoseAction(payload);
+      return;
+    }
     final at = payload.scheduledAt;
     if (_openReminderAt?.isAtSameMomentAs(at) ?? false) return;
     _openReminderAt = at;
@@ -748,6 +835,33 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     } finally {
       if (identical(_openReminderAt, at)) _openReminderAt = null;
     }
+  }
+
+  Future<void> _handleTakeDoseAction(NotificationPayload payload) async {
+    final outbox = widget.doseOutbox ?? _FallbackDoseOutbox();
+    final scheduler = widget.reminderScheduler ?? _FallbackReminderScheduler();
+    final now = (widget.clock ?? DateTime.now)();
+    await outbox.enqueue(
+      medicationScheduleId: payload.medicationScheduleId,
+      scheduledAt: payload.scheduledAt,
+      takenAt: now,
+    );
+    await scheduler.cancelOccurrence(
+      scheduleId: payload.medicationScheduleId,
+      medicationScheduleId: payload.medicationScheduleId,
+      scheduledAt: payload.scheduledAt,
+    );
+    unawaited(widget.doseOutboxSyncEngine?.syncNow());
+    if (_simpleMode.enabled) {
+      await _simpleModeFeedback.confirmSuccess();
+    }
+    if (!mounted) return;
+    _scaffoldMessengerKey.currentState?.showSnackBar(
+      const SnackBar(
+        content: Text('Đã ghi nhận đã uống thuốc.'),
+        duration: Duration(seconds: 3),
+      ),
+    );
   }
 
   Future<void> _openDoseReminder(NotificationPayload payload) async {
@@ -841,15 +955,18 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     );
 
     await _navigatorKey.currentState?.pushNamed(
-      AppRoutes.doseReminder,
+      _simpleMode.enabled
+          ? AppRoutes.simpleDoseReminder
+          : AppRoutes.doseReminder,
       arguments: args,
     );
   }
 
   Future<void> _loadSession() async {
     await _auth.initSession();
-    // Đọc cài đặt khóa trước khi dựng app để khởi động lạnh vào thẳng màn khóa.
+    // Đọc cài đặt khóa và Simple Mode trước khi dựng app để khởi động lạnh vào thẳng đúng màn.
     await widget.appLockController?.load(signedIn: _auth.isAuthenticated);
+    await _simpleMode.load();
     if (!mounted) return;
     setState(() {
       _sessionLoaded = true;
@@ -861,6 +978,8 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     unawaited(_profiles.setAccount(_profileUser));
     _bindMeals(_profileUser);
     _consumeMealLink();
+    unawaited(_consumeSimpleModeLink());
+    _consumePendingNotificationAction();
     unawaited(_captures.bindSession(
         _auth.isAuthenticated ? _auth.currentSession?.accessToken : null));
     if (_auth.isAuthenticated) {
@@ -908,7 +1027,15 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       _navigatorKey.currentState
           ?.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
     } else if (!_wasAuthenticated && authenticated) {
+      if (_topRoute.topRoute.value == AppRoutes.login) {
+        _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+          _auth.needsProfile ? AppRoutes.completeProfile : AppRoutes.home,
+          (_) => false,
+        );
+      }
       _consumeMealLink();
+      unawaited(_consumeSimpleModeLink());
+      _consumePendingNotificationAction();
       unawaited(_medications.load());
       unawaited(_incomingRequests.load());
       unawaited(widget.doseOutboxSyncEngine?.syncNow());
@@ -917,6 +1044,8 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       _consents.clear();
       _navigatorKey.currentState
           ?.pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+      unawaited(_consumeSimpleModeLink());
+      _consumePendingNotificationAction();
       unawaited(_medications.load());
       unawaited(_incomingRequests.load());
     }
@@ -956,6 +1085,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     widget.notificationService?.onReceivedReminderAction = null;
     unawaited(widget.deviceTokenCoordinator?.dispose());
     _auth.removeListener(_onAuthChanged);
+    _simpleMode.removeListener(_onSimpleModeChanged);
     _consents.removeListener(_onConsentChanged);
     _profiles.dispose();
     _healthSetup.dispose();
@@ -973,6 +1103,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     _invites.dispose();
     _mealPlan.dispose();
     _mealChoices.dispose();
+    if (widget.simpleModeController == null) _simpleMode.dispose();
     super.dispose();
   }
 
@@ -1003,9 +1134,12 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
                       child: MealPlanScope(
                         plan: _mealPlan,
                         choices: _mealChoices,
-                        child: _sessionLoaded
-                            ? _buildApp()
-                            : const _SessionLoadingApp(),
+                        child: SimpleModeScope(
+                          controller: _simpleMode,
+                          child: _sessionLoaded
+                              ? _buildApp()
+                              : const _SessionLoadingApp(),
+                        ),
                       ),
                     ),
                   ),
@@ -1025,6 +1159,12 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
         adherenceRepository: widget.adherenceRepository,
         healthSetupRepository: widget.healthSetupRepository,
         familyAdherenceAvailability: _familyAdherenceAvailability,
+        localMedicationStore: widget.localMedicationStore,
+        doseOutbox: widget.doseOutbox,
+        reminderScheduler: widget.reminderScheduler,
+        syncEngine: widget.doseOutboxSyncEngine,
+        simpleModeFeedback: _simpleModeFeedback,
+        clock: widget.clock,
       );
 
   final _topRoute = TopRouteObserver();
@@ -1036,10 +1176,17 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       controller: lock,
       topRoute: _topRoute.topRoute,
       // Màn nhắc liều trên màn hình khóa đã có cổng riêng (Q2).
-      exemptRoutes: const {AppRoutes.doseReminder},
+      exemptRoutes: const {
+        AppRoutes.doseReminder,
+        AppRoutes.simpleDoseReminder,
+      },
       onSignOut: _auth.signOut,
       child: child,
     );
+  }
+
+  void _onSimpleModeChanged() {
+    if (mounted) setState(() {});
   }
 
   Widget _buildApp() {
@@ -1056,7 +1203,8 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
           clock: widget.clock,
           child: AccountDeletionGate(
               child: CaptureScope(services: _captures, child: child!)))),
-      theme: buildAppTheme(),
+      theme: _simpleMode.enabled ? buildSimpleModeTheme() : buildAppTheme(),
+      themeAnimationDuration: Duration.zero,
       locale: const Locale('vi'),
       supportedLocales: const [Locale('vi'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
