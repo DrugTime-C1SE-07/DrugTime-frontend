@@ -69,6 +69,7 @@ import '../features/family_link/presentation/state/invite_link_controller.dart';
 import '../features/medication/data/repositories/in_memory_medication_repository.dart';
 import '../features/medication/domain/entities/medication.dart';
 import '../features/medication/domain/repositories/medication_repository.dart';
+import '../features/drug_food_warning/domain/repositories/food_interaction_repository.dart';
 import '../features/interaction_check/domain/repositories/interaction_check_repository.dart';
 import '../features/medication/presentation/state/medication_controller.dart';
 import '../features/reminder/domain/entities/dose_reminder.dart';
@@ -101,6 +102,7 @@ class DrugTimeApp extends StatefulWidget {
     this.scheduleSource,
     this.medicationRepository,
     this.interactionCheckRepository,
+    this.foodInteractionRepository,
     this.adherenceRepository,
     this.consentRepository,
     this.familyLinkCodeRepository,
@@ -165,6 +167,7 @@ class DrugTimeApp extends StatefulWidget {
   /// Cho phép test/bản build khác thay nguồn dữ liệu thuốc.
   final MedicationRepository? medicationRepository;
   final InteractionCheckRepository? interactionCheckRepository;
+  final FoodInteractionRepository? foodInteractionRepository;
 
   /// Read-only family adherence history; supplied from Backend API on mobile.
   final AdherenceRepository? adherenceRepository;
@@ -520,6 +523,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
   late final MedicationController _medications = MedicationController(
     widget.medicationRepository ?? InMemoryMedicationRepository(),
     interactionCheckRepository: widget.interactionCheckRepository,
+    foodInteractionRepository: widget.foodInteractionRepository,
     onChanged: _refreshReminders,
   );
 

@@ -5,12 +5,12 @@ const String nfr03Disclaimer =
     'DrugTime là hệ thống hỗ trợ quản lý thuốc và cung cấp thông tin tham khảo. '
     'Ứng dụng không thay thế bác sĩ hoặc dược sĩ trong việc ra quyết định lâm sàng.';
 
-/// Mức độ nghiêm trọng của tương tác thuốc - thức ăn (đồng bộ theo Figma S06d).
+/// Mức độ nghiêm trọng của tương tác thuốc - thức ăn (thang chuẩn Backend 4..1).
 enum FoodInteractionSeverity {
-  contraindicated(1, 'MỨC 1', 'Chống chỉ định'),
-  severe(2, 'MỨC 2', 'Nghiêm trọng'),
-  moderate(3, 'MỨC 3', 'Thận trọng'),
-  minor(4, 'MỨC 4', 'Theo dõi');
+  contraindicated(4, 'MỨC 4', 'Chống chỉ định'),
+  severe(3, 'MỨC 3', 'Nghiêm trọng'),
+  moderate(2, 'MỨC 2', 'Thận trọng'),
+  minor(1, 'MỨC 1', 'Theo dõi');
 
   const FoodInteractionSeverity(this.level, this.tag, this.label);
 
@@ -28,7 +28,7 @@ enum FoodInteractionSeverity {
 
 /// Trạng thái kiểm tra tương tác thuốc - thức ăn (3 trạng thái chuẩn CD7).
 enum FoodInteractionStatus {
-  found('co_canh_bao', 'Có cảnh báo tương tác thức ăn'),
+  found('co_tuong_tac', 'Có cảnh báo tương tác thức ăn'),
   noneFound('da_kiem_tra_khong_thay', 'Đã kiểm tra, không thấy tương tác'),
   insufficientData('khong_du_du_lieu', 'Không đủ dữ liệu đối soát');
 
@@ -95,9 +95,9 @@ class DrugFoodInteractionResult {
   bool get isInsufficientData => status == FoodInteractionStatus.insufficientData;
   bool get hasContraindication => warnings.any((w) => w.isContraindicated);
 
-  /// Trả về mức độ nghiêm trọng cao nhất (1: Chống chỉ định là cao nhất, 4: Thấp nhất).
+  /// Trả về mức độ nghiêm trọng cao nhất (4: Chống chỉ định là cao nhất, 1: Theo dõi là thấp nhất).
   int get highestSeverityLevel {
     if (warnings.isEmpty) return 0;
-    return warnings.map((w) => w.severityLevel).reduce((a, b) => a < b ? a : b);
+    return warnings.map((w) => w.severityLevel).reduce((a, b) => a > b ? a : b);
   }
 }

@@ -73,6 +73,75 @@ Future<bool?> showFoodNetworkErrorDialog(BuildContext context) {
   );
 }
 
+/// Hộp thoại thông báo khi thuốc chưa đủ dữ liệu hoạt chất để kiểm tra tương tác thức ăn (Q1, QD-37).
+Future<bool?> showFoodInsufficientDataDialog(
+  BuildContext context,
+  DrugFoodInteractionResult result,
+) {
+  return showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      title: const Row(
+        children: [
+          Icon(Icons.help_outline, color: AppColors.caution),
+          SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Chưa đủ dữ liệu kiểm tra thức ăn',
+              style: AppTextStyles.bodyStrong,
+            ),
+          ),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Thuốc hiện chưa có đầy đủ thông tin hoạt chất trong danh mục để đối soát tương tác với thức ăn/đồ uống. Không nên hiểu là hoàn toàn an toàn.',
+            style: AppTextStyles.body,
+          ),
+          if (result.insufficientDataMedications.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            for (final med in result.insufficientDataMedications)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text('• $med', style: AppTextStyles.bodyStrong),
+              ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            result.disclaimer,
+            style: const TextStyle(
+              fontSize: 12,
+              fontStyle: FontStyle.italic,
+              color: AppColors.inkMuted,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          key: const Key('food_insufficient_back_button'),
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Quay lại chỉnh sửa',
+              style: TextStyle(color: AppColors.inkMuted)),
+        ),
+        FilledButton(
+          key: const Key('food_insufficient_proceed_button'),
+          onPressed: () => Navigator.of(context).pop(true),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.caution),
+          child: const Text('Vẫn tiếp tục lưu'),
+        ),
+      ],
+    ),
+  );
+}
+
 class FoodWarningDialog extends StatelessWidget {
   const FoodWarningDialog({
     super.key,
@@ -92,19 +161,19 @@ class FoodWarningDialog extends StatelessWidget {
     final String headerTitle;
 
     switch (highestSev) {
-      case 1:
+      case 4:
         headerBg = AppColors.dangerBg;
         headerFg = AppColors.danger;
         headerIcon = Icons.cancel;
         headerTitle = 'CẢNH BÁO CHỐNG CHỈ ĐỊNH THỰC PHẨM';
         break;
-      case 2:
+      case 3:
         headerBg = const Color(0xFFFFF7ED);
         headerFg = const Color(0xFFEA580C);
         headerIcon = Icons.warning_amber_rounded;
         headerTitle = 'TƯƠNG TÁC THỨC ĂN NGUY CƠ CAO';
         break;
-      case 3:
+      case 2:
         headerBg = AppColors.cautionBg;
         headerFg = AppColors.caution;
         headerIcon = Icons.error_outline;
@@ -350,7 +419,7 @@ class _FoodWarningAccordionCardState extends State<FoodWarningAccordionCard> {
     final Color cardBg;
     final Color badgeBg;
     final Color badgeFg;
-    final String severitySubtitle;
+    final String baseSeverityLabel;
 
     switch (item.severity) {
       case FoodInteractionSeverity.contraindicated:
@@ -358,30 +427,34 @@ class _FoodWarningAccordionCardState extends State<FoodWarningAccordionCard> {
         cardBg = const Color(0xFFFEE2E2);
         badgeBg = const Color(0xFF991B1B);
         badgeFg = Colors.white;
-        severitySubtitle = 'Chống chỉ định · ${item.foodCategory}';
+        baseSeverityLabel = 'Chống chỉ định';
         break;
       case FoodInteractionSeverity.severe:
         cardBorder = const Color(0xFFF97316);
         cardBg = const Color(0xFFFFEADD);
         badgeBg = const Color(0xFFB74F28);
         badgeFg = Colors.white;
-        severitySubtitle = 'Nghiêm trọng · ${item.foodCategory}';
+        baseSeverityLabel = 'Nghiêm trọng';
         break;
       case FoodInteractionSeverity.moderate:
         cardBorder = const Color(0xFFFDE68A);
         cardBg = const Color(0xFFFEFCE8);
         badgeBg = const Color(0xFF854D0E);
         badgeFg = Colors.white;
-        severitySubtitle = 'Thận trọng · ${item.foodCategory}';
+        baseSeverityLabel = 'Thận trọng';
         break;
       case FoodInteractionSeverity.minor:
         cardBorder = const Color(0xFFE2E8F0);
         cardBg = const Color(0xFFF8FAFC);
         badgeBg = const Color(0xFF15803D);
         badgeFg = Colors.white;
-        severitySubtitle = 'Theo dõi · ${item.foodCategory}';
+        baseSeverityLabel = 'Theo dõi';
         break;
     }
+
+    final hasCategory = item.foodCategory.trim().isNotEmpty;
+    final severitySubtitle =
+        hasCategory ? '$baseSeverityLabel · ${item.foodCategory}' : baseSeverityLabel;
 
     return Container(
       key: Key('food_warning_card_${item.id}'),
@@ -535,62 +608,65 @@ class _FoodWarningAccordionCardState extends State<FoodWarningAccordionCard> {
                   const SizedBox(height: AppSpacing.md),
 
                   // Dòng 1: Nguy cơ (Nhãn cố định 92px)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(
-                        width: 92,
-                        child: Text(
-                          '• Nguy cơ:',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF991B1B),
+                  if (item.mechanismAndRisk.trim().isNotEmpty) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(
+                          width: 92,
+                          child: Text(
+                            '• Nguy cơ:',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF991B1B),
+                            ),
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          item.mechanismAndRisk,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            height: 1.45,
-                            color: Color(0xFF374151),
+                        Expanded(
+                          child: Text(
+                            item.mechanismAndRisk,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              height: 1.45,
+                              color: Color(0xFF374151),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
 
-                  const SizedBox(height: AppSpacing.sm),
-
-                  // Dòng 2: Khuyến nghị (Nhãn cố định 92px)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(
-                        width: 92,
-                        child: Text(
-                          '• Khuyến nghị:',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF01554F),
+                  // Dòng 2: Khuyến nghị (Nhãn cố định 92px, ẩn khi dữ liệu DB rỗng)
+                  if (item.recommendation.trim().isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(
+                          width: 92,
+                          child: Text(
+                            '• Khuyến nghị:',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF01554F),
+                            ),
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          item.recommendation,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            height: 1.45,
-                            color: Color(0xFF374151),
+                        Expanded(
+                          child: Text(
+                            item.recommendation,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              height: 1.45,
+                              color: Color(0xFF374151),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
 
                   // Khuyến nghị về thời gian uống (nếu có)
                   if (item.timingAdvice != null &&

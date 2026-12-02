@@ -1,5 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../drug_food_warning/data/repositories/in_memory_food_interaction_repository.dart';
+import '../../../drug_food_warning/domain/entities/drug_food_interaction.dart';
+import '../../../drug_food_warning/domain/repositories/food_interaction_repository.dart';
 import '../../../interaction_check/data/repositories/in_memory_interaction_check_repository.dart';
 import '../../../interaction_check/domain/entities/interaction_check_result.dart';
 import '../../../interaction_check/domain/repositories/interaction_check_repository.dart';
@@ -12,12 +15,16 @@ class MedicationController extends ChangeNotifier {
   MedicationController(
     this._repository, {
     InteractionCheckRepository? interactionCheckRepository,
+    FoodInteractionRepository? foodInteractionRepository,
     this.onChanged,
-  }) : _interactionRepository =
-            interactionCheckRepository ?? InMemoryInteractionCheckRepository();
+  })  : _interactionRepository =
+            interactionCheckRepository ?? InMemoryInteractionCheckRepository(),
+        _foodInteractionRepository =
+            foodInteractionRepository ?? InMemoryFoodInteractionRepository();
 
   final MedicationRepository _repository;
   final InteractionCheckRepository _interactionRepository;
+  final FoodInteractionRepository _foodInteractionRepository;
 
   /// Gọi sau mỗi lần thêm/sửa/ngưng/xóa thuốc thành công (lập lại nhắc, QD-22).
   final void Function()? onChanged;
@@ -172,6 +179,23 @@ class MedicationController extends ChangeNotifier {
       candidateMedicationId: candidateMedicationId,
       candidateDoseAmount: candidateDoseAmount,
       candidateDoseUnit: candidateDoseUnit,
+      medicationIds: medicationIds,
+    );
+  }
+
+  /// Kiểm tra tương tác thuốc–thức ăn (PB25, Task 4.06).
+  Future<DrugFoodInteractionResult> checkFoodInteractions({
+    required String patientId,
+    String? medicationName,
+    String? activeIngredient,
+    int? catalogId,
+    List<int>? medicationIds,
+  }) {
+    return _foodInteractionRepository.checkFoodInteractions(
+      patientId: patientId,
+      medicationName: medicationName,
+      activeIngredient: activeIngredient,
+      catalogId: catalogId,
       medicationIds: medicationIds,
     );
   }

@@ -3,7 +3,7 @@ library;
 import '../../domain/entities/drug_food_interaction.dart';
 import '../../domain/repositories/food_interaction_repository.dart';
 
-/// Repository in-memory chứa dữ liệu chuẩn của 4 ca tương tác kinh điển (Task 4.06, AC2).
+/// Repository in-memory chứa dữ liệu test mẫu của 4 ca tương tác kinh điển (Task 4.06, thang 4..1 chuẩn Backend).
 class InMemoryFoodInteractionRepository implements FoodInteractionRepository {
   InMemoryFoodInteractionRepository({
     this.stubResult,
