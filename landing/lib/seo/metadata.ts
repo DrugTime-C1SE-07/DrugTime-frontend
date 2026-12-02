@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 /**
- * Cấu hình chung của site. Điền link thật trước khi ra mắt:
- * appStore / googlePlay / contactEmail đang để trống.
+ * Cấu hình chung của site.
+ * Link cửa hàng ứng dụng chính thức sẽ cập nhật khi phát hành trên App Store / Google Play.
  */
 export const siteConfig = {
   name: "DrugTime",
@@ -12,11 +12,9 @@ export const siteConfig = {
     "DrugTime giúp gia đình theo dõi lịch uống thuốc, phát hiện tương tác thuốc và báo cho người nhà khi một liều bị bỏ quên.",
   themeColor: "#01554F",
   links: {
-    appStore:
-      "https://apps.apple.com/vn/app/free-fire-x-naruto-shippuden/id1300146617?l=vi",
-    googlePlay:
-      "https://play.google.com/store/apps/details?id=com.dts.freefireth&hl=vi",
-    contactEmail: "mailto:phucnguyenngoc2005@gmail.com",
+    download: "/download",
+    contactEmail: "mailto:drugtime@gmail.com",
+    supportEmail: "drugtime@gmail.com",
   },
 } as const;
 

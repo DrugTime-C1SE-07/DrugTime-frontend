@@ -48,8 +48,10 @@ import 'features/family_link/data/sources/invite_link_source.dart';
 import 'features/medication/data/repositories/remote_medication_repository.dart';
 import 'features/medication_capture/data/ocr_api_repository.dart';
 import 'features/drug_food_warning/data/repositories/remote_food_interaction_repository.dart';
+import 'features/interaction_check/data/repositories/interaction_history_store.dart';
 import 'features/interaction_check/data/repositories/remote_interaction_check_repository.dart';
 import 'features/profile/data/repositories/profile_repository_provider.dart';
+import 'features/profile/data/repositories/remote_email_change_repository.dart';
 import 'features/profile/data/repositories/cached_health_setup_repository.dart';
 import 'features/profile/data/repositories/remote_health_setup_repository.dart';
 import 'core/security/app_lock_controller.dart';
@@ -246,6 +248,7 @@ Future<void> main() async {
     medicationRepository: RemoteMedicationRepository(apiClient),
     ocrMatchingRepository: RemoteOcrMatchingRepository(apiClient),
     interactionCheckRepository: RemoteInteractionCheckRepository(apiClient),
+    interactionHistoryStore: SharedPreferencesInteractionHistoryStore(),
     foodInteractionRepository: RemoteFoodInteractionRepository(apiClient),
     consentRepository: RemoteConsentRepository(apiClient),
     doseOutboxSyncEngine: doseSync,
@@ -264,6 +267,7 @@ Future<void> main() async {
     simpleModeController:
         SimpleModeController(store: SharedPreferencesSimpleModeStore()),
     profileRepository: profileRepository,
+    emailChangeRepository: RemoteEmailChangeRepository(apiClient),
     // Danh mục dị ứng / bệnh nền giữ trong RAM ≤ 24 giờ (adhoc-20261130-client-data-cache).
     healthSetupRepository:
         CachedHealthSetupRepository(RemoteHealthSetupRepository(apiClient)),

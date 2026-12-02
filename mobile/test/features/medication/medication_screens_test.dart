@@ -8,6 +8,8 @@ import 'package:drugtime_mobile/features/medication/data/repositories/in_memory_
 import 'package:drugtime_mobile/features/medication/domain/entities/medication.dart';
 import 'package:drugtime_mobile/features/medication/domain/entities/medication_failure.dart';
 import 'package:drugtime_mobile/features/medication/presentation/screens/add_medication_screen.dart';
+import 'package:drugtime_mobile/features/medication/presentation/widgets/drug_catalog_sheet.dart';
+import 'package:drugtime_mobile/features/medication/presentation/widgets/drug_info_sheet.dart';
 import 'package:drugtime_mobile/features/medication/presentation/widgets/medication_confirm_view.dart';
 import 'package:drugtime_mobile/features/medication/presentation/widgets/medication_form_fields.dart';
 import 'package:flutter/material.dart';
@@ -640,5 +642,28 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'AC6: chạm Tra cứu danh mục thuốc mở DrugCatalogSheet rồi DrugInfoSheet',
+      (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Tra cứu danh mục thuốc'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('đang được phát triển'), findsNothing);
+    expect(find.byType(DrugCatalogSheet), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, 'para');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Paracetamol 500mg').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận thuốc'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DrugInfoSheet), findsOneWidget);
+    expect(find.text('Hoạt chất'), findsOneWidget);
+    expect(find.text('Paracetamol 500mg'), findsWidgets);
   });
 }

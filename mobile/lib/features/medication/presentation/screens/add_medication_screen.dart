@@ -196,6 +196,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
         final checkResult = await controller.checkInteractions(
           patientId: patientId,
           candidateMedicationId: candidateId,
+          candidateMedicationName: drug.name,
           candidateDoseAmount: _dose,
           candidateDoseUnit: drug.unit.isEmpty ? null : drug.unit,
           medicationIds: existingIds,

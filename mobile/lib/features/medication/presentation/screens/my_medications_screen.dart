@@ -9,6 +9,8 @@ import '../../../home/presentation/widgets/home_dose_timeline.dart'
 import '../../domain/entities/medication.dart';
 import '../../domain/entities/medication_failure.dart';
 import '../state/medication_controller.dart';
+import '../widgets/drug_catalog_sheet.dart';
+import '../widgets/drug_info_sheet.dart';
 import '../widgets/medication_card.dart';
 import '../widgets/medication_error_messages.dart';
 import '../widgets/medication_notices.dart';
@@ -98,10 +100,10 @@ class _MyMedicationsScreenState extends State<MyMedicationsScreen>
     await Navigator.of(context).pushNamed<Medication>(AppRoutes.addMedication);
   }
 
-  void _showNotBuilt(String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$feature đang được phát triển')));
+  Future<void> _openDrugCatalog() async {
+    final selected = await showDrugCatalogSheet(context);
+    if (!mounted || selected == null) return;
+    await showDrugInfoSheet(context, selected);
   }
 
   Future<void> _openMedicationDetail(Medication medication) async {
@@ -134,7 +136,7 @@ class _MyMedicationsScreenState extends State<MyMedicationsScreen>
           onClear: _clearSearch,
         ),
         const SizedBox(height: AppSpacing.sm),
-        _CatalogLink(onTap: () => _showNotBuilt('Danh mục thuốc')),
+        _CatalogLink(onTap: _openDrugCatalog),
       ],
     ];
 

@@ -491,6 +491,7 @@ class _EditMedicationScreenState extends State<EditMedicationScreen> {
         final checkResult = await controller.checkInteractions(
           patientId: patientId,
           candidateMedicationId: candidateId,
+          candidateMedicationName: widget.medication.name,
           candidateDoseAmount: _dose,
           candidateDoseUnit:
               widget.medication.unit.isEmpty ? null : widget.medication.unit,
