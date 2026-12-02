@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import '../../../../app/router.dart';
 import '../../../../shared/widgets/profile_flow_widgets.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../domain/entities/health_profile.dart';
+import '../state/email_change_controller.dart';
 import '../state/profile_controller.dart';
 import '../widgets/avatar_picker_sheet.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/profile_form_fields.dart';
 import '../widgets/profile_icons.dart';
 import '../widgets/profile_notices.dart';
+import 'email_change_screen.dart';
 
 /// Bóng của nút hành động chính theo Figma S08-1.
 const _primaryButtonShadows = [
@@ -73,7 +76,11 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
                       if (c.profile == null && c.loading)
                         const ProfileLoading(),
                       if (c.profile != null && !c.denied)
-                        _PersonalForm(key: _formKey, profile: c.profile!),
+                        _PersonalForm(
+                          key: _formKey,
+                          profile: c.profile!,
+                          onEmailChanged: _onEmailChanged,
+                        ),
                     ]))),
         bottomNavigationBar: c.profile != null && !c.denied
             ? SafeArea(
@@ -106,14 +113,25 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
     );
   }
 
+  Future<void> _onEmailChanged(String newEmail) async {
+    final c = ProfileScope.read(context);
+    await c.load();
+    if (!mounted) return;
+    _showSuccessSnackBar('Đã cập nhật email đăng nhập thành $newEmail.');
+  }
+
   Future<void> _saveProfile() async {
     final saved = await _formKey?.currentState?._save() ?? false;
     if (!mounted || !saved) return;
 
     final c = ProfileScope.read(context);
     if (c.error != null || c.notice != 'Đã lưu thay đổi') return;
+    _showSuccessSnackBar(c.notice!);
+  }
 
-    final messenger = _messengerKey.currentState!;
+  void _showSuccessSnackBar(String message) {
+    final messenger = _messengerKey.currentState;
+    if (messenger == null) return;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -133,7 +151,7 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
-                c.notice!,
+                message,
                 style: AppTextStyles.bodyStrong.copyWith(
                   color: AppColors.brand,
                 ),
@@ -146,8 +164,13 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
 }
 
 class _PersonalForm extends StatefulWidget {
-  const _PersonalForm({super.key, required this.profile});
+  const _PersonalForm({
+    super.key,
+    required this.profile,
+    required this.onEmailChanged,
+  });
   final HealthProfile profile;
+  final Future<void> Function(String newEmail) onEmailChanged;
   @override
   State<_PersonalForm> createState() => _PersonalFormState();
 }
@@ -166,6 +189,9 @@ class _PersonalFormState extends State<_PersonalForm> {
   @override
   void didUpdateWidget(_PersonalForm oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.profile.email != widget.profile.email) {
+      _email.text = widget.profile.email ?? '';
+    }
     if (!_dirty) {
       _name.text = widget.profile.fullName ?? '';
       _email.text = widget.profile.email ?? '';
@@ -175,6 +201,16 @@ class _PersonalFormState extends State<_PersonalForm> {
       _dob = widget.profile.dateOfBirth;
       _gender = widget.profile.gender;
     }
+  }
+
+  Future<void> _openEmailChange() async {
+    final result = await Navigator.of(context).pushNamed<String?>(
+      AppRoutes.emailChange,
+      arguments: EmailChangeArgs(currentEmail: widget.profile.email),
+    );
+    if (!mounted || result == null || result.isEmpty) return;
+    _email.text = result;
+    await widget.onEmailChanged(result);
   }
 
   @override
@@ -215,6 +251,10 @@ class _PersonalFormState extends State<_PersonalForm> {
     if (mounted && saved) setState(() => _dirty = false);
     return saved;
   }
+
+  bool _useOtpEmailChange(BuildContext context) =>
+      EmailChangeScope.maybeOf(context) != null &&
+      (widget.profile.email?.trim().isNotEmpty ?? false);
 
   @override
   Widget build(BuildContext context) {
@@ -308,28 +348,44 @@ class _PersonalFormState extends State<_PersonalForm> {
                       hintText: 'Nhập số điện thoại', suffixIcon: suffixPencil))),
           ProfileField(
               label: 'Email',
-              child: TextFormField(
-                  key: const Key('profile-email'),
-                  controller: _email,
-                  enabled: !c.saving,
-                  style: profileFieldTextStyle,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.done,
-                  validator: (v) {
-                    final value = v?.trim() ?? '';
-                    if (value.isEmpty &&
-                        (widget.profile.email?.isNotEmpty ?? false)) {
-                      return 'Vui lòng nhập email';
-                    }
-                    return ProfileDraft.validateEmail(value);
-                  },
-                  onChanged: (_) => setState(() => _dirty = true),
-                  decoration: profileFieldDecoration(
-                      hintText: 'Nhập email',
-                      helperText: _email.text.trim().isEmpty
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                      key: const Key('profile-email'),
+                      controller: _email,
+                      enabled: !c.saving,
+                      readOnly: _useOtpEmailChange(context),
+                      style: profileFieldTextStyle,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.done,
+                      validator: (v) {
+                        final value = v?.trim() ?? '';
+                        if (value.isEmpty &&
+                            (widget.profile.email?.isNotEmpty ?? false)) {
+                          return 'Vui lòng nhập email';
+                        }
+                        return ProfileDraft.validateEmail(value);
+                      },
+                      onChanged: _useOtpEmailChange(context)
                           ? null
-                          : 'Email này dùng để đăng nhập và nhận OTP lần sau.',
-                      suffixIcon: suffixPencil))),
+                          : (_) => setState(() => _dirty = true),
+                      decoration: profileFieldDecoration(
+                          hintText: 'Nhập email',
+                          helperText: _email.text.trim().isEmpty
+                              ? null
+                              : _useOtpEmailChange(context)
+                                  ? 'Email đăng nhập hiện tại. Cần xác minh OTP email cũ và mới để đổi.'
+                                  : 'Email này dùng để đăng nhập và nhận OTP lần sau.',
+                          suffixIcon: _useOtpEmailChange(context)
+                              ? TextButton(
+                                  key: const Key('change-email-button'),
+                                  onPressed: c.saving ? null : _openEmailChange,
+                                  child: const Text('Đổi email'),
+                                )
+                              : suffixPencil)),
+                ],
+              )),
           const SizedBox(height: AppSpacing.xl),
         ]));
   }

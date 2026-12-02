@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drugtime_mobile/features/profile/domain/entities/email_change.dart';
+import 'package:drugtime_mobile/features/profile/domain/repositories/email_change_repository.dart';
+import 'package:drugtime_mobile/features/profile/presentation/screens/email_change_screen.dart';
 import 'package:drugtime_mobile/features/profile/presentation/screens/personal_profile_screen.dart';
 import 'package:drugtime_mobile/features/profile/presentation/screens/profile_screen.dart';
+import 'package:drugtime_mobile/features/profile/presentation/state/email_change_controller.dart';
 import 'package:drugtime_mobile/features/profile/presentation/state/profile_controller.dart';
 import 'package:drugtime_mobile/features/profile/domain/entities/profile_failure.dart';
 import 'package:drugtime_mobile/features/profile/presentation/widgets/profile_notices.dart';
@@ -81,35 +85,47 @@ void main() {
     expect(find.text('Không thể kết nối. Vui lòng thử lại.'), findsOneWidget);
   });
 
-  testWidgets('email loads from profile and is saved as the login email',
+  testWidgets(
+      'email shows read-only with OTP change button and non-email fields still save',
       (tester) async {
     final repo = FakeProfileRepository();
     final c = ProfileController(repo);
+    final emailChange = EmailChangeController(_NoopEmailChangeRepository());
     addTearDown(c.dispose);
-    await tester.pumpWidget(profileApp(c, const PersonalProfileScreen()));
+    addTearDown(emailChange.dispose);
+    await tester.pumpWidget(
+      EmailChangeScope(
+        controller: emailChange,
+        child: profileApp(c, const PersonalProfileScreen()),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final email = find.byKey(const Key('profile-email'));
     expect(email, findsOneWidget);
     expect(tester.widget<TextFormField>(email).controller!.text,
         'old@example.com');
-    await tester.enterText(email, 'not-an-email');
-    await tester.ensureVisible(find.byKey(const Key('save-profile')));
-    await tester.tap(find.byKey(const Key('save-profile')));
-    await tester.pumpAndSettle();
-    expect(find.text('Email không hợp lệ'), findsOneWidget);
-    expect(repo.writes, 0);
+    expect(find.byKey(const Key('change-email-button')), findsOneWidget);
+    expect(
+      find.text(
+          'Email đăng nhập hiện tại. Cần xác minh OTP email cũ và mới để đổi.'),
+      findsOneWidget,
+    );
 
-    await tester.enterText(email, 'mai@example.com');
+    // Non-email profile fields can still be updated via PUT /profile.
+    await tester.enterText(find.byKey(const Key('profile-name')), 'Mai Mới');
     await tester.ensureVisible(find.byKey(const Key('save-profile')));
     await tester.tap(find.byKey(const Key('save-profile')));
     await tester.pumpAndSettle();
     expect(repo.writes, 1);
-    expect(repo.lastDraft!.fullName, 'Nguyễn Mai');
-    expect(repo.lastDraft!.email, 'mai@example.com');
-    expect(repo.value.email, 'mai@example.com');
-    expect(find.text('Email này dùng để đăng nhập và nhận OTP lần sau.'),
-        findsOneWidget);
+    expect(repo.lastDraft!.fullName, 'Mai Mới');
+    expect(repo.lastDraft!.email, 'old@example.com');
+
+    // Tapping "Đổi email" navigates to EmailChangeScreen.
+    await tester.ensureVisible(find.byKey(const Key('change-email-button')));
+    await tester.tap(find.byKey(const Key('change-email-button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmailChangeScreen), findsOneWidget);
   });
   testWidgets('profile only loads when tab is activated, opens personal route',
       (tester) async {
@@ -232,4 +248,24 @@ void main() {
     expect(find.byKey(const Key('profile-name')), findsNothing);
     expect(find.text('Xem và đồng ý'), findsOneWidget);
   });
+}
+
+class _NoopEmailChangeRepository implements EmailChangeRepository {
+  @override
+  Future<EmailChangeChallenge> start(String newEmail) =>
+      Future.error(const EmailChangeFailure(EmailChangeFailureKind.unsupported));
+
+  @override
+  Future<EmailChangeChallenge> verifyCurrent({
+    required String challengeId,
+    required String otp,
+  }) =>
+      Future.error(const EmailChangeFailure(EmailChangeFailureKind.unsupported));
+
+  @override
+  Future<void> confirm({
+    required String challengeId,
+    required String otp,
+  }) =>
+      Future.error(const EmailChangeFailure(EmailChangeFailureKind.unsupported));
 }

@@ -1,41 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../adherence_history/presentation/utils/adherence_history_format.dart';
+import '../../../medication/presentation/state/medication_controller.dart';
 import '../../domain/entities/interaction_check_result.dart';
+import '../../domain/entities/interaction_history_entry.dart';
+import '../state/interaction_history_controller.dart';
 
-/// Dữ liệu một lần kiểm tra tương tác thuốc (theo Figma S06e / S06e-1)
-class InteractionHistoryItem {
-  const InteractionHistoryItem({
-    required this.id,
-    required this.checkedAt,
-    required this.medicationCount,
-    required this.status,
-    required this.findings,
-    required this.allMedicationNames,
-    this.userActions = const [],
-  });
-
-  final String id;
-  final DateTime checkedAt;
-  final int medicationCount;
-  final InteractionCheckStatus status;
-  final List<InteractionFinding> findings;
-  final List<String> allMedicationNames;
-  final List<String> userActions;
-
-  bool get hasIssues => findings.isNotEmpty;
-  int get maxSeverity => findings.isEmpty
-      ? 0
-      : findings.map((f) => f.severityLevel).reduce((a, b) => a > b ? a : b);
-}
-
-enum InteractionFilter {
-  all('Tất cả'),
-  needAttention('Cần theo dõi'),
-  safe('An toàn');
-
-  const InteractionFilter(this.label);
-  final String label;
-}
+export '../../domain/entities/interaction_history_entry.dart';
 
 /// S06e · Lịch sử kiểm tra tương tác thuốc (Figma node-id=846-17942)
 class InteractionHistoryScreen extends StatefulWidget {
@@ -49,164 +20,125 @@ class InteractionHistoryScreen extends StatefulWidget {
   final VoidCallback? onRecheck;
 
   @override
-  State<InteractionHistoryScreen> createState() => _InteractionHistoryScreenState();
+  State<InteractionHistoryScreen> createState() =>
+      _InteractionHistoryScreenState();
 }
 
 class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
   InteractionFilter _currentFilter = InteractionFilter.all;
-  late List<InteractionHistoryItem> _items;
+  late List<InteractionHistoryItem> _localItems;
 
   @override
   void initState() {
     super.initState();
-    _items = widget.initialItems ?? _sampleHistory();
-  }
-
-  static List<InteractionHistoryItem> _sampleHistory() {
-    return [
-      InteractionHistoryItem(
-        id: 'hist-1',
-        checkedAt: DateTime(2026, 11, 20, 9, 30),
-        medicationCount: 4,
-        status: InteractionCheckStatus.found,
-        allMedicationNames: const [
-          'Paracetamol 500mg',
-          'Warfarin 5mg',
-          'Metformin 500mg',
-          'Vitamin D3 1000 IU',
-        ],
-        findings: const [
-          InteractionFinding(
-            ingredientAId: 101,
-            ingredientAName: 'Paracetamol',
-            ingredientBId: 202,
-            ingredientBName: 'Warfarin',
-            medicationAName: 'Paracetamol 500mg',
-            medicationBName: 'Warfarin 5mg',
-            severityLevel: 3,
-            interactionType: 'drug_drug',
-            handlingType: 'can_nhac_loi_ich_nguy_co',
-            description:
-                'Paracetamol dùng liều cao kéo dài làm tăng tác dụng chống đông của Warfarin, dẫn tới nguy cơ xuất huyết.',
-            warningMessage:
-                'Nguy cơ xuất huyết cao khi phối hợp. Cần tham khảo ý kiến bác sĩ để theo dõi chỉ số đông máu INR.',
-            source: 'Dược thư Quốc gia Việt Nam',
-          ),
-        ],
-        userActions: const ['Đã hỏi bác sĩ', 'Theo dõi INR'],
-      ),
-      InteractionHistoryItem(
-        id: 'hist-2',
-        checkedAt: DateTime(2026, 11, 15, 14, 15),
-        medicationCount: 3,
-        status: InteractionCheckStatus.found,
-        allMedicationNames: const [
-          'Metformin 500mg',
-          'Cimetidine 400mg',
-          'Losartan 50mg',
-        ],
-        findings: const [
-          InteractionFinding(
-            ingredientAId: 301,
-            ingredientAName: 'Metformin',
-            ingredientBId: 302,
-            ingredientBName: 'Cimetidine',
-            medicationAName: 'Metformin 500mg',
-            medicationBName: 'Cimetidine 400mg',
-            severityLevel: 2,
-            interactionType: 'drug_drug',
-            handlingType: 'can_than_trong',
-            description:
-                'Cimetidine làm giảm thải trừ Metformin qua thận, có thể làm tăng nồng độ Metformin trong huyết tương.',
-            warningMessage:
-                'Cần thận trọng và theo dõi chức năng thận cũng như đường huyết.',
-            source: 'Bộ Y Tế',
-          ),
-        ],
-      ),
-      InteractionHistoryItem(
-        id: 'hist-3',
-        checkedAt: DateTime(2026, 10, 28, 10, 0),
-        medicationCount: 3,
-        status: InteractionCheckStatus.noneFound,
-        allMedicationNames: const [
-          'Metformin 500mg',
-          'Losartan 50mg',
-          'Vitamin D3 1000 IU',
-        ],
-        findings: const [],
-      ),
-      InteractionHistoryItem(
-        id: 'hist-4',
-        checkedAt: DateTime(2026, 10, 10, 16, 45),
-        medicationCount: 2,
-        status: InteractionCheckStatus.found,
-        allMedicationNames: const [
-          'Aspirin 81mg',
-          'Ibuprofen 400mg',
-        ],
-        findings: const [
-          InteractionFinding(
-            ingredientAId: 401,
-            ingredientAName: 'Aspirin',
-            ingredientBId: 402,
-            ingredientBName: 'Ibuprofen',
-            medicationAName: 'Aspirin 81mg',
-            medicationBName: 'Ibuprofen 400mg',
-            severityLevel: 2,
-            interactionType: 'drug_drug',
-            handlingType: 'can_than_trong',
-            description:
-                'Ibuprofen có thể làm giảm tác dụng bảo vệ tim mạch của Aspirin liều thấp và tăng nguy cơ loét dạ dày.',
-            warningMessage: 'Uống Ibuprofen cách xa Aspirin ít nhất 2 giờ.',
-            source: 'Dược thư Quốc gia Việt Nam',
-          ),
-        ],
-      ),
-    ];
-  }
-
-  List<InteractionHistoryItem> get _filteredItems {
-    return switch (_currentFilter) {
-      InteractionFilter.all => _items,
-      InteractionFilter.needAttention => _items.where((i) => i.hasIssues).toList(),
-      InteractionFilter.safe => _items.where((i) => !i.hasIssues).toList(),
-    };
-  }
-
-  void _openDetail(InteractionHistoryItem item) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => InteractionDetailSheet(item: item),
-    );
-  }
-
-  void _handleRecheck() {
-    if (widget.onRecheck != null) {
-      widget.onRecheck!();
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Đang tiến hành kiểm tra lại tương tác tủ thuốc...'),
-        backgroundColor: Color(0xFF01554F),
-        duration: Duration(seconds: 2),
-      ),
+    _localItems = List<InteractionHistoryItem>.from(
+      widget.initialItems ?? const <InteractionHistoryItem>[],
     );
   }
 
   @override
-  Widget build(BuildContext context) {
-    final filtered = _filteredItems;
-    final totalChecks = _items.length;
-    final attentionCount = _items.where((i) => i.hasIssues).length;
+  void didUpdateWidget(covariant InteractionHistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialItems != oldWidget.initialItems) {
+      _localItems = List<InteractionHistoryItem>.from(
+        widget.initialItems ?? const <InteractionHistoryItem>[],
+      );
+    }
+  }
 
-    // Phân nhóm theo tháng
+  List<InteractionHistoryItem> _resolveItems(
+    InteractionHistoryController? controller,
+  ) {
+    if (widget.initialItems != null) return _localItems;
+    return controller?.items ?? const <InteractionHistoryItem>[];
+  }
+
+  List<InteractionHistoryItem> _filter(List<InteractionHistoryItem> items) {
+    return switch (_currentFilter) {
+      InteractionFilter.all => items,
+      InteractionFilter.needAttention =>
+        items.where((i) => !i.isSafe).toList(),
+      InteractionFilter.safe => items.where((i) => i.isSafe).toList(),
+    };
+  }
+
+  void _openDetail(
+    InteractionHistoryItem item,
+    InteractionHistoryController? controller,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => InteractionDetailSheet(
+        item: item,
+        onActionsChanged: (actions) {
+          if (widget.initialItems != null) {
+            setState(() {
+              _localItems = [
+                for (final entry in _localItems)
+                  if (entry.id == item.id)
+                    entry.copyWith(userActions: actions)
+                  else
+                    entry,
+              ];
+            });
+          } else {
+            controller?.updateUserActions(item.id, actions);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _handleRecheck(InteractionHistoryController? controller) async {
+    if (widget.onRecheck != null) {
+      widget.onRecheck!();
+      return;
+    }
+    final meds = MedicationScope.maybeOf(context);
+    if (controller == null || meds == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chưa thể kiểm tra tương tác khi chưa tải tủ thuốc.'),
+        ),
+      );
+      return;
+    }
+    final ok = await controller.recheckNow(meds);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (ok) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Đã cập nhật kết quả kiểm tra tương tác.'),
+          backgroundColor: Color(0xFF01554F),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } else if (controller.recheckError case final err?) {
+      messenger.showSnackBar(SnackBar(content: Text(err)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = InteractionHistoryScope.maybeOf(context);
+    final items = _resolveItems(controller);
+    final filtered = _filter(items);
+    final totalChecks = items.length;
+    final attentionCount = items.where((i) => !i.isSafe).length;
+    final safeCount = items.where((i) => i.isSafe).length;
+    final isLoading = widget.initialItems == null &&
+        (controller?.loading ?? false) &&
+        items.isEmpty;
+    final isRechecking = controller?.rechecking ?? false;
+
+    // Phân nhóm theo tháng (giờ Việt Nam UTC+7).
     final groups = <String, List<InteractionHistoryItem>>{};
     for (final item in filtered) {
-      final key = 'THÁNG ${item.checkedAt.month}, ${item.checkedAt.year}';
+      final vn = HistoryFormat.vietnam(item.checkedAt);
+      final key = 'THÁNG ${vn.month}, ${vn.year}';
       groups.putIfAbsent(key, () => []).add(item);
     }
 
@@ -230,7 +162,11 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
               ),
               child: IconButton(
                 padding: EdgeInsets.zero,
-                icon: const Icon(Icons.chevron_left, color: Color(0xFF01554F), size: 24),
+                icon: const Icon(
+                  Icons.chevron_left,
+                  color: Color(0xFF01554F),
+                  size: 24,
+                ),
                 onPressed: () => Navigator.maybePop(context),
               ),
             ),
@@ -249,144 +185,163 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
         child: Column(
           children: [
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                children: [
-                  // 1. Summary Card (Figma Mint Card)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE7F3F1),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFC7E3DF)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '$totalChecks',
-                                style: const TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF01554F),
-                                ),
+              child: isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : items.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                          children: [
+                            _buildFullEmptyState(),
+                          ],
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                          children: [
+                            // 1. Summary Card (Figma Mint Card)
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(18),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE7F3F1),
+                                borderRadius: BorderRadius.circular(16),
+                                border:
+                                    Border.all(color: const Color(0xFFC7E3DF)),
                               ),
-                              const SizedBox(height: 2),
-                              const Text(
-                                'Lần kiểm tra',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: Color(0xFF5B6169),
-                                  fontWeight: FontWeight.w500,
-                                ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '$totalChecks',
+                                          style: const TextStyle(
+                                            fontSize: 26,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF01554F),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        const Text(
+                                          'Lần kiểm tra',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: Color(0xFF5B6169),
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 1,
+                                    height: 38,
+                                    color: const Color(0xFFB5DCD7),
+                                  ),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(left: 20),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '$attentionCount',
+                                            style: const TextStyle(
+                                              fontSize: 26,
+                                              fontWeight: FontWeight.w800,
+                                              color: Color(0xFFD97706),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          const Text(
+                                            'Cần theo dõi',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: Color(0xFF5B6169),
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          width: 1,
-                          height: 38,
-                          color: const Color(0xFFB5DCD7),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                            ),
+                            const SizedBox(height: 18),
+
+                            // 2. Filter Pills
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: InteractionFilter.values.map((filter) {
+                                  final isSelected = _currentFilter == filter;
+                                  final count = switch (filter) {
+                                    InteractionFilter.all => totalChecks,
+                                    InteractionFilter.needAttention =>
+                                      attentionCount,
+                                    InteractionFilter.safe => safeCount,
+                                  };
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: ChoiceChip(
+                                      label: Text('${filter.label} ($count)'),
+                                      selected: isSelected,
+                                      onSelected: (_) => setState(
+                                          () => _currentFilter = filter),
+                                      selectedColor: const Color(0xFF01554F),
+                                      backgroundColor: Colors.white,
+                                      side: BorderSide(
+                                        color: isSelected
+                                            ? const Color(0xFF01554F)
+                                            : const Color(0xFFE4E4E1),
+                                      ),
+                                      labelStyle: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : const Color(0xFF5B6169),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(9999),
+                                      ),
+                                      showCheckmark: false,
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+
+                            // 3. History Groups
+                            if (filtered.isEmpty)
+                              _buildFilteredEmptyState()
+                            else
+                              for (final entry in groups.entries) ...[
                                 Text(
-                                  '$attentionCount',
+                                  entry.key,
                                   style: const TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFFD97706),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                const Text(
-                                  'Cặp cần theo dõi',
-                                  style: TextStyle(
                                     fontSize: 13,
-                                    color: Color(0xFF5B6169),
-                                    fontWeight: FontWeight.w500,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.5,
+                                    color: Color(0xFF254A45),
                                   ),
                                 ),
+                                const SizedBox(height: 10),
+                                for (final item in entry.value) ...[
+                                  _buildHistoryCard(item, controller),
+                                  const SizedBox(height: 12),
+                                ],
+                                const SizedBox(height: 12),
                               ],
-                            ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // 2. Filter Pills
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: InteractionFilter.values.map((filter) {
-                        final isSelected = _currentFilter == filter;
-                        final count = switch (filter) {
-                          InteractionFilter.all => totalChecks,
-                          InteractionFilter.needAttention => attentionCount,
-                          InteractionFilter.safe => totalChecks - attentionCount,
-                        };
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text('${filter.label} ($count)'),
-                            selected: isSelected,
-                            onSelected: (_) => setState(() => _currentFilter = filter),
-                            selectedColor: const Color(0xFF01554F),
-                            backgroundColor: Colors.white,
-                            side: BorderSide(
-                              color: isSelected
-                                  ? const Color(0xFF01554F)
-                                  : const Color(0xFFE4E4E1),
-                            ),
-                            labelStyle: TextStyle(
-                              fontSize: 13,
-                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                              color: isSelected ? Colors.white : const Color(0xFF5B6169),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(9999),
-                            ),
-                            showCheckmark: false,
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // 3. History Groups
-                  if (filtered.isEmpty)
-                    _buildEmptyState()
-                  else
-                    for (final entry in groups.entries) ...[
-                      Text(
-                        entry.key,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                          color: Color(0xFF254A45),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      for (final item in entry.value) ...[
-                        _buildHistoryCard(item),
-                        const SizedBox(height: 12),
-                      ],
-                      const SizedBox(height: 12),
-                    ],
-                ],
-              ),
             ),
 
             // 4. Bottom Sticky Action
@@ -413,11 +368,21 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  onPressed: _handleRecheck,
-                  icon: const Icon(Icons.sync, size: 20),
-                  label: const Text(
-                    'Kiểm tra lại ngay',
-                    style: TextStyle(
+                  onPressed:
+                      isRechecking ? null : () => _handleRecheck(controller),
+                  icon: isRechecking
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.sync, size: 20),
+                  label: Text(
+                    isRechecking ? 'Đang kiểm tra…' : 'Kiểm tra lại ngay',
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -431,7 +396,53 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
+  /// S06e-empty · Trạng thái chưa có lần kiểm tra nào (Figma node-id=846-18296).
+  Widget _buildFullEmptyState() {
+    return Container(
+      key: const Key('interaction-history-empty-state'),
+      padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+      alignment: Alignment.center,
+      child: Column(
+        children: [
+          Container(
+            width: 68,
+            height: 68,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE7F3F1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.shield_outlined,
+              color: Color(0xFF01554F),
+              size: 32,
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Chưa có lịch sử kiểm tra',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF211D1D),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Mỗi lần kiểm tra tương tác khi thêm, sửa thuốc hoặc bấm "Kiểm tra lại ngay" sẽ được lưu tại đây để bạn theo dõi.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              color: Color(0xFF5B6169),
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilteredEmptyState() {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
       alignment: Alignment.center,
@@ -473,16 +484,20 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
     );
   }
 
-  Widget _buildHistoryCard(InteractionHistoryItem item) {
-    final day = item.checkedAt.day.toString().padLeft(2, '0');
-    final month = item.checkedAt.month.toString().padLeft(2, '0');
-    final year = item.checkedAt.year;
-    final hour = item.checkedAt.hour.toString().padLeft(2, '0');
-    final minute = item.checkedAt.minute.toString().padLeft(2, '0');
+  Widget _buildHistoryCard(
+    InteractionHistoryItem item,
+    InteractionHistoryController? controller,
+  ) {
+    final vn = HistoryFormat.vietnam(item.checkedAt);
+    final day = vn.day.toString().padLeft(2, '0');
+    final month = vn.month.toString().padLeft(2, '0');
+    final year = vn.year;
+    final hour = vn.hour.toString().padLeft(2, '0');
+    final minute = vn.minute.toString().padLeft(2, '0');
     final dateStr = '$day/$month/$year lúc $hour:$minute';
 
     return InkWell(
-      onTap: () => _openDetail(item),
+      onTap: () => _openDetail(item, controller),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -512,7 +527,7 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
             ),
             const SizedBox(height: 10),
 
-            // Row 2: Drug interaction summary
+            // Row 2: Drug interaction summary (tách rõ 3 trạng thái theo QD-37)
             if (item.hasIssues) ...[
               for (final finding in item.findings) ...[
                 Row(
@@ -520,8 +535,11 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
                   children: [
                     const Padding(
                       padding: EdgeInsets.only(top: 2),
-                      child: Icon(Icons.warning_amber_rounded,
-                          size: 16, color: Color(0xFFD97706)),
+                      child: Icon(
+                        Icons.warning_amber_rounded,
+                        size: 16,
+                        color: Color(0xFFD97706),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -538,10 +556,41 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
                 ),
                 const SizedBox(height: 4),
               ],
+            ] else if (item.isInsufficientData) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.info_outline,
+                      size: 16,
+                      color: Color(0xFFD97706),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      item.insufficientDataMedications.isNotEmpty
+                          ? 'Chưa đủ dữ liệu hoạt chất: ${item.insufficientDataMedications.map((m) => m.medicationName).join(', ')}'
+                          : 'Chưa đủ dữ liệu hoạt chất để kết luận an toàn',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF92400E),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ] else ...[
               const Row(
                 children: [
-                  Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF16A34A)),
+                  Icon(
+                    Icons.check_circle_outline,
+                    size: 16,
+                    color: Color(0xFF16A34A),
+                  ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -578,7 +627,11 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
                     color: Color(0xFF01554F),
                   ),
                 ),
-                const Icon(Icons.chevron_right, size: 18, color: Color(0xFF01554F)),
+                const Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: Color(0xFF01554F),
+                ),
               ],
             ),
           ],
@@ -588,7 +641,7 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
   }
 
   Widget _buildSeverityChip(InteractionHistoryItem item) {
-    if (!item.hasIssues) {
+    if (item.isSafe) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
@@ -602,6 +655,25 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
             fontSize: 12,
             fontWeight: FontWeight.w600,
             color: Color(0xFF16A34A),
+          ),
+        ),
+      );
+    }
+
+    if (!item.hasIssues && item.isInsufficientData) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEF3E2),
+          borderRadius: BorderRadius.circular(9999),
+          border: Border.all(color: const Color(0xFFFDE68A)),
+        ),
+        child: const Text(
+          'Chưa đủ dữ liệu',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFFD97706),
           ),
         ),
       );
@@ -632,25 +704,32 @@ class _InteractionHistoryScreenState extends State<InteractionHistoryScreen> {
 
 /// S06e-1 · Chi tiết lần kiểm tra (Figma node-id=846-18119)
 class InteractionDetailSheet extends StatefulWidget {
-  const InteractionDetailSheet({super.key, required this.item});
+  const InteractionDetailSheet({
+    super.key,
+    required this.item,
+    this.onActionsChanged,
+  });
 
   final InteractionHistoryItem item;
+  final ValueChanged<List<String>>? onActionsChanged;
 
   @override
   State<InteractionDetailSheet> createState() => _InteractionDetailSheetState();
 }
 
 class _InteractionDetailSheetState extends State<InteractionDetailSheet> {
-  final Set<String> _selectedActions = {'Đã hỏi ý kiến bác sĩ'};
+  late final Set<String> _selectedActions =
+      Set<String>.from(widget.item.userActions);
 
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final day = item.checkedAt.day.toString().padLeft(2, '0');
-    final month = item.checkedAt.month.toString().padLeft(2, '0');
-    final year = item.checkedAt.year;
-    final hour = item.checkedAt.hour.toString().padLeft(2, '0');
-    final minute = item.checkedAt.minute.toString().padLeft(2, '0');
+    final vn = HistoryFormat.vietnam(item.checkedAt);
+    final day = vn.day.toString().padLeft(2, '0');
+    final month = vn.month.toString().padLeft(2, '0');
+    final year = vn.year;
+    final hour = vn.hour.toString().padLeft(2, '0');
+    final minute = vn.minute.toString().padLeft(2, '0');
     final dateStr = '$day/$month/$year · $hour:$minute';
 
     return Container(
@@ -668,238 +747,322 @@ class _InteractionDetailSheetState extends State<InteractionDetailSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            // Handle bar
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFDCDCDA),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Header Row
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Chi tiết lần kiểm tra',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF211D1D),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$dateStr · ${item.medicationCount} loại thuốc',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF5B6169),
-                        ),
-                      ),
-                    ],
+              // Handle bar
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCDCDA),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: Color(0xFF5B6169)),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+              ),
+              const SizedBox(height: 16),
 
-            // Findings or Safe Box
-            if (item.findings.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F7EE),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFB7E4C7)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.check_circle, color: Color(0xFF16A34A), size: 24),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Không phát hiện tương tác nguy cơ nào giữa các thuốc trong lần kiểm tra này.',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF16A34A),
+              // Header Row
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Chi tiết lần kiểm tra',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF211D1D),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$dateStr · ${item.medicationCount} loại thuốc',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF5B6169),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              )
-            else
-              for (final finding in item.findings) ...[
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Color(0xFF5B6169)),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Findings, Insufficient Data or Safe Box
+              if (item.findings.isEmpty && !item.isInsufficientData)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3E2),
+                    color: const Color(0xFFE8F7EE),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
+                    border: Border.all(color: const Color(0xFFB7E4C7)),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: const Row(
                     children: [
-                      // Pair title
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${finding.ingredientAName} ⇄ ${finding.ingredientBName}',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF211D1D),
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFDECEC),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              'Mức độ ${finding.severityLevel}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFFDC2626),
-                              ),
-                            ),
-                          ),
-                        ],
+                      Icon(
+                        Icons.check_circle,
+                        color: Color(0xFF16A34A),
+                        size: 24,
                       ),
-                      const SizedBox(height: 10),
-
-                      // Warning message
-                      Text(
-                        finding.warningMessage,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF92400E),
-                          height: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Mechanism & advice
-                      Text(
-                        finding.description,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF5B6169),
-                          height: 1.4,
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Không phát hiện tương tác nguy cơ nào giữa các thuốc trong lần kiểm tra này.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF16A34A),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 16),
-              ],
-
-            // Section: Bạn đã làm gì? (Figma Action Checklist)
-            const Text(
-              'BẠN ĐÃ LÀM GÌ?',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-                color: Color(0xFF254A45),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _buildActionChip('Đã hỏi ý kiến bác sĩ'),
-                _buildActionChip('Đã giãn cách giờ uống'),
-                _buildActionChip('Tạm hoãn dùng'),
-                _buildActionChip('Theo dõi triệu chứng'),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // List of medications checked
-            const Text(
-              'DANH SÁCH THUỐC TRONG LẦN KIỂM TRA',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-                color: Color(0xFF254A45),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE4E4E1)),
-              ),
-              child: Column(
-                children: [
-                  for (int i = 0; i < item.allMedicationNames.length; i++) ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.medication_outlined,
-                              size: 20, color: Color(0xFF01554F)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              item.allMedicationNames[i],
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF211D1D),
+                )
+              else ...[
+                for (final finding in item.findings) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3E2),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${finding.ingredientAName} ⇄ ${finding.ingredientBName}',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF211D1D),
+                                ),
                               ),
                             ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFDECEC),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'Mức độ ${finding.severityLevel}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFDC2626),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          finding.warningMessage,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF92400E),
+                            height: 1.4,
                           ),
-                          const Icon(Icons.check, size: 18, color: Color(0xFF16A34A)),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          finding.description,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF5B6169),
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
                     ),
-                    if (i < item.allMedicationNames.length - 1)
-                      const Divider(height: 1, color: Color(0xFFE4E4E1)),
-                  ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (item.isInsufficientData ||
+                    item.insufficientDataMedications.isNotEmpty) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3E2),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              color: Color(0xFFD97706),
+                              size: 20,
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Không đủ dữ liệu hoạt chất',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF92400E),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Một số thuốc chưa đủ dữ liệu hoạt chất trong danh mục nên hệ thống chưa thể kết luận an toàn tuyệt đối.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF5B6169),
+                            height: 1.4,
+                          ),
+                        ),
+                        for (final m in item.insufficientDataMedications) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            '• ${m.medicationName}${m.reason.isNotEmpty ? ': ${m.reason}' : ''}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF211D1D),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ],
+
+              // Section: Bạn đã làm gì?
+              const Text(
+                'BẠN ĐÃ LÀM GÌ?',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                  color: Color(0xFF254A45),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildActionChip('Đã hỏi ý kiến bác sĩ'),
+                  _buildActionChip('Đã giãn cách giờ uống'),
+                  _buildActionChip('Tạm hoãn dùng'),
+                  _buildActionChip('Theo dõi triệu chứng'),
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 20),
 
-            // NFR03 Disclaimer
-            const Text(
-              nfr03Disclaimer,
-              style: TextStyle(
-                fontSize: 11,
-                color: Color(0xFF7A7F85),
-                height: 1.35,
+              // List of medications checked
+              const Text(
+                'DANH SÁCH THUỐC TRONG LẦN KIỂM TRA',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                  color: Color(0xFF254A45),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE4E4E1)),
+                ),
+                child: Column(
+                  children: [
+                    if (item.allMedicationNames.isEmpty)
+                      const Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        child: Text(
+                          'Không có danh sách tên thuốc chi tiết.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF5B6169),
+                          ),
+                        ),
+                      )
+                    else
+                      for (int i = 0; i < item.allMedicationNames.length; i++) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.medication_outlined,
+                                size: 20,
+                                color: Color(0xFF01554F),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  item.allMedicationNames[i],
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF211D1D),
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.check,
+                                size: 18,
+                                color: Color(0xFF16A34A),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (i < item.allMedicationNames.length - 1)
+                          const Divider(height: 1, color: Color(0xFFE4E4E1)),
+                      ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // NFR03 Disclaimer
+              Text(
+                item.disclaimer.isNotEmpty ? item.disclaimer : nfr03Disclaimer,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFF7A7F85),
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
   }
 
   Widget _buildActionChip(String label) {
@@ -915,6 +1078,9 @@ class _InteractionDetailSheetState extends State<InteractionDetailSheet> {
             _selectedActions.remove(label);
           }
         });
+        widget.onActionsChanged?.call(
+          List<String>.unmodifiable(_selectedActions),
+        );
       },
       selectedColor: const Color(0xFFE7F3F1),
       checkmarkColor: const Color(0xFF01554F),

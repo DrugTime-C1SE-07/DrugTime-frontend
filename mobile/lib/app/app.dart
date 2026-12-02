@@ -70,11 +70,16 @@ import '../features/medication/data/repositories/in_memory_medication_repository
 import '../features/medication/domain/entities/medication.dart';
 import '../features/medication/domain/repositories/medication_repository.dart';
 import '../features/drug_food_warning/domain/repositories/food_interaction_repository.dart';
+import '../features/interaction_check/data/repositories/interaction_history_store.dart';
+import '../features/interaction_check/domain/entities/interaction_check_result.dart';
 import '../features/interaction_check/domain/repositories/interaction_check_repository.dart';
+import '../features/interaction_check/presentation/state/interaction_history_controller.dart';
 import '../features/medication/presentation/state/medication_controller.dart';
 import '../features/reminder/domain/entities/dose_reminder.dart';
 import '../features/patient_dose_reminders/application/caregiver_reminder_launcher.dart';
+import '../features/profile/domain/repositories/email_change_repository.dart';
 import '../features/profile/domain/repositories/profile_repository.dart';
+import '../features/profile/presentation/state/email_change_controller.dart';
 import '../features/profile/data/repositories/secure_profile_avatar_preferences.dart';
 import '../features/profile/domain/repositories/profile_avatar_preferences.dart';
 import '../features/profile/data/repositories/cached_health_setup_repository.dart';
@@ -102,6 +107,7 @@ class DrugTimeApp extends StatefulWidget {
     this.scheduleSource,
     this.medicationRepository,
     this.interactionCheckRepository,
+    this.interactionHistoryStore,
     this.foodInteractionRepository,
     this.adherenceRepository,
     this.consentRepository,
@@ -110,6 +116,7 @@ class DrugTimeApp extends StatefulWidget {
     this.caregiverRepository,
     this.inviteLinkSource,
     this.profileRepository,
+    this.emailChangeRepository,
     this.healthSetupRepository,
     this.mealSuggestionRepository,
     this.allergyProfileRepository,
@@ -167,6 +174,7 @@ class DrugTimeApp extends StatefulWidget {
   /// Cho phép test/bản build khác thay nguồn dữ liệu thuốc.
   final MedicationRepository? medicationRepository;
   final InteractionCheckRepository? interactionCheckRepository;
+  final InteractionHistoryStore? interactionHistoryStore;
   final FoodInteractionRepository? foodInteractionRepository;
 
   /// Read-only family adherence history; supplied from Backend API on mobile.
@@ -188,6 +196,7 @@ class DrugTimeApp extends StatefulWidget {
   /// Link mời mở app (Android App Links). Không truyền thì app không nhận link.
   final InviteLinkSource? inviteLinkSource;
   final ProfileRepository? profileRepository;
+  final EmailChangeRepository? emailChangeRepository;
   final HealthSetupRepository? healthSetupRepository;
 
   /// Gợi ý bữa ăn (task 5.11); mặc định dữ liệu mẫu trong bộ nhớ.
@@ -520,11 +529,32 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
   late final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
       widget.scaffoldMessengerKey ?? GlobalKey<ScaffoldMessengerState>();
 
+  late final InteractionHistoryController _interactionHistory =
+      InteractionHistoryController(
+    widget.interactionHistoryStore ?? MemoryInteractionHistoryStore(),
+    clock: widget.clock,
+  );
+
+  void _recordInteractionCheck({
+    required String patientId,
+    required InteractionCheckResult result,
+    required List<String> medicationNames,
+  }) {
+    unawaited(
+      _interactionHistory.recordCheck(
+        patientId: patientId,
+        result: result,
+        medicationNames: medicationNames,
+      ),
+    );
+  }
+
   late final MedicationController _medications = MedicationController(
     widget.medicationRepository ?? InMemoryMedicationRepository(),
     interactionCheckRepository: widget.interactionCheckRepository,
     foodInteractionRepository: widget.foodInteractionRepository,
     onChanged: _refreshReminders,
+    onInteractionChecked: _recordInteractionCheck,
   );
 
   late final ConsentController _consents = ConsentController(
@@ -569,6 +599,8 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       widget.preview
           ? _MemoryProfileAvatarPreferences()
           : SecureProfileAvatarPreferences());
+  late final EmailChangeController _emailChange =
+      EmailChangeController(widget.emailChangeRepository);
   late final HealthSetupStatusController _healthSetup =
       HealthSetupStatusController(widget.healthSetupRepository);
   late final HomeScheduleController _homeSchedule = HomeScheduleController(
@@ -670,6 +702,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     final initialUserId =
         _auth.isAuthenticated ? _auth.currentSession?.userId : null;
     _history.setPatient(initialUserId);
+    unawaited(_interactionHistory.setPatient(initialUserId));
     if (widget.captureServices != null ||
         (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)) {
       unawaited(_captures.initialize().catchError((Object e) {
@@ -979,6 +1012,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
           _auth.isAuthenticated ? _auth.currentSession?.userId : null;
     });
     _history.setPatient(_profileUser);
+    unawaited(_interactionHistory.setPatient(_profileUser));
     unawaited(_profiles.setAccount(_profileUser));
     _bindMeals(_profileUser);
     _consumeMealLink();
@@ -1010,7 +1044,9 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     _familyChanged();
     if (switchedUser) {
       _history.setPatient(user);
+      unawaited(_interactionHistory.setPatient(user));
       unawaited(_profiles.setAccount(user));
+      _emailChange.reset();
       _healthSetup.clear();
       // Đăng xuất / đổi tài khoản: bỏ danh mục đã cache (QD-35, QD-41).
       if (widget.healthSetupRepository
@@ -1092,6 +1128,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     _simpleMode.removeListener(_onSimpleModeChanged);
     _consents.removeListener(_onConsentChanged);
     _profiles.dispose();
+    _emailChange.dispose();
     _healthSetup.dispose();
     _homeSchedule.dispose();
     _history.dispose();
@@ -1099,6 +1136,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     final syncEngine = widget.doseOutboxSyncEngine;
     if (syncEngine != null) unawaited(syncEngine.dispose());
     _medications.dispose();
+    _interactionHistory.dispose();
     _consents.dispose();
     _familyLinkCode.dispose();
     _incomingRequests.dispose();
@@ -1115,7 +1153,9 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return AuthScope(
       controller: _auth,
-      child: MedicationScope(
+      child: InteractionHistoryScope(
+        controller: _interactionHistory,
+        child: MedicationScope(
         controller: _medications,
         child: ConsentScope(
           controller: _consents,
@@ -1127,8 +1167,10 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
               invites: _invites,
               incomingRequests: _incomingRequests,
               monitor: _monitor,
-              child: _withReminderSound(ProfileScope(
-                controller: _profiles,
+              child: _withReminderSound(EmailChangeScope(
+                controller: _emailChange,
+                child: ProfileScope(
+                  controller: _profiles,
                 child: HealthSetupStatusScope(
                   controller: _healthSetup,
                   child: AdherenceHistoryScope(
@@ -1148,9 +1190,11 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
+              ),
               )),
             ),
           ),
+        ),
         ),
       ),
     );

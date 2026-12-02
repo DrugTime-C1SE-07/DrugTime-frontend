@@ -47,6 +47,7 @@ import '../features/auth/presentation/screens/login_mobile_screen.dart';
 import 'app_shell.dart';
 import '../features/profile/presentation/screens/profile_screen.dart';
 import '../features/profile/presentation/screens/personal_profile_screen.dart';
+import '../features/profile/presentation/screens/email_change_screen.dart';
 import '../features/profile/presentation/screens/medical_profile_screen.dart';
 import '../features/profile/presentation/screens/physiological_state_screen.dart';
 import '../features/profile/presentation/screens/health_profile_intro_screen.dart';
@@ -98,6 +99,7 @@ abstract final class AppRoutes {
   static const simpleDoseReminder = '/simple-mode/reminder';
   static const profile = '/profile';
   static const personalProfile = '/profile/personal';
+  static const emailChange = '/profile/email-change';
   static const medicalProfile = '/profile/medical';
   static const physiologicalState = '/profile/physiological-state';
   static const healthProfileIntro = '/onboarding/health-profile';
@@ -215,6 +217,16 @@ Route<dynamic>? onGenerateRoute(
         builder: (_) => const Scaffold(body: ProfileScreen())),
     AppRoutes.personalProfile => MaterialPageRoute<void>(
         settings: settings, builder: (_) => const PersonalProfileScreen()),
+    AppRoutes.emailChange => MaterialPageRoute<String?>(
+        settings: settings,
+        builder: (_) => EmailChangeScreen(
+          currentEmail: switch (settings.arguments) {
+            EmailChangeArgs(:final currentEmail) => currentEmail,
+            final String email => email,
+            _ => null,
+          },
+        ),
+      ),
     AppRoutes.medicalProfile => MaterialPageRoute<void>(
         settings: settings,
         builder: (_) =>

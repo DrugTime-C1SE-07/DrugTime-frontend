@@ -22,6 +22,8 @@ import '../utils/reminder_palette.dart';
 import 'adherence_month_screen.dart';
 import 'medication_history_screen.dart';
 import '../../../home/presentation/home_schedule_controller.dart';
+import '../../../medication/domain/entities/medication.dart';
+import '../../../medication/presentation/state/medication_controller.dart';
 import '../../../../shared/widgets/stale_data_notice.dart';
 
 class AdherenceHistoryScreen extends StatefulWidget {
@@ -199,7 +201,19 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
     }
     _opening = true;
     final revision = c.accessRevision;
-    final asOf = c.history?.asOf;
+    final asOf = c.history?.asOf ?? _now();
+    final schedule = dose == null ? null : c.scheduleById(dose.scheduleId);
+    final medController = MedicationScope.maybeOf(context);
+    final medRecord = dose == null
+        ? null
+        : _findMedication(medController?.medications, dose, schedule);
+    final recentDoses = dose == null
+        ? const <HistoryDose>[]
+        : _recentDosesFor(c.history?.dates, dose);
+    final home = HomeScheduleScope.maybeOf(context);
+    final canConfirmDose = dose != null &&
+        home != null &&
+        HomeScheduleController.canConfirm(dose, _now());
     final route = HistoryPageRoute<void>(
       reduceMotion: MediaQuery.disableAnimationsOf(context),
       settings: RouteSettings(
@@ -209,7 +223,17 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
                   ? 'adherence-medication'
                   : 'adherence-month'),
       builder: (_) => dose != null
-          ? DoseDetailScreen(dose: dose, asOf: asOf!)
+          ? DoseDetailScreen(
+              dose: dose,
+              asOf: asOf,
+              schedule: schedule,
+              medication: medRecord,
+              recentDoses: recentDoses,
+              canConfirm: canConfirmDose,
+              onConfirm: home == null
+                  ? null
+                  : () => _confirmDoseFromDetail(home, c, dose),
+            )
           : medication
               ? MedicationHistoryScreen(onRetry: widget.onRetry)
               : AdherenceMonthScreen(onRetry: widget.onRetry),
@@ -231,6 +255,74 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
         await c.changeMode(HistoryMode.date);
       }
     }
+  }
+
+  Medication? _findMedication(
+    List<Medication>? medications,
+    HistoryDose dose,
+    LocalMedicationSchedule? schedule,
+  ) {
+    if (medications == null || medications.isEmpty) return null;
+    for (final m in medications) {
+      final parsedId = int.tryParse(m.id);
+      if (parsedId != null &&
+          (parsedId == dose.medicationId ||
+              (schedule != null && parsedId == schedule.userMedicationId))) {
+        return m;
+      }
+    }
+    for (final m in medications) {
+      if (int.tryParse(m.catalogId) == dose.medicationId) return m;
+    }
+    for (final m in medications) {
+      if (m.name == dose.medicationName) return m;
+    }
+    return null;
+  }
+
+  List<HistoryDose> _recentDosesFor(
+    List<DateHistoryGroup>? groups,
+    HistoryDose current,
+  ) {
+    if (groups == null || groups.isEmpty) return const [];
+    final currentUtc = current.scheduledAt.toUtc();
+    final matches = <HistoryDose>[
+      for (final group in groups)
+        for (final item in group.doses)
+          if ((item.scheduleId == current.scheduleId ||
+                  item.medicationId == current.medicationId) &&
+              item.scheduledAt.toUtc().isBefore(currentUtc))
+            item,
+    ]..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+    return matches.take(5).toList(growable: false);
+  }
+
+  Future<bool> _confirmDoseFromDetail(
+    HomeScheduleController home,
+    AdherenceHistoryController history,
+    HistoryDose dose,
+  ) async {
+    if (home.day == null) {
+      await home.load();
+    }
+    HistoryDose? target;
+    for (final item in home.day?.doses ?? const <HistoryDose>[]) {
+      if (item.scheduleId == dose.scheduleId &&
+          item.scheduledAt.toUtc() == dose.scheduledAt.toUtc()) {
+        target = item;
+        break;
+      }
+    }
+    if (target == null) return false;
+    final failedBefore = home.confirmFailedSeq;
+    final confirmedBefore = home.confirmedSeq;
+    await home.confirm(target);
+    final ok = home.confirmFailedSeq == failedBefore &&
+        (home.confirmedSeq > confirmedBefore || home.isPending(target));
+    if (ok) {
+      unawaited(history.refresh());
+    }
+    return ok;
   }
 
   /// Day swipe over the whole content below the header. It only claims a direction it can
