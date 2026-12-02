@@ -1,22 +1,12 @@
-import { Download, RefreshCw } from "lucide-react";
+import Link from "next/link";
 
 export default function DashboardHeader() {
   return (
     <header className="dashboard-header">
-      <div>
-        <h1>Tổng quan dữ liệu</h1>
-      </div>
-
-      <div className="dashboard-header__actions">
-        <button className="dashboard-action dashboard-action--secondary" type="button">
-          <Download size={20} strokeWidth={2.4} aria-hidden="true" />
-          Xuất báo cáo
-        </button>
-        <button className="dashboard-action dashboard-action--primary" type="button">
-          <RefreshCw size={20} strokeWidth={2.4} aria-hidden="true" />
-          Đồng bộ tức thì
-        </button>
-      </div>
+      <h1>Tổng quan dữ liệu</h1>
+      <Link href="/dashboard/scraper-logs" className="dashboard-action dashboard-action--secondary">
+        Xem nhật ký đồng bộ
+      </Link>
     </header>
   );
 }
