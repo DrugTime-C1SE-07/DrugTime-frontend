@@ -8,7 +8,6 @@ import {
   LayoutDashboard,
   Notebook,
   PillIcon,
-  ScanText,
   ShieldCheck,
   UserRound,
   type LucideIcon,
@@ -40,7 +39,7 @@ const sidebarItems: SidebarItem[] = [
     icon: ClipboardCheck,
   },
   {
-    label: "Nhật ký",
+    label: "Nhật ký đồng bộ",
     href: "/dashboard/scraper-logs",
     icon: Notebook,
   },
@@ -50,10 +49,9 @@ const sidebarItems: SidebarItem[] = [
     icon: ShieldCheck,
   },
   {
-    label: "Đối soát OCR",
-    href: "/dashboard/ocr-review",
-    icon: ScanText,
-    badge: 3,
+    label: "Yêu cầu xóa dữ liệu",
+    href: "/dashboard/deletion-requests",
+    icon: UserRound,
   },
 ];
 

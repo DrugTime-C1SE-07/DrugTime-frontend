@@ -1162,3 +1162,126 @@ html:has(.admin-theme)::-webkit-scrollbar-track,
   font-size: 13px;
   color: var(--color-muted);
 }
+
+/* Live catalog and operational dashboard data */
+.admin-theme .live-actions, .admin-theme .live-pagination, .admin-theme .live-filters { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+.admin-theme .live-filters, .admin-theme .live-summary, .admin-theme .live-pagination { margin:16px 0; }
+.admin-theme .live-filters label, .admin-theme .live-form label { display:flex; flex-direction:column; gap:6px; }
+.admin-theme .live-filters input, .admin-theme .live-filters select, .admin-theme .live-form input, .admin-theme .live-form select, .admin-theme .live-form textarea { width:100%; min-height:40px; padding:8px; border:1px solid #cbd5e1; border-radius:6px; background:white; color:#152a3b; font:inherit; }
+.admin-theme .live-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; border:0; padding:0; min-width:0; }
+.admin-theme .live-form textarea { resize:vertical; }
+.admin-theme .live-picker, .admin-theme .live-thresholds { grid-column:1 / -1; }
+.admin-theme .live-picker ul { display:flex; gap:8px; flex-wrap:wrap; list-style:none; padding:0; }
+.admin-theme .live-thresholds fieldset { padding:12px; margin:12px 0; border:1px solid #cbd5e1; }
+.admin-theme .live-error { color:#9f1239; padding:12px; background:#fff1f2; border-radius:6px; }
+.admin-theme .live-table-wrap { overflow-x:auto; margin:16px 0; }
+.admin-theme .live-table { width:100%; border-collapse:collapse; background:white; }
+.admin-theme .live-table th, .admin-theme .live-table td { padding:12px; text-align:left; border-bottom:1px solid #e2e8f0; vertical-align:top; overflow-wrap:anywhere; }
+.admin-theme .live-table caption { text-align:left; padding:8px 0; font-weight:600; }
+.admin-theme .live-details { display:grid; grid-template-columns:minmax(120px,1fr) 2fr; gap:10px; }
+.admin-theme .live-details dd { margin:0; overflow-wrap:anywhere; }
+.admin-theme .live-total { font-size:2rem; }
+.admin-theme .live-actions button, .admin-theme .live-pagination button, .admin-theme .live-picker button { padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; background:white; color:#174969; }
+@media (max-width:640px) { .admin-theme .live-form { grid-template-columns:1fr; } }
+.admin-theme .deletion-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.admin-theme .deletion-queue__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.admin-theme .deletion-queue__total {
+  margin: 0;
+  color: var(--color-secondary-text);
+}
+.admin-theme .deletion-queue__total strong {
+  color: var(--color-text);
+}
+.admin-theme .deletion-queue__refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+}
+.admin-theme .deletion-queue__card {
+  overflow-x: auto;
+}
+.admin-theme .deletion-queue__caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.admin-theme .deletion-queue__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.admin-theme .deletion-queue__table th {
+  padding: 12px 16px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--color-muted);
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+.admin-theme .deletion-queue__table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  vertical-align: top;
+}
+.admin-theme .deletion-queue__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.admin-theme .deletion-queue__user-id {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.admin-theme .deletion-queue__badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+.admin-theme .deletion-queue__pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  color: var(--color-secondary-text);
+}
+.admin-theme .deletion-queue__pagination a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+}
+.admin-theme .deletion-queue__status {
+  margin: 0;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-secondary-text);
+}
+.admin-theme .deletion-queue__status--error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-color: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+.admin-theme .deletion-queue__status--error p {
+  margin: 0;
+}
