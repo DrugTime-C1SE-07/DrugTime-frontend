@@ -7,12 +7,15 @@ import InteractionStatsGrid from "../../../components/interactions/InteractionSt
 import InteractionTable from "../../../components/interactions/InteractionTable";
 import InteractionDrawer from "../../../components/interactions/InteractionDrawer";
 import InteractionGuidelineCard from "../../../components/interactions/InteractionGuidelineCard";
+import { useCatalogExport } from "../../../hooks/useCatalogExport";
 import { useInteractions } from "../../../hooks/useInteractions";
 import { getInteraction } from "../../../lib/api/interactions";
+import { exportInteractionCatalog } from "../../../lib/catalog-export";
 import type { DrugInput, FoodInput, Interaction } from "../../../lib/types/interaction";
 
 export default function InteractionsPage() {
   const data = useInteractions();
+  const catalogExport = useCatalogExport(exportInteractionCatalog, data.handleAuthorization);
   const [open, setOpen] = useState(false); const [editing, setEditing] = useState<Interaction | null>(null);
   const [error, setError] = useState(""); const [opening, setOpening] = useState(false); const sequence = useRef(0);
   useEffect(() => {
@@ -43,13 +46,14 @@ export default function InteractionsPage() {
       throw reason;
     }
   };
-  const exportPage = () => {
-    const json = JSON.stringify(data.items, (key, value) => key === "updated_by" ? undefined : value, 2);
-    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "drugtime-interactions-page.json"; anchor.click(); URL.revokeObjectURL(url);
-  };
   return <section className="interactions-page">
-    <InteractionHeader onOpenCreateModal={() => { setEditing(null); setOpen(true); }} onExportData={exportPage} disabled={data.loading || data.pending || Boolean(data.error) || opening} />
+    <InteractionHeader
+      onOpenCreateModal={() => { setEditing(null); setOpen(true); }}
+      onExportData={catalogExport.startExport}
+      exporting={catalogExport.exporting}
+      exportError={catalogExport.error}
+      disabled={data.loading || data.pending || Boolean(data.error) || opening}
+    />
     <InteractionFilters filters={data.filters} onChange={data.setFilters} />
     <InteractionStatsGrid total={data.loading || data.error ? null : data.total} />
     {data.notice && <p role="status">{data.notice}</p>}{error && <p role="alert">{error}</p>}
