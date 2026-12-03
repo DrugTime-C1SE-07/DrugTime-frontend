@@ -8,12 +8,15 @@ import MedicationTable from "../../../components/medications/MedicationTable";
 import MedicationForm from "../../../components/medications/MedicationForm";
 import MedicationDetailModal from "../../../components/medications/MedicationDetailModal";
 import MedicationSyncBanner from "../../../components/medications/MedicationSyncBanner";
+import { useCatalogExport } from "../../../hooks/useCatalogExport";
 import { useMedications } from "../../../hooks/useMedications";
 import { getMedication } from "../../../lib/api/medications";
+import { exportMedicationCatalog } from "../../../lib/catalog-export";
 import type { Medication, MedicationInput } from "../../../lib/types/medication";
 
 export default function MedicationsPage() {
   const data = useMedications();
+  const catalogExport = useCatalogExport(exportMedicationCatalog, data.handleAuthorization);
   const [isOpen, setIsOpen] = useState(false);
   const [editing, setEditing] = useState<Medication | null>(null);
   const [selected, setSelected] = useState<Medication | null>(null);
@@ -40,12 +43,14 @@ export default function MedicationsPage() {
     finally { if (request.current === sequence) setOpening(false); }
   };
   const save = async (input: MedicationInput) => { await data.save(input, editing ?? undefined); setIsOpen(false); setEditing(null); };
-  const exportPage = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data.medications, null, 2)], { type: "application/json" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "drugtime-medications-page.json"; anchor.click(); URL.revokeObjectURL(url);
-  };
   return <section className="medications-page">
-    <MedicationHeader onOpenCreateModal={() => { setEditing(null); setIsOpen(true); }} onExportData={exportPage} disabled={data.pending || data.loading || Boolean(data.error) || opening} />
+    <MedicationHeader
+      onOpenCreateModal={() => { setEditing(null); setIsOpen(true); }}
+      onExportData={catalogExport.startExport}
+      exporting={catalogExport.exporting}
+      exportError={catalogExport.error}
+      disabled={data.pending || data.loading || Boolean(data.error) || opening}
+    />
     <MedicationFilters search={data.search} onChange={data.setSearch} />
     <MedicationStatsGrid total={data.loading || data.error ? null : data.total} />
     {data.notice && <p role="status">{data.notice}</p>}{error && <p role="alert">{error}</p>}

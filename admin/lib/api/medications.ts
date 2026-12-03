@@ -22,8 +22,8 @@ export function medicationQuery(search: string, skip: number, limit = 20): strin
   return query.toString();
 }
 
-export const listMedications = (search: string, skip: number, signal?: AbortSignal) =>
-  browserRequest<MedicationPage>(`${endpoint}?${medicationQuery(search, skip)}`, { signal });
+export const listMedications = (search: string, skip: number, signal?: AbortSignal, limit = 20) =>
+  browserRequest<MedicationPage>(`${endpoint}?${medicationQuery(search, skip, limit)}`, { signal });
 export const getMedication = (id: number, signal?: AbortSignal) => browserRequest<Medication>(`${endpoint}/${id}`, { signal });
 export const createMedication = (input: MedicationInput) => browserRequest<Medication>(endpoint, jsonOptions("POST", medicationPayload(input)));
 export function patchMedication(original: Medication, input: MedicationInput) {
