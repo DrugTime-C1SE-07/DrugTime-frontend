@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import InteractionHeader from "../../../components/interactions/InteractionHeader";
 import InteractionFilters from "../../../components/interactions/InteractionFilters";
@@ -7,12 +8,17 @@ import InteractionStatsGrid from "../../../components/interactions/InteractionSt
 import InteractionTable from "../../../components/interactions/InteractionTable";
 import InteractionDrawer from "../../../components/interactions/InteractionDrawer";
 import InteractionGuidelineCard from "../../../components/interactions/InteractionGuidelineCard";
+import { useCatalogExport } from "../../../hooks/useCatalogExport";
 import { useInteractions } from "../../../hooks/useInteractions";
 import { getInteraction } from "../../../lib/api/interactions";
+import { exportInteractionCatalog } from "../../../lib/catalog-export";
 import type { DrugInput, FoodInput, Interaction } from "../../../lib/types/interaction";
+
+const pageSize = 20;
 
 export default function InteractionsPage() {
   const data = useInteractions();
+  const catalogExport = useCatalogExport(exportInteractionCatalog, data.handleAuthorization);
   const [open, setOpen] = useState(false); const [editing, setEditing] = useState<Interaction | null>(null);
   const [error, setError] = useState(""); const [opening, setOpening] = useState(false); const sequence = useRef(0);
   useEffect(() => {
@@ -43,25 +49,44 @@ export default function InteractionsPage() {
       throw reason;
     }
   };
-  const exportPage = () => {
-    const json = JSON.stringify(data.items, (key, value) => key === "updated_by" ? undefined : value, 2);
-    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "drugtime-interactions-page.json"; anchor.click(); URL.revokeObjectURL(url);
-  };
-  return <section className="interactions-page">
-    <InteractionHeader onOpenCreateModal={() => { setEditing(null); setOpen(true); }} onExportData={exportPage} disabled={data.loading || data.pending || Boolean(data.error) || opening} />
-    <InteractionFilters filters={data.filters} onChange={data.setFilters} />
-    <InteractionStatsGrid total={data.loading || data.error ? null : data.total} />
+  return <section className="interactions-page catalog-admin">
+    <InteractionHeader
+      onOpenCreateModal={() => { setEditing(null); setOpen(true); }}
+      onExportData={catalogExport.startExport}
+      exporting={catalogExport.exporting}
+      exportError={catalogExport.error}
+      disabled={data.loading || data.pending || Boolean(data.error) || opening}
+    />
+    <div className="catalog-panel">
+    <div className="catalog-toolbar">
+      <InteractionFilters filters={data.filters} onChange={data.setFilters} onReload={data.reload} reloadDisabled={data.loading || data.pending} />
+      <InteractionStatsGrid total={data.loading || data.error ? null : data.total} />
+    </div>
     {data.notice && <p role="status">{data.notice}</p>}{error && <p role="alert">{error}</p>}
-    <button type="button" onClick={data.reload} disabled={data.loading || data.pending}>Tải lại danh sách</button>
     {data.loading ? <p role="status">Đang tải tương tác…</p> : data.error ? <div role="alert" className="live-error">{data.error} {data.notice && "Thao tác trước đã được xác nhận; danh sách chưa tải lại được."}</div> : <>
       {data.items.length ? <InteractionTable items={data.items} disabled={data.pending || opening} onSelect={edit} onDelete={data.softDelete} /> : <p>Không có quy tắc khớp bộ lọc.</p>}
-      <nav className="live-pagination" aria-label="Phân trang">
-        <button type="button" disabled={data.pending || data.skip === 0} onClick={() => data.setSkip(Math.max(0, data.skip - 20))}>Trang trước</button>
-        <span aria-live="polite">{data.total === 0 ? "0 bản ghi" : `${data.skip + 1}–${Math.min(data.skip + 20, data.total)} / ${data.total}`}</span>
-        <button type="button" disabled={data.pending || data.skip + 20 >= data.total} onClick={() => data.setSkip(data.skip + 20)}>Trang sau</button>
-      </nav>
     </>}
+    {data.total > 0 && !data.error && (
+      <nav className="catalog-pagination" aria-label="Phân trang quy tắc tương tác" aria-busy={data.loading}>
+        <p className="catalog-pagination__range" aria-live="polite">
+          Hiển thị <strong>{(data.skip + 1).toLocaleString("vi-VN")}–{Math.min(data.skip + pageSize, data.total).toLocaleString("vi-VN")}</strong>
+          {" / "}{data.total.toLocaleString("vi-VN")}
+        </p>
+        <div className="catalog-pagination__controls">
+          <button type="button" title="Trang trước" aria-label="Trang trước" disabled={data.loading || data.pending || data.skip === 0} onClick={() => data.setSkip(Math.max(0, data.skip - pageSize))}>
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+          <span className="catalog-pagination__current" aria-current="page">
+            Trang <strong>{(Math.floor(data.skip / pageSize) + 1).toLocaleString("vi-VN")}</strong>
+            {" / "}{Math.ceil(data.total / pageSize).toLocaleString("vi-VN")}
+          </span>
+          <button type="button" title="Trang sau" aria-label="Trang sau" disabled={data.loading || data.pending || data.skip + pageSize >= data.total} onClick={() => data.setSkip(data.skip + pageSize)}>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </nav>
+    )}
+    </div>
     <InteractionGuidelineCard />
     {!data.denied && <InteractionDrawer isOpen={open} interaction={editing} kind={editing?.kind ?? data.filters.kind} onClose={() => { if (!data.pending) setOpen(false); }} onSave={save} onReload={reloadEditor} onError={data.handleAuthorization} />}
   </section>;
