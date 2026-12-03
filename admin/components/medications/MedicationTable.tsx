@@ -1,8 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Medication } from "../../lib/types/medication";
+import type { Medication, MedicationSource } from "../../lib/types/medication";
 import { Modal } from "../ui/Modal";
+
+const sourceLabels: Record<MedicationSource, string> = {
+  dav_drugbank: "DAV DrugBank",
+  qd_5948: "QĐ 5948",
+  duoc_thu_qg: "Dược thư Quốc gia",
+};
 
 type Props = { medications: Medication[]; disabled?: boolean; onEdit: (item: Medication) => void; onViewDetail: (item: Medication) => void; onDelete: (item: Medication) => Promise<void> };
 export default function MedicationTable({ medications, disabled, onEdit, onViewDetail, onDelete }: Props) {
@@ -18,11 +24,32 @@ export default function MedicationTable({ medications, disabled, onEdit, onViewD
     catch (reason) { setError(reason instanceof Error ? reason.message : "Không thể xóa thuốc."); }
     finally { busy.current = false; setSaving(false); }
   };
-  return <><div className="live-table-wrap"><table className="live-table"><caption>Danh mục thuốc</caption><thead><tr><th>ID</th><th>Tên thuốc</th><th>Hoạt chất</th><th>Hàm lượng</th><th>Nguồn</th><th>Thao tác</th></tr></thead><tbody>
-    {medications.map(item => <tr key={item.id}><td>{item.id}</td><td>{item.name}</td><td>{item.raw_active_ingredient ?? "—"}</td><td>{item.strength_text ?? "—"}</td><td>{item.source ?? "—"}</td><td><div className="live-actions">
-      <button type="button" onClick={() => onViewDetail(item)} disabled={disabled}>Chi tiết</button><button type="button" onClick={() => onEdit(item)} disabled={disabled}>Sửa</button><button type="button" onClick={() => { setTarget(item); setError(""); }} disabled={disabled}>Xóa</button>
-    </div></td></tr>)}
-  </tbody></table></div><Modal isOpen={target !== null} onClose={close} title="Xác nhận xóa mềm" footer={<><button type="button" onClick={close} disabled={saving}>Hủy</button><button type="button" onClick={remove} disabled={saving}>{saving ? "Đang xóa…" : "Xóa thuốc"}</button></>}>
+  return <>
+    <div className="catalog-table-wrap" role="region" aria-label="Bảng danh mục thuốc" tabIndex={0}>
+      <table className="live-table catalog-table catalog-table--medications" aria-label="Danh mục thuốc">
+        <colgroup><col /><col /><col /><col /><col /><col /></colgroup>
+        <thead><tr><th scope="col">ID</th><th scope="col">Tên thuốc</th><th scope="col">Hoạt chất</th><th scope="col">Hàm lượng</th><th scope="col">Nguồn</th><th scope="col">Thao tác</th></tr></thead>
+        <tbody>
+          {medications.map(item => (
+            <tr key={item.id}>
+              <td className="catalog-table__number">{item.id}</td>
+              <th scope="row" className="catalog-table__name">{item.name}</th>
+              <td><span className="catalog-table__preview">{item.raw_active_ingredient ?? "—"}</span></td>
+              <td>{item.strength_text ?? "—"}</td>
+              <td>{item.source ? <span className="catalog-chip">{sourceLabels[item.source] ?? item.source}</span> : "—"}</td>
+              <td>
+                <div className="catalog-row-actions">
+                  <button type="button" onClick={() => onViewDetail(item)} disabled={disabled}>Chi tiết</button>
+                  <button className="catalog-row-actions__edit" type="button" onClick={() => onEdit(item)} disabled={disabled}>Sửa</button>
+                  <button className="catalog-row-actions__danger" type="button" onClick={() => { setTarget(item); setError(""); }} disabled={disabled}>Xóa</button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <Modal isOpen={target !== null} onClose={close} title="Xác nhận xóa mềm" footer={<><button type="button" onClick={close} disabled={saving}>Hủy</button><button type="button" onClick={remove} disabled={saving}>{saving ? "Đang xóa…" : "Xóa thuốc"}</button></>}>
     <p>Xóa thuốc “{target?.name}” khỏi danh mục đang sử dụng?</p>{error && <p role="alert" className="live-error">{error}</p>}
   </Modal></>;
 }

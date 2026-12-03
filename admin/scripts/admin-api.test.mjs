@@ -17,12 +17,65 @@ registerHooks({
 });
 
 const { browserRequest, isAuthorizationError } = await import("../lib/api/browser-client.ts");
-const { formatTopbarSyncStatus, triggerCatalogSync, fetchLatestSyncRunClient } = await import(
+const { formatTopbarSyncStatus, formatSyncNotification, triggerCatalogSync, fetchLatestSyncRunClient, fetchRecentSyncRunsClient } = await import(
   "../lib/api/catalog-sync-client.ts"
 );
 const { listMedications, medicationQuery, medicationPayload } = await import("../lib/api/medications.ts");
 const { listInteractions, ruleEndpoint, rulePayload, ruleQuery } = await import("../lib/api/interactions.ts");
 const { exportMedicationCatalog, exportInteractionCatalog } = await import("../lib/catalog-export.ts");
+
+test("admin notification history requests the five most recent runs in API order", async (context) => {
+  const rows = [{ id: 8 }, { id: 3 }];
+  const signal = new AbortController().signal;
+  const fetchMock = context.mock.method(globalThis, "fetch", async () => Response.json({
+    items: rows, total: 7, limit: 5, offset: 0,
+  }));
+  assert.deepEqual((await fetchRecentSyncRunsClient(signal)).items, rows);
+  const [url, options] = fetchMock.mock.calls[0].arguments;
+  assert.equal(url, "/api/session/catalog-sync?limit=5&offset=0");
+  assert.equal(options.signal, signal);
+  assert.equal(options.cache, "no-store");
+});
+
+test("admin notifications use real counts and timestamps for running, successful and failed syncs", () => {
+  const run = {
+    id: 8, source: "dav_drugbank", started_at: "2026-12-03T03:00:00Z",
+    status: "dang_chay", finished_at: null, records_inserted: 1, records_updated: 2, records_failed: 3,
+  };
+  const running = formatSyncNotification(run);
+  assert.equal(running.source, "DAV DrugBank");
+  assert.equal(running.status, "Đang chạy");
+  assert.equal(running.time, run.started_at);
+  assert.match(running.timeLabel, /10:00:00/);
+  assert.match(running.details, /Đang xử lý/);
+
+  const finished_at = "2026-12-03T03:15:00Z";
+  const success = formatSyncNotification({ ...run, status: "thanh_cong", finished_at });
+  assert.equal(success.status, "Thành công");
+  assert.equal(success.time, finished_at);
+  assert.equal(success.details, "1 thêm mới · 2 cập nhật · 3 lỗi");
+
+  const failure = formatSyncNotification({ ...run, status: "that_bai", finished_at });
+  assert.equal(failure.status, "Thất bại");
+  assert.match(failure.details, /3 lỗi/);
+});
+
+test("admin notification history preserves empty data, denied sessions, server failures and cancellation", async (context) => {
+  const fetchMock = context.mock.method(globalThis, "fetch", async () => Response.json({
+    items: [], total: 0, limit: 5, offset: 0,
+  }));
+  assert.deepEqual((await fetchRecentSyncRunsClient(new AbortController().signal)).items, []);
+  for (const status of [401, 403, 503]) {
+    fetchMock.mock.mockImplementation(async () => new Response(null, { status }));
+    await assert.rejects(fetchRecentSyncRunsClient(new AbortController().signal), { status });
+  }
+  const controller = new AbortController();
+  fetchMock.mock.mockImplementation(async () => {
+    controller.abort();
+    return Response.json({ items: [] });
+  });
+  await assert.rejects(fetchRecentSyncRunsClient(controller.signal), { name: "AbortError" });
+});
 
 test("medication query keeps search and pagination in the API's query parameters", () => {
   const query = new URLSearchParams(medicationQuery("  A&B + C  ", 20));
