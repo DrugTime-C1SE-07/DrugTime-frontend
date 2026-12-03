@@ -2,6 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:drugtime_mobile/core/notification/notification_id.dart';
+import 'package:drugtime_mobile/core/notification/reminder_action_background.dart';
 import '../../features/family/domain/entities/family_alert.dart';
 
 abstract class FamilyNotificationPlatform {
@@ -122,6 +123,7 @@ class DefaultNotificationPlatform
     final result = await _plugin.initialize(
       settings,
       onDidReceiveNotificationResponse: onDidReceiveNotificationResponse,
+      onDidReceiveBackgroundNotificationResponse: onReminderActionInBackground,
     );
     await createNotificationChannel(const AndroidNotificationChannel(
         'family_alerts', 'Cảnh báo người thân',

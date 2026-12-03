@@ -118,14 +118,17 @@ class ProfileController extends ChangeNotifier {
     if (saving) return;
     final gen = _generation;
     final read = ++_read;
+    // Giữ lỗi đang hiện tới khi có kết quả, để thử lại lúc mất mạng không làm màn nhấp nháy.
     loading = true;
-    _loadFailed = false;
-    error = null;
     notice = null;
     _notify();
     try {
       final result = await _remote.fetch();
-      if (_valid(gen) && read == _read) profile = result;
+      if (_valid(gen) && read == _read) {
+        profile = result;
+        _loadFailed = false;
+        error = null;
+      }
     } on ProfileFailure catch (failure) {
       if (_valid(gen) && read == _read) {
         _fail(failure);

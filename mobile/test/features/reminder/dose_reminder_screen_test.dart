@@ -44,7 +44,8 @@ void main() {
       await _pumpReminder(tester,
           items: [_item(1, 'Losartan'), _item(2, 'Metformin')]);
 
-      expect(find.text('Đến giờ rồi, có 2 thuốc đang chờ bạn!'), findsOneWidget);
+      expect(
+          find.text('Đến giờ rồi, có 2 thuốc đang chờ bạn!'), findsOneWidget);
     });
 
     testWidgets('uống xong: pet ăn mừng', (tester) async {
@@ -55,8 +56,8 @@ void main() {
 
       expect(find.bySemanticsLabel('Linh vật vui mừng vì bạn đã uống thuốc'),
           findsOneWidget);
-      expect(find.text('Giỏi quá! Hẹn bạn ở liều tiếp theo nhé.'),
-          findsOneWidget);
+      expect(
+          find.text('Giỏi quá! Hẹn bạn ở liều tiếp theo nhé.'), findsOneWidget);
     });
 
     testWidgets('lỗi ghi nhận: pet lo lắng, liều chưa đánh dấu đã uống',
@@ -162,7 +163,8 @@ void main() {
       expect(mood(time: 6.5), PetMood.point);
     });
 
-    test('động tác theo buổi: sáng vươn vai, trưa vẫy, chiều ngó trời, tối ngáp',
+    test(
+        'động tác theo buổi: sáng vươn vai, trưa vẫy, chiều ngó trời, tối ngáp',
         () {
       expect(reminderDayPartMood(6), PetMood.stretch);
       expect(reminderDayPartMood(12), PetMood.wave);
@@ -174,8 +176,7 @@ void main() {
     test('sốt ruột sau 60 giây không thao tác', () {
       expect(mood(time: 1, idle: reminderMascotIdleBeforeStomp - .1),
           PetMood.point);
-      expect(mood(time: 1, idle: reminderMascotIdleBeforeStomp),
-          PetMood.stomp);
+      expect(mood(time: 1, idle: reminderMascotIdleBeforeStomp), PetMood.stomp);
     });
   });
 
@@ -548,6 +549,28 @@ void main() {
       expect(find.text('Đã ghi nhận liều 20:00'), findsOneWidget);
       expect(find.text('Đóng'), findsOneWidget);
     });
+  });
+  test('AC5: every auto-close delay stays within 5 seconds', () {
+    expect(ReminderMascot.celebrateDuration,
+        lessThanOrEqualTo(DoseReminderScreen.maxAutoCloseDelay));
+    expect(ReminderMascot.celebrateStillHold,
+        lessThanOrEqualTo(DoseReminderScreen.maxAutoCloseDelay));
+  });
+
+  testWidgets('AC5: closed at the 5 second mark after Đã uống', (tester) async {
+    DoseReminderResult? result;
+    await _pumpHost(
+      tester,
+      items: [_item(1, 'Losartan')],
+      outbox: _FakeDoseOutbox(),
+      onResult: (value) => result = value,
+    );
+    await tester.tap(find.text('Đã uống'));
+    await tester.pump();
+    await tester.pump(DoseReminderScreen.maxAutoCloseDelay);
+    await tester.pumpAndSettle();
+    expect(result, DoseReminderResult.confirmed);
+    expect(find.byType(DoseReminderScreen), findsNothing);
   });
 }
 

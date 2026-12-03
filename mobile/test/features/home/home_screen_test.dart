@@ -364,6 +364,53 @@ void main() {
       expect(find.byKey(const Key('stale-data-notice')), findsOneWidget);
       expect(find.text('Tải lại hồ sơ'), findsNothing);
     });
+
+    testWidgets('offline retry never hides the stale notice (AC2)',
+        (tester) async {
+      final repo = FakeProfileRepository();
+      final controller = ProfileController(repo);
+      addTearDown(controller.dispose);
+      final active = await showSwitchable(tester, controller);
+      active.value = false;
+      await tester.pump();
+      repo.fetchFailure = const ProfileFailure(ProfileFailureKind.network);
+      active.value = true;
+      await tester.pumpAndSettle();
+      final notice = find.byKey(const Key('stale-data-notice'));
+      expect(notice, findsOneWidget);
+
+      repo.fetchFailure = null;
+      repo.pendingRead = Completer<HealthProfile>();
+      await tester.tap(notice);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(notice, findsOneWidget, reason: 'khung hình $i');
+        expect(skeleton(), findsNothing);
+      }
+      repo.pendingRead!
+          .completeError(const ProfileFailure(ProfileFailureKind.network));
+      await tester.pumpAndSettle();
+      expect(notice, findsOneWidget);
+    });
+
+    testWidgets('retry after a first failed load shows no skeleton (AC2)',
+        (tester) async {
+      final repo = FakeProfileRepository()
+        ..fetchFailure = const ProfileFailure(ProfileFailureKind.network);
+      final controller = ProfileController(repo);
+      addTearDown(controller.dispose);
+      await showSwitchable(tester, controller);
+      expect(skeleton(), findsNothing);
+
+      repo.fetchFailure = null;
+      repo.pendingRead = Completer<HealthProfile>();
+      unawaited(controller.load());
+      await tester.pump();
+      expect(skeleton(), findsNothing);
+      repo.pendingRead!.complete(repo.value);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(', Mai'), findsOneWidget);
+    });
   });
 
   group('Home pull to refresh', () {

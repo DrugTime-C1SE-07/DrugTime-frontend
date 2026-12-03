@@ -82,10 +82,9 @@ class HomeScheduleController extends ChangeNotifier {
     }
     final request = ++_request;
     final today = HistoryFormat.today(clock());
-    // Giữ lịch đang hiện tới khi có kết quả mới; mất quyền thì xóa ở nhánh lỗi.
+    // Giữ lịch và cờ lỗi đang hiện tới khi có kết quả mới, để thử lại lúc mất mạng
+    // không làm thẻ lỗi / dòng "chưa cập nhật" tắt rồi bật lại; mất quyền thì xóa ở nhánh lỗi.
     loading = true;
-    failed = false;
-    stale = false;
     notifyListeners();
     try {
       final entries = <DateHistoryGroup>[];
@@ -140,6 +139,8 @@ class HomeScheduleController extends ChangeNotifier {
               entries.any((group) => group.date == today && _complete(group))
           ? count - 1
           : count;
+      failed = false;
+      stale = false;
     } on HistoryFailure catch (failure) {
       if (request == _request) _failed(removesAccess: failure.removesAccess);
     } on ApiException catch (failure) {
@@ -166,7 +167,9 @@ class HomeScheduleController extends ChangeNotifier {
     }
     if (day == null) {
       failed = true;
+      stale = false;
     } else {
+      failed = false;
       stale = true;
     }
   }

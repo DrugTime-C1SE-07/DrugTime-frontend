@@ -9,6 +9,9 @@ abstract class KeyguardPlatform {
   ///
   /// Trả về `true` nếu người dùng mở khóa thành công, `false` nếu hủy hoặc lỗi.
   Future<bool> requestDismissKeyguard();
+
+  /// Đưa app về nền (Android `moveTaskToBack`), để quay lại màn khóa sau khi xác nhận.
+  Future<void> moveTaskToBack();
 }
 
 /// Tín hiệu native cho "Khóa ứng dụng" (Android), dùng chung channel keyguard.
@@ -75,6 +78,15 @@ class DefaultKeyguardPlatform implements KeyguardPlatform {
       return dismissed ?? false;
     } catch (_) {
       return false;
+    }
+  }
+
+  @override
+  Future<void> moveTaskToBack() async {
+    try {
+      await _channel.invokeMethod<void>('moveTaskToBack');
+    } catch (_) {
+      // Nền tảng không hỗ trợ: màn nhắc vẫn đóng như thường.
     }
   }
 }

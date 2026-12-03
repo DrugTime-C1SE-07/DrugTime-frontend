@@ -102,8 +102,8 @@ class MockReminderNotificationPlatform implements NotificationPlatform {
   }
 
   @override
-  Future<NotificationAppLaunchDetails?> getNotificationAppLaunchDetails() async =>
-      null;
+  Future<NotificationAppLaunchDetails?>
+      getNotificationAppLaunchDetails() async => null;
 
   @override
   Future<bool?> requestFullScreenIntentPermission() async => true;
@@ -197,6 +197,31 @@ void main() {
       expect(call2.scheduledDate.hour, 12);
     });
 
+    test('AC6d: reminder has a single Đã uống action without UI, generic text',
+        () async {
+      final scheduler = ReminderNotificationScheduler(
+        platform: mockPlatform,
+        location: vnLocation,
+        clockProvider: () => DateTime.utc(2026, 10, 8, 7),
+      );
+      await scheduler.scheduleOccurrences([
+        ReminderOccurrence(
+          medicationScheduleId: 10,
+          scheduledAt: DateTime.utc(2026, 10, 9, 1),
+        ),
+      ]);
+
+      final call = mockPlatform.zonedScheduleCalls.single;
+      final action = call.notificationDetails.android!.actions!.single;
+      expect(action.id, ReminderNotificationScheduler.actionTakeDose);
+      expect(action.title, 'Đã uống');
+      expect(action.showsUserInterface, isFalse);
+      expect(action.cancelNotification, isTrue);
+      // QD-26: màn khóa chỉ thấy nội dung chung.
+      expect(call.title, ReminderNotificationScheduler.defaultTitle);
+      expect(call.body, ReminderNotificationScheduler.defaultBody);
+    });
+
     test(
         'AC2: skips occurrences scheduled in the past or at current clock time (scheduledAt <= now)',
         () async {
@@ -228,7 +253,9 @@ void main() {
           notificationIdFor(12, futureOcc.scheduledAt));
     });
 
-    test('iOS 64-cap (Task 2.07 / SCRUM-58): limits scheduled notifications to closest 64 on iOS', () async {
+    test(
+        'iOS 64-cap (Task 2.07 / SCRUM-58): limits scheduled notifications to closest 64 on iOS',
+        () async {
       final nowUtc = DateTime.utc(2026, 10, 8, 7, 0, 0);
       final scheduler = ReminderNotificationScheduler(
         platform: mockPlatform,
@@ -342,10 +369,12 @@ void main() {
 
       expect(mockPlatform.zonedScheduleCalls, hasLength(1));
       // Thuốc ID nhỏ nhất làm đại diện.
-      expect(mockPlatform.zonedScheduleCalls.single.id, notificationIdFor(10, at));
+      expect(
+          mockPlatform.zonedScheduleCalls.single.id, notificationIdFor(10, at));
     });
 
-    test('hủy thuốc đại diện lên lịch lại cho thuốc còn lại cùng giờ', () async {
+    test('hủy thuốc đại diện lên lịch lại cho thuốc còn lại cùng giờ',
+        () async {
       final scheduler = build();
       await scheduler.scheduleOccurrences([
         ReminderOccurrence(medicationScheduleId: 10, scheduledAt: at),
@@ -358,7 +387,8 @@ void main() {
       expect(mockPlatform.cancelCalls,
           [notificationIdFor(10, at), repeatNotificationIdFor(10, at)]);
       expect(mockPlatform.zonedScheduleCalls, hasLength(1));
-      expect(mockPlatform.zonedScheduleCalls.single.id, notificationIdFor(20, at));
+      expect(
+          mockPlatform.zonedScheduleCalls.single.id, notificationIdFor(20, at));
     });
 
     test('hủy thuốc cuối cùng của mốc giờ không lên lịch lại', () async {
@@ -764,7 +794,8 @@ void main() {
       }
     });
 
-    test('TC-606-06: nhắc lại nếu bỏ lỡ: thêm lượt sau 10 phút, payload is_repeat=true, ID khác (QD-20)',
+    test(
+        'TC-606-06: nhắc lại nếu bỏ lỡ: thêm lượt sau 10 phút, payload is_repeat=true, ID khác (QD-20)',
         () async {
       await build(const ReminderPreferences(repeatIfMissed: true))
           .scheduleOccurrences([occ]);
@@ -777,7 +808,9 @@ void main() {
           occ.scheduledAt.add(const Duration(minutes: 10)));
     });
 
-    test('iOS: nhắc lại chiếm chỗ nên chỉ lập 64 thông báo gần nhất theo giờ phát', () async {
+    test(
+        'iOS: nhắc lại chiếm chỗ nên chỉ lập 64 thông báo gần nhất theo giờ phát',
+        () async {
       final scheduler = ReminderNotificationScheduler(
         platform: mockPlatform,
         location: vnLocation,
@@ -794,7 +827,8 @@ void main() {
       expect(mockPlatform.zonedScheduleCalls, hasLength(64));
     });
 
-    test('TC-606-07: handleNotificationResponse take_dose hủy cả lượt gốc và lượt nhắc lại +10 phút',
+    test(
+        'TC-606-07: handleNotificationResponse take_dose hủy cả lượt gốc và lượt nhắc lại +10 phút',
         () async {
       final scheduledAt = DateTime.utc(2026, 10, 9, 1);
       final scheduler = build(const ReminderPreferences(repeatIfMissed: true));
@@ -820,7 +854,8 @@ void main() {
       );
     });
 
-    test('TC-606-08: xác nhận 1 thuốc trong nhóm ở [scheduledAt, scheduledAt+10m) lập lại nhắc +10m cho thuốc còn lại',
+    test(
+        'TC-606-08: xác nhận 1 thuốc trong nhóm ở [scheduledAt, scheduledAt+10m) lập lại nhắc +10m cho thuốc còn lại',
         () async {
       final at = DateTime.utc(2026, 10, 9, 1, 0); // 08:00 VN
       final inWindowNow = DateTime.utc(2026, 10, 9, 1, 5); // 08:05 VN
