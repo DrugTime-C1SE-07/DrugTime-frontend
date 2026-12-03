@@ -32,6 +32,22 @@ export type TopbarSyncSummary = {
   notificationMessage: string;
 };
 
+export function formatSyncNotification(run: SyncRun) {
+  const time = run.finished_at ?? run.started_at;
+  const stats = [
+    `${run.records_inserted.toLocaleString("vi-VN")} thêm mới`,
+    `${run.records_updated.toLocaleString("vi-VN")} cập nhật`,
+    `${run.records_failed.toLocaleString("vi-VN")} lỗi`,
+  ].join(" · ");
+  return {
+    source: SYNC_SOURCES[run.source] ?? run.source,
+    status: SYNC_STATUSES[run.status],
+    time,
+    timeLabel: syncTime(time),
+    details: run.status === "dang_chay" ? "Đang xử lý danh mục." : stats,
+  };
+}
+
 export function syncTime(value: string | null): string {
   return value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—";
 }
@@ -92,4 +108,8 @@ export function triggerCatalogSync(source: "dav_drugbank" = "dav_drugbank"): Pro
 
 export function fetchLatestSyncRunClient(): Promise<SyncPage> {
   return browserRequest<SyncPage>("/api/session/catalog-sync?limit=1&offset=0");
+}
+
+export function fetchRecentSyncRunsClient(signal: AbortSignal): Promise<SyncPage> {
+  return browserRequest<SyncPage>("/api/session/catalog-sync?limit=5&offset=0", { signal });
 }

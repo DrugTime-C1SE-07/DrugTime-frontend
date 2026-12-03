@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CircleHelp, RefreshCw, UserRound } from "lucide-react";
+import { CircleHelp, RefreshCw, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -13,6 +13,7 @@ import {
 } from "../../lib/api/catalog-sync-client";
 import LogoutButton from "../auth/LogoutButton";
 import { useToast } from "../ui/Toast";
+import SyncNotifications from "./SyncNotifications";
 
 type TopbarProps = {
   initialLatestRun?: SyncRun | null;
@@ -126,31 +127,7 @@ export default function Topbar({
           <CircleHelp size={18} strokeWidth={2} />
         </button>
 
-        <button
-          className="admin-topbar__icon-button"
-          type="button"
-          aria-label="Thông báo"
-          title={
-            summary.notificationCount > 0
-              ? `${summary.notificationCount} thông báo đồng bộ mới`
-              : "Không có thông báo mới"
-          }
-          onClick={() => {
-            showToast({
-              type: summary.tone === "error" ? "error" : "info",
-              title: summary.notificationTitle,
-              message: summary.notificationMessage,
-            });
-          }}
-        >
-          <Bell size={18} strokeWidth={2} />
-          {summary.notificationCount > 0 ? (
-            <span
-              className="admin-topbar__notification-dot"
-              aria-label={`${summary.notificationCount} thông báo mới`}
-            />
-          ) : null}
-        </button>
+        <SyncNotifications hasRuns={summary.notificationCount > 0} />
 
         <button className="admin-topbar__profile" type="button" aria-label="Tài khoản quản trị">
           <UserRound size={18} strokeWidth={2.2} />
