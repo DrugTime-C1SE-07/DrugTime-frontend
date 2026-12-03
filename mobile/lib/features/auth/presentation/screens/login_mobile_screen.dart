@@ -12,8 +12,6 @@ import '../../domain/entities/login_method.dart';
 import '../state/auth_controller.dart';
 import '../widgets/email_input_field.dart';
 import '../widgets/login_hero.dart';
-import '../widgets/login_segmented_picker.dart';
-import '../widgets/phone_input_field.dart';
 import '../widgets/pill_sky_scene.dart';
 
 class LoginMobileScreen extends StatefulWidget {
@@ -38,13 +36,11 @@ class LoginMobileScreen extends StatefulWidget {
 class _LoginMobileScreenState extends State<LoginMobileScreen>
     with SingleTickerProviderStateMixin {
   final _email = TextEditingController();
-  final _phone = TextEditingController();
   final _mascot = MascotController();
   final _mascotKey = GlobalKey();
   final _fieldKey = GlobalKey();
   late final _intro = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 2000));
-  LoginMethod _method = LoginMethod.phone;
   bool _accepted = false;
   bool _showTermsError = false;
   bool _sending = false;
@@ -68,7 +64,6 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
     _intro.dispose();
     _mascot.dispose();
     _email.dispose();
-    _phone.dispose();
     super.dispose();
   }
 
@@ -82,12 +77,11 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
     if (field == null || eyes == null || !field.attached || !eyes.attached) {
       return;
     }
-    final text = (_method.isEmail ? _email : _phone).text;
     final painter = TextPainter(
-      text: TextSpan(text: text, style: const TextStyle(fontSize: 16)),
+      text: TextSpan(text: _email.text, style: const TextStyle(fontSize: 16)),
       textDirection: TextDirection.ltr,
     )..layout();
-    final prefix = _method.isEmail ? 48.0 : 104.0;
+    const prefix = 48.0;
     final caret = field.localToGlobal(Offset(
         math.min(prefix + painter.width, field.size.width - 16),
         field.size.height / 2));
@@ -115,16 +109,8 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
     await Future<void>.delayed(const Duration(milliseconds: 450));
   }
 
-  void _select(LoginMethod method) {
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _method = method;
-      _emailError = null;
-    });
-  }
-
   Future<void> _send(AuthController? auth) async {
-    if (_sending || !_method.isEmail || (auth?.isLoading ?? false)) return;
+    if (_sending || (auth?.isLoading ?? false)) return;
     if (!(auth?.termsAccepted ?? _accepted)) {
       setState(() => _showTermsError = true);
       _mascot.play(MascotMood.concerned);
@@ -245,38 +231,23 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.ink)),
                                 const SizedBox(height: 18),
-                                LoginSegmentedPicker(
-                                  selectedMethod: _method,
-                                  onMethodChanged: sending ? null : _select,
-                                ),
-                                const SizedBox(height: 18),
                                 Focus(
                                   key: _fieldKey,
                                   canRequestFocus: false,
                                   skipTraversal: true,
                                   onFocusChange: _onFieldFocus,
-                                  child: _method.isPhone
-                                      ? PhoneInputField(
-                                          controller: _phone,
-                                          enabled: !sending,
-                                          onChanged: (_) {
-                                            setState(() {});
-                                            _lookAtCaret();
-                                          },
-                                        )
-                                      : AutofillGroup(
-                                          child: EmailInputField(
-                                            controller: _email,
-                                            enabled: !sending,
-                                            errorMessage: _emailError,
-                                            onChanged: (_) {
-                                              setState(
-                                                  () => _emailError = null);
-                                              _lookAtCaret();
-                                            },
-                                            onSubmitted: (_) => _send(auth),
-                                          ),
-                                        ),
+                                  child: AutofillGroup(
+                                    child: EmailInputField(
+                                      controller: _email,
+                                      enabled: !sending,
+                                      errorMessage: _emailError,
+                                      onChanged: (_) {
+                                        setState(() => _emailError = null);
+                                        _lookAtCaret();
+                                      },
+                                      onSubmitted: (_) => _send(auth),
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(height: 12),
                                 TermsAgreementRow(
@@ -316,9 +287,7 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
                                         borderRadius:
                                             BorderRadius.circular(16)),
                                   ),
-                                  onPressed: sending ||
-                                          _method.isPhone ||
-                                          _email.text.trim().isEmpty
+                                  onPressed: sending || _email.text.trim().isEmpty
                                       ? null
                                       : () => _send(auth),
                                   child: sending

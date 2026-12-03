@@ -104,26 +104,11 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 34),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const _Section('Bảo mật đăng nhập', rows: [
-              _Row('Mở khóa bằng vân tay hoặc Face ID',
-                  icon: Icons.fingerprint, color: _securityIcon, toggle: true),
-              _Row('Yêu cầu xác thực lại sau',
-                  icon: Icons.schedule, color: _securityIcon),
-              _Row('Thiết bị đang đăng nhập',
-                  icon: Icons.smartphone, color: _securityIcon),
-              _Row('Đăng xuất khỏi tất cả thiết bị khác',
-                  icon: Icons.logout, color: _securityIcon),
-            ]),
-            const SizedBox(height: 16),
             _Section('Quyền riêng tư dữ liệu', rows: [
               _Row('Ai có thể xem hồ sơ của tôi',
                   icon: Icons.people_outline,
                   onTap: () =>
                       Navigator.pushNamed(context, AppRoutes.caregivers)),
-              const _Row('Chia sẻ dữ liệu ẩn danh để cải thiện ứng dụng',
-                  icon: Icons.bar_chart, toggle: true),
-              const _Row('Tải xuống dữ liệu của tôi',
-                  icon: Icons.download_outlined),
             ]),
             const SizedBox(height: 16),
             const _PrivacyNote(
@@ -175,7 +160,6 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 }
 
 // Figma S08-6 values, local to this screen so other profile screens stay as-is.
-const _securityIcon = Color(0xFF4D5FAD);
 const _dataIcon = Color(0xFF0A7468);
 const _label = TextStyle(fontSize: 14, height: 20 / 14, color: AppColors.ink);
 const _cardShadow = [
@@ -214,23 +198,14 @@ class _Section extends StatelessWidget {
       ]);
 }
 
-/// Row without [onTap] is a feature not built yet: it says so and never shows
-/// a fake value or an "on" toggle.
 class _Row extends StatelessWidget {
-  const _Row(this.title,
-      {required this.icon,
-      this.color = _dataIcon,
-      this.onTap,
-      this.toggle = false});
+  const _Row(this.title, {required this.icon, this.onTap});
   final String title;
   final IconData icon;
-  final Color color;
   final VoidCallback? onTap;
-  final bool toggle;
 
   @override
   Widget build(BuildContext context) {
-    final available = onTap != null;
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
@@ -238,18 +213,11 @@ class _Row extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: Row(children: [
-            Icon(icon, size: 16, color: color),
+            Icon(icon, size: 16, color: _dataIcon),
             const SizedBox(width: 10),
             Expanded(child: Text(title, style: _label)),
             const SizedBox(width: 10),
-            if (toggle)
-              Semantics(label: 'Chưa khả dụng', child: const _OffToggle())
-            else if (!available)
-              Flexible(
-                  child: Text('Chưa khả dụng',
-                      textAlign: TextAlign.end,
-                      style: _label.copyWith(color: AppColors.inkMuted)))
-            else
+            if (onTap != null)
               const Icon(Icons.chevron_right,
                   size: 15, color: Color(0xFFA6A6A6)),
           ]),
@@ -257,26 +225,6 @@ class _Row extends StatelessWidget {
       ),
     );
   }
-}
-
-class _OffToggle extends StatelessWidget {
-  const _OffToggle();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 40,
-        height: 24,
-        padding: const EdgeInsets.all(2),
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(
-            color: const Color(0xFFE4E4E1),
-            borderRadius: BorderRadius.circular(12)),
-        child: Container(
-            width: 20,
-            height: 20,
-            decoration: const BoxDecoration(
-                color: Colors.white, shape: BoxShape.circle)),
-      );
 }
 
 class _PrivacyNote extends StatelessWidget {

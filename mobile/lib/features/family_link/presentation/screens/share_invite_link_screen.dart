@@ -118,29 +118,8 @@ class _ShareInviteLinkScreenState extends State<ShareInviteLinkScreen> {
         const SizedBox(height: 20),
         const Text('Chia sẻ qua', style: AppTextStyles.bodyStrong),
         const SizedBox(height: 12),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final item in const [
-            ('Zalo', Icons.chat_bubble_outline),
-            ('SMS', Icons.sms_outlined),
-            ('Email', Icons.mail_outline)
-          ])
-            Expanded(
-                child: Column(children: [
-              IconButton(
-                  onPressed: null,
-                  icon: Icon(item.$2),
-                  style: IconButton.styleFrom(
-                      disabledBackgroundColor: AppColors.surfaceMuted,
-                      disabledForegroundColor: AppColors.inkMuted,
-                      minimumSize: const Size(48, 48))),
-              Text(item.$1,
-                  style: AppTextStyles.caption, textAlign: TextAlign.center),
-              const Text('Chưa khả dụng',
-                  style: TextStyle(fontSize: 12, color: AppColors.inkMuted),
-                  textAlign: TextAlign.center),
-            ])),
-          Expanded(
-              child: Column(children: [
+        Center(
+          child: Column(children: [
             IconButton(
                 key: const Key('invite-share'),
                 onPressed: () =>
@@ -152,8 +131,8 @@ class _ShareInviteLinkScreenState extends State<ShareInviteLinkScreen> {
                     minimumSize: const Size(48, 48))),
             const Text('Chia sẻ',
                 style: AppTextStyles.caption, textAlign: TextAlign.center),
-          ])),
-        ]),
+          ]),
+        ),
         const SizedBox(height: 20),
         const ProfileFlowCard(
             shadow: false,

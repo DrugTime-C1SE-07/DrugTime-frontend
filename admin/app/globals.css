@@ -454,9 +454,57 @@ button {
   background: var(--color-success);
 }
 
+.admin-topbar__sync .admin-topbar__sync-dot--running,
+.admin-topbar__sync .admin-topbar__sync-dot--warning {
+  background: var(--color-warning-icon);
+}
+
+.admin-topbar__sync .admin-topbar__sync-dot--error {
+  background: var(--color-danger);
+}
+
+.admin-topbar__sync .admin-topbar__sync-dot--idle {
+  background: var(--color-muted);
+}
+
 .admin-topbar__sync strong {
   font-size: 13px;
   font-weight: 500;
+}
+
+.admin-topbar__sync-button {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.admin-topbar__sync-button:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.admin-topbar__sync-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.admin-topbar__sync-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .admin-topbar__icon-button {
