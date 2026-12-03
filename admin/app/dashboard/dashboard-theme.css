@@ -183,6 +183,118 @@ html:has(.admin-theme) {
   background: var(--color-shell);
 }
 
+.admin-theme .admin-notifications {
+  position: relative;
+  display: flex;
+}
+
+.admin-theme .admin-notifications__panel {
+  position: absolute;
+  z-index: 16;
+  inset-block-start: calc(100% + 10px);
+  inset-inline-end: 0;
+  width: min(360px, calc(100vw - 32px));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.admin-theme .admin-notifications__panel h2 {
+  margin: 0;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 15px;
+}
+
+.admin-theme .admin-notifications__list {
+  max-height: min(360px, 50dvh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.admin-theme .admin-notifications__list li {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+}
+
+.admin-theme .admin-notifications__list li + li {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.admin-theme .admin-notifications__item-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.admin-theme .admin-notifications__status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-theme .admin-notifications__status[data-status="thanh_cong"] {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.admin-theme .admin-notifications__status[data-status="that_bai"] {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.admin-theme .admin-notifications__panel p {
+  margin: 0;
+  color: var(--color-secondary-text);
+  font-size: 13px;
+}
+
+.admin-theme .admin-notifications__panel time {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-theme .admin-notifications__state {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 16px;
+}
+
+.admin-theme .admin-notifications__panel > a {
+  display: block;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-primary-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-theme .admin-notifications__panel > a:hover {
+  background: var(--color-primary-soft);
+}
+
+.admin-theme .admin-notifications__panel :is(a, ul):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+@media (max-width: 640px) {
+  .admin-theme .admin-notifications { position: static; }
+  .admin-theme .admin-notifications__panel { inset-inline-end: 16px; }
+}
+
 /* ---------- Tiêu đề trang ---------- */
 .admin-theme .dashboard-header h1,
 .admin-theme .medications-header h1,
@@ -1180,6 +1292,284 @@ html:has(.admin-theme)::-webkit-scrollbar-track,
 .admin-theme .live-table caption { text-align:left; padding:8px 0; font-weight:600; }
 .admin-theme .live-details { display:grid; grid-template-columns:minmax(120px,1fr) 2fr; gap:10px; }
 .admin-theme .live-details dd { margin:0; overflow-wrap:anywhere; }
+
+.admin-theme .catalog-admin {
+  gap: 18px;
+  min-width: 0;
+  max-width: none;
+}
+
+.admin-theme .catalog-admin .dashboard-header {
+  margin: 0;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.admin-theme .catalog-admin .dashboard-header h1 {
+  margin: 0;
+}
+
+.admin-theme .catalog-admin .dashboard-header p {
+  margin: 4px 0 0;
+}
+
+.admin-theme .catalog-panel {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.admin-theme .catalog-toolbar {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.admin-theme .catalog-toolbar .catalog-filters {
+  align-items: flex-end;
+  gap: 10px 12px;
+  margin: 0;
+}
+
+.admin-theme .catalog-filters label {
+  min-width: min(130px, 100%);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-secondary-text);
+}
+
+.admin-theme .catalog-filters__search {
+  flex: 0 1 280px;
+}
+
+.admin-theme .catalog-search {
+  position: relative;
+}
+
+.admin-theme .catalog-search svg {
+  position: absolute;
+  inset-inline-start: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+.admin-theme .catalog-search input {
+  padding-inline-start: 34px;
+}
+
+.admin-theme .catalog-filters .dashboard-action {
+  min-height: 40px;
+}
+
+.admin-theme .catalog-filters__reload {
+  margin-inline-start: auto;
+}
+
+.admin-theme .catalog-toolbar .live-summary {
+  margin: 0;
+  color: var(--color-secondary-text);
+  font-size: 13px;
+}
+
+.admin-theme .catalog-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.admin-theme .catalog-table {
+  table-layout: fixed;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.admin-theme .catalog-table--medications { min-width: 790px; }
+.admin-theme .catalog-table--interactions { min-width: 880px; }
+.admin-theme .catalog-table col:first-child { width: 6rem; }
+.admin-theme .catalog-table col:last-child { width: 12rem; }
+.admin-theme .catalog-table--medications col:nth-child(2) { width: 23%; }
+.admin-theme .catalog-table--medications col:nth-child(4) { width: 7rem; }
+.admin-theme .catalog-table--medications col:nth-child(5) { width: 9rem; }
+.admin-theme .catalog-table--medications col:last-child { width: 13rem; }
+.admin-theme .catalog-table--interactions col:nth-child(2) { width: 24%; }
+.admin-theme .catalog-table--interactions col:nth-child(3) { width: 6.25rem; }
+.admin-theme .catalog-table--interactions col:nth-child(5) { width: 6.25rem; }
+
+.admin-theme .catalog-table :is(th, td) {
+  padding: 12px 14px;
+  border-color: var(--color-border-subtle);
+  vertical-align: middle;
+  overflow-wrap: break-word;
+}
+
+.admin-theme .catalog-table thead th {
+  padding-block: 11px;
+  color: var(--color-secondary-text);
+  background: var(--color-surface-muted);
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.admin-theme .catalog-table tbody tr:hover,
+.admin-theme .catalog-table tbody tr:focus-within {
+  background: var(--color-surface-muted);
+}
+
+.admin-theme .catalog-table__number {
+  color: var(--color-secondary-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-theme .catalog-table__name {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.admin-theme .catalog-table__description {
+  color: var(--color-secondary-text);
+}
+
+.admin-theme .catalog-table__preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.admin-theme .catalog-chip {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: var(--radius-control);
+  background: var(--color-neutral-badge-soft);
+  color: var(--color-neutral-badge);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-theme .catalog-chip[data-level="2"] { background: var(--sev-moderate-bg); color: var(--sev-moderate-fg); }
+.admin-theme .catalog-chip[data-level="3"] { background: var(--sev-major-bg); color: var(--sev-major-fg); }
+.admin-theme .catalog-chip[data-level="4"] { background: var(--sev-contraindicated-bg); color: var(--sev-contraindicated-fg); }
+
+.admin-theme .catalog-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-theme .catalog-row-actions button {
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-theme .catalog-row-actions button:hover:not(:disabled) {
+  border-color: currentColor;
+}
+
+.admin-theme .catalog-row-actions .catalog-row-actions__edit {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+}
+
+.admin-theme .catalog-row-actions .catalog-row-actions__danger {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.admin-theme .catalog-row-actions button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.admin-theme .catalog-table-wrap:focus-visible,
+.admin-theme .catalog-row-actions button:focus-visible,
+.admin-theme .catalog-pagination button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.admin-theme .catalog-panel > :is(p, .live-error) {
+  margin: 0;
+  padding: 12px 18px;
+}
+
+.admin-theme .catalog-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  background: var(--color-surface-muted);
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  color: var(--color-secondary-text);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.admin-theme .catalog-pagination__range {
+  margin: 0;
+}
+
+.admin-theme .catalog-pagination__controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.admin-theme .catalog-pagination__current {
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  white-space: nowrap;
+}
+
+.admin-theme .catalog-pagination button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  color: var(--color-primary-strong);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.admin-theme .catalog-pagination button:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+.admin-theme .catalog-pagination button:disabled {
+  background: transparent;
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .admin-theme .catalog-admin .dashboard-header { flex-wrap: wrap; }
+  .admin-theme .catalog-toolbar { padding-inline: 12px; }
+  .admin-theme .catalog-filters__search { flex: 1 1 100%; }
+  .admin-theme .catalog-filters__reload { margin-inline-start: 0; }
+  .admin-theme .catalog-pagination { padding-inline: 12px; }
+}
 .admin-theme .live-total { font-size:2rem; }
 .admin-theme .live-actions button, .admin-theme .live-pagination button, .admin-theme .live-picker button { padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; background:white; color:#174969; }
 @media (max-width:640px) { .admin-theme .live-form { grid-template-columns:1fr; } }

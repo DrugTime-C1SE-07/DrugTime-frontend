@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import MedicationHeader from "../../../components/medications/MedicationHeader";
 import MedicationStatsGrid from "../../../components/medications/MedicationStatsGrid";
@@ -8,12 +9,17 @@ import MedicationTable from "../../../components/medications/MedicationTable";
 import MedicationForm from "../../../components/medications/MedicationForm";
 import MedicationDetailModal from "../../../components/medications/MedicationDetailModal";
 import MedicationSyncBanner from "../../../components/medications/MedicationSyncBanner";
+import { useCatalogExport } from "../../../hooks/useCatalogExport";
 import { useMedications } from "../../../hooks/useMedications";
 import { getMedication } from "../../../lib/api/medications";
+import { exportMedicationCatalog } from "../../../lib/catalog-export";
 import type { Medication, MedicationInput } from "../../../lib/types/medication";
+
+const pageSize = 20;
 
 export default function MedicationsPage() {
   const data = useMedications();
+  const catalogExport = useCatalogExport(exportMedicationCatalog, data.handleAuthorization);
   const [isOpen, setIsOpen] = useState(false);
   const [editing, setEditing] = useState<Medication | null>(null);
   const [selected, setSelected] = useState<Medication | null>(null);
@@ -40,23 +46,44 @@ export default function MedicationsPage() {
     finally { if (request.current === sequence) setOpening(false); }
   };
   const save = async (input: MedicationInput) => { await data.save(input, editing ?? undefined); setIsOpen(false); setEditing(null); };
-  const exportPage = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data.medications, null, 2)], { type: "application/json" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "drugtime-medications-page.json"; anchor.click(); URL.revokeObjectURL(url);
-  };
-  return <section className="medications-page">
-    <MedicationHeader onOpenCreateModal={() => { setEditing(null); setIsOpen(true); }} onExportData={exportPage} disabled={data.pending || data.loading || Boolean(data.error) || opening} />
-    <MedicationFilters search={data.search} onChange={data.setSearch} />
-    <MedicationStatsGrid total={data.loading || data.error ? null : data.total} />
+  return <section className="medications-page catalog-admin">
+    <MedicationHeader
+      onOpenCreateModal={() => { setEditing(null); setIsOpen(true); }}
+      onExportData={catalogExport.startExport}
+      exporting={catalogExport.exporting}
+      exportError={catalogExport.error}
+      disabled={data.pending || data.loading || Boolean(data.error) || opening}
+    />
+    <div className="catalog-panel">
+    <div className="catalog-toolbar">
+      <MedicationFilters search={data.search} onChange={data.setSearch} />
+      <MedicationStatsGrid total={data.loading || data.error ? null : data.total} />
+    </div>
     {data.notice && <p role="status">{data.notice}</p>}{error && <p role="alert">{error}</p>}
     {data.loading ? <p role="status">Đang tải thuốc…</p> : data.error ? <div role="alert" className="live-error">{data.error} {data.notice && "Thao tác trước đã được xác nhận; lỗi này xảy ra khi tải lại danh sách."} <button type="button" onClick={data.reload}>Thử tải lại</button></div> : <>
       {data.medications.length ? <MedicationTable medications={data.medications} onEdit={edit} onViewDetail={setSelected} onDelete={data.softDelete} disabled={data.pending || opening} /> : <p>Không có thuốc khớp tìm kiếm.</p>}
-      <nav className="live-pagination" aria-label="Phân trang">
-        <button type="button" disabled={data.pending || data.skip === 0} onClick={() => data.setSkip(Math.max(0, data.skip - 20))}>Trang trước</button>
-        <span aria-live="polite">{data.total === 0 ? "0 bản ghi" : `${data.skip + 1}–${Math.min(data.skip + 20, data.total)} / ${data.total}`}</span>
-        <button type="button" disabled={data.pending || data.skip + 20 >= data.total} onClick={() => data.setSkip(data.skip + 20)}>Trang sau</button>
-      </nav>
     </>}
+    {data.total > 0 && !data.error && (
+      <nav className="catalog-pagination" aria-label="Phân trang danh mục thuốc" aria-busy={data.loading}>
+        <p className="catalog-pagination__range" aria-live="polite">
+          Hiển thị <strong>{(data.skip + 1).toLocaleString("vi-VN")}–{Math.min(data.skip + pageSize, data.total).toLocaleString("vi-VN")}</strong>
+          {" / "}{data.total.toLocaleString("vi-VN")}
+        </p>
+        <div className="catalog-pagination__controls">
+          <button type="button" title="Trang trước" aria-label="Trang trước" disabled={data.loading || data.pending || data.skip === 0} onClick={() => data.setSkip(Math.max(0, data.skip - pageSize))}>
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+          <span className="catalog-pagination__current" aria-current="page">
+            Trang <strong>{(Math.floor(data.skip / pageSize) + 1).toLocaleString("vi-VN")}</strong>
+            {" / "}{Math.ceil(data.total / pageSize).toLocaleString("vi-VN")}
+          </span>
+          <button type="button" title="Trang sau" aria-label="Trang sau" disabled={data.loading || data.pending || data.skip + pageSize >= data.total} onClick={() => data.setSkip(data.skip + pageSize)}>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </nav>
+    )}
+    </div>
     <MedicationSyncBanner />
     {!data.denied && <>
       <MedicationForm isOpen={isOpen} initialData={editing} onClose={() => { if (!data.pending) setIsOpen(false); }} onSubmit={save} />

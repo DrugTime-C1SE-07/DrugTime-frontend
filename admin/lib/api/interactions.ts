@@ -7,8 +7,8 @@ export const ruleNames = (rule: Interaction): [string, string] => rule.kind === 
   ? [rule.ingredient_a.standard_name, rule.ingredient_b?.standard_name ?? rule.ingredient_b_external_name ?? "—"]
   : [rule.ingredient.standard_name, rule.food_to_avoid];
 
-export function ruleQuery(filters: InteractionFilterState, skip: number, medicationId?: number): string {
-  const q = new URLSearchParams({ skip: String(skip), limit: "20" });
+export function ruleQuery(filters: InteractionFilterState, skip: number, medicationId?: number, limit = 20): string {
+  const q = new URLSearchParams({ skip: String(skip), limit: String(limit) });
   if (filters.search.trim()) q.set("q", filters.search.trim());
   if (filters.severity) q.set("severity_level", filters.severity);
   if (filters.kind === "drug_drug" && filters.interactionType) q.set("interaction_type", filters.interactionType);
@@ -53,8 +53,8 @@ export function rulePayload(kind: RuleKind, input: DrugInput | FoodInput, origin
   return output;
 }
 
-export async function listInteractions(filters: InteractionFilterState, skip: number, signal?: AbortSignal, medicationId?: number): Promise<Page<Interaction>> {
-  const result = await browserRequest<Page<DrugInteraction | FoodInteraction>>(`${ruleEndpoint(filters.kind)}?${ruleQuery(filters, skip, medicationId)}`, { signal });
+export async function listInteractions(filters: InteractionFilterState, skip: number, signal?: AbortSignal, medicationId?: number, limit = 20): Promise<Page<Interaction>> {
+  const result = await browserRequest<Page<DrugInteraction | FoodInteraction>>(`${ruleEndpoint(filters.kind)}?${ruleQuery(filters, skip, medicationId, limit)}`, { signal });
   return { total: result.total, items: result.items.map(item => ({ ...item, kind: filters.kind } as Interaction)) };
 }
 export async function getInteraction(rule: Interaction): Promise<Interaction> {
