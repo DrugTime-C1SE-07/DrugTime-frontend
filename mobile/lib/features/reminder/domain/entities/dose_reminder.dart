@@ -71,6 +71,7 @@ class DoseReminderRouteArguments {
     this.clock,
     this.keyguardPlatform,
     this.sender,
+    this.initialLocked,
   });
 
   final DoseReminderGroup group;
@@ -81,6 +82,9 @@ class DoseReminderRouteArguments {
 
   /// Tên người thân đã gửi lời nhắc (P1). null = nhắc theo lịch của chính người bệnh.
   final String? sender;
+
+  /// Trạng thái khóa máy đọc trước khi mở màn; `null` thì cổng tự hỏi nền tảng.
+  final bool? initialLocked;
 }
 
 enum DoseReminderResult { confirmed, snoozed, skipped }

@@ -228,4 +228,65 @@ void main() {
       expect(c.day, isNotNull);
     });
   });
+
+  group('adhoc-20261203-reminder-lockscreen-home (AC2)', () {
+    HomeScheduleController controllerFor(_History history) {
+      final c = HomeScheduleController(
+          history, _Schedules(), (_, __) async => HomeConfirmation.synced,
+          clock: () => _now);
+      addTearDown(c.dispose);
+      c.setAccess('p1', true);
+      return c;
+    }
+
+    test('keeps failed while retrying offline with nothing shown', () async {
+      final history = _History()
+        ..failure = const HistoryFailure(HistoryFailureKind.network);
+      final c = controllerFor(history);
+      await c.load();
+      expect(c.failed, isTrue);
+
+      history.waiting = Completer<void>();
+      final flags = <bool>[];
+      c.addListener(() => flags.add(c.failed));
+      final retry = c.load();
+      expect(c.loading, isTrue);
+      expect(c.failed, isTrue);
+      history.waiting!.complete();
+      await retry;
+      expect(c.failed, isTrue);
+      expect(flags, everyElement(isTrue));
+    });
+
+    test('keeps stale while retrying offline with today shown', () async {
+      final history = _History();
+      final c = controllerFor(history);
+      await c.load();
+      history.failure = const HistoryFailure(HistoryFailureKind.network);
+      await c.load();
+      expect(c.stale, isTrue);
+
+      history.waiting = Completer<void>();
+      final flags = <bool>[];
+      c.addListener(() => flags.add(c.stale));
+      final retry = c.load();
+      expect(c.stale, isTrue);
+      history.waiting!.complete();
+      await retry;
+      expect(flags, everyElement(isTrue));
+    });
+
+    test('success clears failed and stale', () async {
+      final history = _History()
+        ..failure = const HistoryFailure(HistoryFailureKind.network);
+      final c = controllerFor(history);
+      await c.load();
+      expect(c.failed, isTrue);
+      history.failure = null;
+      await c.load();
+      expect(c.failed, isFalse);
+      expect(c.stale, isFalse);
+      expect(c.day, isNotNull);
+    });
+  });
 }

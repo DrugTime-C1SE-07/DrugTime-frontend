@@ -6,6 +6,7 @@ import '../../../../app/theme/simple_mode_theme.dart';
 import '../../../adherence_history/presentation/utils/adherence_history_format.dart';
 import '../../../reminder/domain/entities/dose_reminder.dart';
 import '../../../reminder/presentation/state/dose_reminder_controller.dart';
+import '../../../reminder/presentation/widgets/reminder_mascot.dart';
 import '../widgets/simple_mode_feedback.dart';
 import '../widgets/simple_mode_scaling.dart';
 
@@ -34,6 +35,7 @@ class _SimpleModeReminderScreenState extends State<SimpleModeReminderScreen> {
     scheduler: widget.arguments.scheduler,
     clock: widget.arguments.clock,
   )..addListener(_onChanged);
+  Timer? _closeTimer;
 
   SimpleModeFeedback get _feedback =>
       widget.feedback ?? const SystemSimpleModeFeedback();
@@ -50,6 +52,7 @@ class _SimpleModeReminderScreenState extends State<SimpleModeReminderScreen> {
 
   @override
   void dispose() {
+    _closeTimer?.cancel();
     _controller
       ..removeListener(_onChanged)
       ..dispose();
@@ -57,7 +60,17 @@ class _SimpleModeReminderScreenState extends State<SimpleModeReminderScreen> {
   }
 
   void _onChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    if (_controller.allConfirmed && _closeTimer == null) {
+      _closeTimer = Timer(ReminderMascot.celebrateDuration, _autoClose);
+    }
+  }
+
+  /// Đã uống đủ: tự đóng như màn nhắc thường (AC5, tối đa 5 giây).
+  void _autoClose() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    Navigator.of(context).pop(DoseReminderResult.confirmed);
   }
 
   Future<void> _confirm() async {

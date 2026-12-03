@@ -350,7 +350,7 @@ Route<dynamic>? onGenerateRoute(
         settings: settings,
         builder: (_) => const CompleteProfileScreen(),
       ),
-    AppRoutes.doseReminder => MaterialPageRoute<DoseReminderResult>(
+    AppRoutes.doseReminder => _InstantRoute<DoseReminderResult>(
         settings: settings,
         fullscreenDialog: true,
         builder: (context) {
@@ -363,6 +363,7 @@ Route<dynamic>? onGenerateRoute(
           return LockscreenPrivacyGate(
             platform: arguments.keyguardPlatform,
             clock: arguments.clock,
+            arguments: arguments,
             child: simpleEnabled
                 ? SimpleModeReminderScreen(
                     arguments: arguments,
@@ -372,7 +373,7 @@ Route<dynamic>? onGenerateRoute(
           );
         },
       ),
-    AppRoutes.simpleDoseReminder => MaterialPageRoute<DoseReminderResult>(
+    AppRoutes.simpleDoseReminder => _InstantRoute<DoseReminderResult>(
         settings: settings,
         fullscreenDialog: true,
         builder: (_) {
@@ -383,6 +384,7 @@ Route<dynamic>? onGenerateRoute(
           return LockscreenPrivacyGate(
             platform: arguments.keyguardPlatform,
             clock: arguments.clock,
+            arguments: arguments,
             child: SimpleModeReminderScreen(
               arguments: arguments,
               feedback: simpleModeFeedback,
@@ -574,4 +576,19 @@ class _InvalidDoseReminderRouteScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Màn nhắc thuốc hiện ngay như báo thức, không trượt lên.
+class _InstantRoute<T> extends MaterialPageRoute<T> {
+  _InstantRoute({
+    required super.builder,
+    super.settings,
+    super.fullscreenDialog,
+  });
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
 }

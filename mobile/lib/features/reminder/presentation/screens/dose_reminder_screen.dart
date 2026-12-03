@@ -23,6 +23,9 @@ class DoseReminderScreen extends StatefulWidget {
 
   final DoseReminderRouteArguments arguments;
 
+  /// Trần thời gian tự đóng sau khi đã uống đủ (AC5).
+  static const maxAutoCloseDelay = Duration(seconds: 5);
+
   @override
   State<DoseReminderScreen> createState() => _DoseReminderScreenState();
 }
@@ -88,12 +91,11 @@ class _DoseReminderScreenState extends State<DoseReminderScreen> {
     if (_controller.allConfirmed && _closeTimer == null) {
       final still = !LivingBanner.autoplay ||
           (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-      _closeTimer = Timer(
-        still
-            ? ReminderMascot.celebrateStillHold
-            : ReminderMascot.celebrateDuration,
-        _autoClose,
-      );
+      final delay = still
+          ? ReminderMascot.celebrateStillHold
+          : ReminderMascot.celebrateDuration;
+      assert(delay <= DoseReminderScreen.maxAutoCloseDelay);
+      _closeTimer = Timer(delay, _autoClose);
     }
   }
 

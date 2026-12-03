@@ -94,6 +94,11 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(true)
                     }
                 }
+                "moveTaskToBack" -> {
+                    // Xác nhận liều trên màn khóa xong: quay lại màn khóa, không lộ Trang chủ.
+                    moveTaskToBack(true)
+                    result.success(null)
+                }
                 "consumeUserLeftApp" -> {
                     result.success(userLeftApp)
                     userLeftApp = false

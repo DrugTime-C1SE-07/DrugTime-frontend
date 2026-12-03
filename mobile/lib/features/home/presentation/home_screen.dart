@@ -8,6 +8,7 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/utils/app_assets.dart';
 import '../../../shared/widgets/stale_data_notice.dart';
+import '../../consent/presentation/state/consent_controller.dart';
 import '../../profile/presentation/state/profile_controller.dart';
 import '../../profile/presentation/widgets/profile_notices.dart';
 import '../../adherence_history/presentation/utils/adherence_history_format.dart';
@@ -80,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !widget.active) return;
       setState(() => _started = true);
+      _retryConsents();
       ProfileScope.read(context).load();
       unawaited(HomeScheduleScope.maybeOf(context)?.load());
       _scheduleTick();
@@ -89,10 +91,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Kéo xuống để tải lại: chờ cả hồ sơ lẫn lịch hôm nay để vòng tải tắt đúng lúc.
   Future<void> _refresh() async {
     final schedule = HomeScheduleScope.maybeOf(context);
+    _retryConsents();
     await Future.wait([
       ProfileScope.read(context).load(),
       if (schedule != null) schedule.load(),
     ]);
+  }
+
+  /// Lần tải consent trước lỗi (mất mạng): thử lại cùng lúc với Trang chủ.
+  void _retryConsents() {
+    final consents = ConsentScope.maybeRead(context);
+    if (consents != null && consents.loadError != null && !consents.isLoading) {
+      unawaited(consents.load());
+    }
   }
 
   @override
@@ -121,8 +132,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final profile = ProfileScope.of(context);
-    // Đã có hồ sơ thì giữ hiện trong lúc tải lại; chỉ lần đầu mới có placeholder.
-    final loading = !_started || (profile.loading && profile.profile == null);
+    // Đã có hồ sơ (hoặc đang báo lỗi) thì giữ hiện trong lúc tải lại; chỉ lần đầu mới có placeholder.
+    final loading = !_started ||
+        (profile.loading && profile.profile == null && profile.error == null);
     final name = profile.error == null || profile.stale
         ? profile.profile?.fullName?.trim()
         : null;
@@ -245,7 +257,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   if (profile.stale || schedule?.stale == true)
                     StaleDataNotice(onRetry: _load),
                   if (loading ||
-                      (schedule?.loading == true && schedule?.day == null))
+                      (schedule?.loading == true &&
+                          schedule?.day == null &&
+                          schedule?.failed != true))
                     Semantics(
                         label: 'Đang tải trang chủ',
                         child: const Column(children: [

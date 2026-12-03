@@ -75,6 +75,7 @@ import '../features/interaction_check/domain/entities/interaction_check_result.d
 import '../features/interaction_check/domain/repositories/interaction_check_repository.dart';
 import '../features/interaction_check/presentation/state/interaction_history_controller.dart';
 import '../features/medication/presentation/state/medication_controller.dart';
+import '../features/reminder/data/pending_reminder_group.dart';
 import '../features/reminder/domain/entities/dose_reminder.dart';
 import '../features/patient_dose_reminders/application/caregiver_reminder_launcher.dart';
 import '../features/profile/domain/repositories/email_change_repository.dart';
@@ -620,7 +621,9 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
   void _updateHomeAccess() {
     _homeSchedule.setAccess(
       _auth.isAuthenticated ? _auth.currentSession?.userId : null,
-      _consents.hasHealthData,
+      // Chưa tải được consent (mất mạng, server đang thức dậy) không phải là bị từ chối:
+      // vẫn gọi API, PEP ở server quyết định mỗi request và trả 403 nếu đã rút (CD bất biến 2, 4).
+      _consents.isLoaded ? _consents.hasHealthData : true,
     );
   }
 
@@ -902,101 +905,67 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
   }
 
   Future<void> _openDoseReminder(NotificationPayload payload) async {
+    final args = await _reminderArguments(payload, notify: true);
+    if (args == null) return;
+    await _navigatorKey.currentState
+        ?.pushNamed(_reminderRoute, arguments: args);
+  }
+
+  String get _reminderRoute => _simpleMode.enabled
+      ? AppRoutes.simpleDoseReminder
+      : AppRoutes.doseReminder;
+
+  /// Dựng tham số màn nhắc từ thông báo; `null` khi không còn liều nào để nhắc.
+  ///
+  /// Đọc trạng thái khóa máy trước để màn nhắc hiện ngay, không qua vòng chờ.
+  Future<DoseReminderRouteArguments?> _reminderArguments(
+    NotificationPayload payload, {
+    required bool notify,
+  }) async {
     final store = widget.localMedicationStore;
-    if (store == null) return;
-
-    final targetSchedule =
-        await store.getScheduleById(payload.medicationScheduleId);
-    if (targetSchedule == null) {
-      _scaffoldMessengerKey.currentState?.showSnackBar(
-        const SnackBar(
-          content: Text('Lịch uống thuốc không còn tồn tại.'),
-          duration: Duration(seconds: 3),
-        ),
-      );
-      return;
-    }
-
-    // Tra tất cả các thuốc cùng mốc giờ (cùng scheduled_at)
-    final allSchedules = await store.getActiveSchedules(
-      patientId: targetSchedule.patientUserId,
-    );
-
-    // Múi giờ Việt Nam UTC+7
-    final vnTime = payload.scheduledAt.toUtc().add(const Duration(hours: 7));
-    final targetHour = vnTime.hour;
-    final targetMinute = vnTime.minute;
-    final targetWeekday = vnTime.weekday;
-
-    final matchingSchedules = allSchedules.where((s) {
-      if (s.id == targetSchedule.id) return true;
-      if (!s.reminderEnabled) return false;
-      if (!s.daysOfWeek.contains(targetWeekday)) return false;
-      if (payload.scheduledAt.isBefore(s.effectiveFrom)) return false;
-      if (s.endedAt != null && !payload.scheduledAt.isBefore(s.endedAt!)) {
-        return false;
+    if (store == null) return null;
+    final result = await loadPendingReminderGroup(store, payload);
+    final group = switch (result) {
+      PendingReminderFound(:final group) => group,
+      PendingReminderScheduleMissing() => null,
+      PendingReminderAllRecorded() => null,
+    };
+    if (group == null) {
+      if (notify) {
+        _scaffoldMessengerKey.currentState?.showSnackBar(SnackBar(
+          content: Text(result is PendingReminderScheduleMissing
+              ? 'Lịch uống thuốc không còn tồn tại.'
+              : 'Các liều thuốc này đã được ghi nhận.'),
+          duration: const Duration(seconds: 3),
+        ));
       }
-      final parts = s.intakeTime.split(':');
-      if (parts.length < 2) return false;
-      final hour = int.tryParse(parts[0]);
-      final minute = int.tryParse(parts[1]);
-      return hour == targetHour && minute == targetMinute;
-    }).toList();
-
-    // Loại các liều đã có bản ghi trong local_dose_logs
-    final unrecordedSchedules = <LocalMedicationSchedule>[];
-    for (final s in matchingSchedules) {
-      final recorded = await store.hasDoseLog(
-        medicationScheduleId: s.id,
-        scheduledAt: payload.scheduledAt,
-      );
-      if (!recorded) {
-        unrecordedSchedules.add(s);
-      }
+      return null;
     }
-
-    if (unrecordedSchedules.isEmpty) {
-      _scaffoldMessengerKey.currentState?.showSnackBar(
-        const SnackBar(
-          content: Text('Các liều thuốc này đã được ghi nhận.'),
-          duration: Duration(seconds: 3),
-        ),
-      );
-      return;
-    }
-
-    final items = unrecordedSchedules.map((s) {
-      final dosageText = s.strengthText != null
-          ? '${s.quantityPerDose} viên · ${s.strengthText}'
-          : '${s.quantityPerDose} viên';
-      final instruction = s.dosageForm ?? 'Đúng giờ';
-      return DoseReminderItem(
-        medicationScheduleId: s.id,
-        scheduledAt: payload.scheduledAt,
-        medicationName: s.medicationName,
-        dosageText: dosageText,
-        instruction: instruction,
-      );
-    }).toList();
-
-    final group = DoseReminderGroup(items);
-    final outbox = widget.doseOutbox ?? _FallbackDoseOutbox();
-    final scheduler = widget.reminderScheduler ?? _FallbackReminderScheduler();
-
-    final args = DoseReminderRouteArguments(
+    final keyguard = widget.keyguardPlatform ?? const DefaultKeyguardPlatform();
+    return DoseReminderRouteArguments(
       group: group,
-      outbox: outbox,
-      scheduler: scheduler,
+      outbox: widget.doseOutbox ?? _FallbackDoseOutbox(),
+      scheduler: widget.reminderScheduler ?? _FallbackReminderScheduler(),
       clock: widget.clock,
       keyguardPlatform: widget.keyguardPlatform,
+      initialLocked: await keyguard.isKeyguardLocked(),
     );
+  }
 
-    await _navigatorKey.currentState?.pushNamed(
-      _simpleMode.enabled
-          ? AppRoutes.simpleDoseReminder
-          : AppRoutes.doseReminder,
-      arguments: args,
-    );
+  /// Màn nhắc dựng làm route đầu khi app được mở từ thông báo nhắc (khởi động lạnh).
+  DoseReminderRouteArguments? _launchReminder;
+
+  Future<DoseReminderRouteArguments?> _launchReminderArguments() async {
+    final pending = _pendingNotificationAction;
+    if (pending == null ||
+        pending.actionId == ReminderNotificationScheduler.actionTakeDose ||
+        _startRoute != AppRoutes.home) {
+      return null;
+    }
+    // Không dựng được (lịch đã xóa, đã ghi đủ): để luồng thường báo bằng snackbar.
+    final args = await _reminderArguments(pending.payload, notify: false);
+    if (args != null) _pendingNotificationAction = null;
+    return args;
   }
 
   Future<void> _loadSession() async {
@@ -1004,8 +973,10 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     // Đọc cài đặt khóa và Simple Mode trước khi dựng app để khởi động lạnh vào thẳng đúng màn.
     await widget.appLockController?.load(signedIn: _auth.isAuthenticated);
     await _simpleMode.load();
+    final launch = await _launchReminderArguments();
     if (!mounted) return;
     setState(() {
+      _launchReminder = launch;
       _sessionLoaded = true;
       _wasAuthenticated = _auth.isAuthenticated;
       _profileUser =
@@ -1156,45 +1127,45 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       child: InteractionHistoryScope(
         controller: _interactionHistory,
         child: MedicationScope(
-        controller: _medications,
-        child: ConsentScope(
-          controller: _consents,
-          child: FamilyLinkCodeScope(
-            controller: _familyLinkCode,
-            child: FamilyLinkScope(
-              repository: _familyLinks,
-              caregivers: _caregivers,
-              invites: _invites,
-              incomingRequests: _incomingRequests,
-              monitor: _monitor,
-              child: _withReminderSound(EmailChangeScope(
-                controller: _emailChange,
-                child: ProfileScope(
-                  controller: _profiles,
-                child: HealthSetupStatusScope(
-                  controller: _healthSetup,
-                  child: AdherenceHistoryScope(
-                    controller: _history,
-                    child: HomeScheduleScope(
-                      controller: _homeSchedule,
-                      child: MealPlanScope(
-                        plan: _mealPlan,
-                        choices: _mealChoices,
-                        child: SimpleModeScope(
-                          controller: _simpleMode,
-                          child: _sessionLoaded
-                              ? _buildApp()
-                              : const _SessionLoadingApp(),
+          controller: _medications,
+          child: ConsentScope(
+            controller: _consents,
+            child: FamilyLinkCodeScope(
+              controller: _familyLinkCode,
+              child: FamilyLinkScope(
+                repository: _familyLinks,
+                caregivers: _caregivers,
+                invites: _invites,
+                incomingRequests: _incomingRequests,
+                monitor: _monitor,
+                child: _withReminderSound(EmailChangeScope(
+                  controller: _emailChange,
+                  child: ProfileScope(
+                    controller: _profiles,
+                    child: HealthSetupStatusScope(
+                      controller: _healthSetup,
+                      child: AdherenceHistoryScope(
+                        controller: _history,
+                        child: HomeScheduleScope(
+                          controller: _homeSchedule,
+                          child: MealPlanScope(
+                            plan: _mealPlan,
+                            choices: _mealChoices,
+                            child: SimpleModeScope(
+                              controller: _simpleMode,
+                              child: _sessionLoaded
+                                  ? _buildApp()
+                                  : const _SessionLoadingApp(),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                )),
               ),
-              )),
             ),
           ),
-        ),
         ),
       ),
     );
@@ -1259,10 +1230,16 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       initialRoute: _startRoute,
       navigatorObservers: [familyAdherenceRouteObserver, _topRoute],
       onGenerateRoute: _route,
-      // Chỉ dựng đúng một route đầu.
-      onGenerateInitialRoutes: (name) => [
-        _route(RouteSettings(name: name))!,
-      ],
+      // Một route đầu; mở từ thông báo nhắc thì thêm màn nhắc ngay trên Trang chủ.
+      onGenerateInitialRoutes: (name) {
+        final launch = _launchReminder;
+        _launchReminder = null;
+        return [
+          _route(RouteSettings(name: name))!,
+          if (launch != null)
+            _route(RouteSettings(name: _reminderRoute, arguments: launch))!,
+        ];
+      },
     );
     final alerts = widget.familyAlertController;
     return alerts == null

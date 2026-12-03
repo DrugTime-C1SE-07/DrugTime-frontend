@@ -152,6 +152,9 @@ class FakeTestKeyguardPlatform implements KeyguardPlatform {
 
   @override
   Future<bool> requestDismissKeyguard() async => true;
+
+  @override
+  Future<void> moveTaskToBack() async {}
 }
 
 LocalMedicationSchedule _testSchedule({

@@ -24,6 +24,7 @@ import 'package:drugtime_mobile/features/family_link/presentation/screens/enter_
 import 'package:drugtime_mobile/features/medication/data/repositories/in_memory_medication_repository.dart';
 import 'package:drugtime_mobile/features/profile/presentation/screens/profile_settings_screen.dart';
 import 'package:drugtime_mobile/features/reminder/presentation/screens/dose_reminder_screen.dart';
+import 'package:drugtime_mobile/features/reminder/domain/entities/dose_reminder.dart';
 import 'package:drugtime_mobile/features/simple_mode/data/simple_mode_store.dart';
 import 'package:drugtime_mobile/features/simple_mode/presentation/screens/simple_mode_home_screen.dart';
 import 'package:drugtime_mobile/features/simple_mode/presentation/screens/simple_mode_reminder_screen.dart';
@@ -178,6 +179,9 @@ class _FakeKeyguard implements KeyguardPlatform {
 
   @override
   Future<bool> requestDismissKeyguard() async => !locked;
+
+  @override
+  Future<void> moveTaskToBack() async {}
 }
 
 class _FakeInviteLinkSource implements InviteLinkSource {
@@ -510,6 +514,9 @@ void main() {
     expect(find.text('Losartan 50mg'), findsNothing);
 
     keyguard.locked = false;
+    // Thẻ che thông tin là chỗ mở khóa; nút "Đã uống" giờ xác nhận ngay trên màn khóa.
+    await tester
+        .ensureVisible(find.byKey(const Key('lockscreen_unlock_button')));
     await tester.tap(find.byKey(const Key('lockscreen_unlock_button')));
     await tester.pumpAndSettle();
 
@@ -672,4 +679,57 @@ void main() {
     expect(feedback.success, 1);
     expect(find.textContaining('Đang chờ đồng bộ'), findsWidgets);
   });
+
+  for (final count in [1, 2]) {
+    testWidgets('AC5: Simple Mode reminder with $count thuốc closes within 5s',
+        (tester) async {
+      final at = DateTime.utc(2026, 12, 3, 1);
+      final outbox = _FakeOutbox();
+      DoseReminderResult? result;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await Navigator.of(context).push<DoseReminderResult>(
+                MaterialPageRoute(
+                  builder: (_) => SimpleModeReminderScreen(
+                    feedback: _RecordingFeedback(),
+                    arguments: DoseReminderRouteArguments(
+                      group: DoseReminderGroup([
+                        for (var id = 1; id <= count; id++)
+                          DoseReminderItem(
+                            medicationScheduleId: id,
+                            scheduledAt: at,
+                            medicationName: 'Thuốc $id',
+                            dosageText: '1 viên',
+                            instruction: 'Sau ăn',
+                          ),
+                      ]),
+                      outbox: outbox,
+                      scheduler: _FakeScheduler(),
+                      clock: () => at,
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: const Text('home'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('home'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('simple-mode-reminder-confirm')));
+      await tester.pump();
+      await tester.pump();
+      expect(outbox.enqueued, hasLength(count));
+      expect(result, isNull);
+
+      await tester.pump(DoseReminderScreen.maxAutoCloseDelay);
+      await tester.pumpAndSettle();
+      expect(result, DoseReminderResult.confirmed);
+      expect(find.byType(SimpleModeReminderScreen), findsNothing);
+    });
+  }
 }

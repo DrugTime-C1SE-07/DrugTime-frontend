@@ -182,4 +182,42 @@ void main() {
       expect(c.stale, isFalse);
     });
   });
+
+  group('adhoc-20261203-reminder-lockscreen-home (AC2)', () {
+    test('stale stays true while retrying offline', () async {
+      await c.load();
+      repo.fetchFailure = const ProfileFailure(ProfileFailureKind.network);
+      await c.load();
+      expect(c.stale, isTrue);
+
+      repo.fetchFailure = null;
+      repo.pendingRead = Completer();
+      final flags = <bool>[];
+      c.addListener(() => flags.add(c.stale));
+      final retry = c.load();
+      expect(c.loading, isTrue);
+      expect(c.stale, isTrue);
+      repo.pendingRead!
+          .completeError(const ProfileFailure(ProfileFailureKind.network));
+      await retry;
+      expect(c.stale, isTrue);
+      expect(flags, everyElement(isTrue));
+    });
+    test('error stays while retrying with no profile, cleared on success',
+        () async {
+      repo.fetchFailure = const ProfileFailure(ProfileFailureKind.network);
+      await c.load();
+      expect(c.error, isNotNull);
+
+      repo.fetchFailure = null;
+      repo.pendingRead = Completer();
+      final retry = c.load();
+      expect(c.error, isNotNull);
+      repo.pendingRead!.complete(repo.value);
+      await retry;
+      expect(c.error, isNull);
+      expect(c.stale, isFalse);
+      expect(c.profile, isNotNull);
+    });
+  });
 }

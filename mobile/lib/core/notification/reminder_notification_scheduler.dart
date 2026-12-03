@@ -29,8 +29,8 @@ class ReminderNotificationScheduler implements ReminderScheduler {
     ReminderPreferences Function()? preferences,
   })  : _clock = clockProvider ?? DateTime.timestamp,
         _soundChannel = soundChannel ?? (() => ReminderSounds.system),
-        _preferences =
-            preferences ?? (() => const ReminderPreferences(repeatIfMissed: false));
+        _preferences = preferences ??
+            (() => const ReminderPreferences(repeatIfMissed: false));
 
   static const int maxIosScheduledNotifications = 64;
 
@@ -75,6 +75,15 @@ class ReminderNotificationScheduler implements ReminderScheduler {
         playSound: sound.playsSound,
         sound: sound.androidSound,
         enableVibration: vibrate,
+        // Bấm trên màn khóa: ghi liều ở isolate nền, không mở app (AC6a).
+        actions: const [
+          AndroidNotificationAction(
+            actionTakeDose,
+            actionTakeDoseTitle,
+            showsUserInterface: false,
+            cancelNotification: true,
+          ),
+        ],
       ),
     );
   }
@@ -139,7 +148,8 @@ class ReminderNotificationScheduler implements ReminderScheduler {
     // Lọc giữ các lượt có mốc gốc hoặc lượt nhắc lại +10 phút còn ở tương lai.
     final activeOccurrences = occurrences.where((occ) =>
         occ.scheduledAt.isAfter(now) ||
-        (prefs.repeatIfMissed && occ.scheduledAt.add(repeatDelay).isAfter(now)));
+        (prefs.repeatIfMissed &&
+            occ.scheduledAt.add(repeatDelay).isAfter(now)));
 
     // Khử trùng lặp va chạm ID
     final deduplicated = detectIdCollisions(
