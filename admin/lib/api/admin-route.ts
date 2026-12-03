@@ -12,6 +12,7 @@ export async function adminRoute(
   method: Method,
   allowedQuery: readonly string[] = [],
   id?: string,
+  successStatus?: number,
 ) {
   try {
     if (method !== "GET" && request.headers.get("origin") !== request.nextUrl.origin) {
@@ -39,7 +40,10 @@ export async function adminRoute(
 
     const result = await apiFetchWithSession<unknown>(query.size ? `${path}?${query}` : path, { method, body });
     if (result === undefined) return new NextResponse(null, { status: 204, headers: NO_STORE });
-    return NextResponse.json(result, { status: method === "POST" ? 201 : 200, headers: NO_STORE });
+    return NextResponse.json(result, {
+      status: successStatus ?? (method === "POST" ? 201 : 200),
+      headers: NO_STORE,
+    });
   } catch (error) {
     const status = error instanceof ApiError && CLIENT_STATUSES.has(error.status) ? error.status : 503;
     return NextResponse.json({ error: "request_failed" }, { status, headers: NO_STORE });

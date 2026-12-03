@@ -46,23 +46,15 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       children: [
                         ProfileFlowSection('Giao diện', children: [
                           _SimpleModeRow(busy: _busy),
-                          const ProfileFlowRow('Chế độ tối',
-                              icon: Icons.dark_mode_outlined,
-                              unavailable: true,
-                              trailing: Switch(value: false, onChanged: null)),
-                        ]),
-                        const ProfileFlowSection('Chung', children: [
-                          ProfileFlowRow('Ngôn ngữ',
-                              icon: Icons.translate, unavailable: true),
-                          ProfileFlowRow('Đơn vị đo',
-                              icon: Icons.straighten, unavailable: true),
                         ]),
                         if (AppLockScope.maybeOf(context) case final lock?)
                           ProfileFlowSection('Bảo mật',
                               children: [_AppLockRow(lock: lock, busy: _busy)]),
                         ProfileFlowSection('Về DrugTime', children: [
                           const ProfileFlowRow('Phiên bản ứng dụng',
-                              icon: Icons.info_outline, unavailable: true),
+                              icon: Icons.info_outline,
+                              trailing:
+                                  Text('1.0.0', style: AppTextStyles.caption)),
                           ProfileFlowRow('Điều khoản sử dụng',
                               icon: Icons.description_outlined,
                               onTap: _busy

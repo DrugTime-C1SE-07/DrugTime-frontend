@@ -285,24 +285,6 @@ class _NotificationPreferencesScreenState
                 ],
               ]),
               ProfileFlowSection('Người giám sát', children: _caregiverRows()),
-              ProfileFlowSection('Thông báo khác', children: [
-                if (reminders != null) ...[
-                  const ProfileFlowRow(
-                    'Nhắc lịch tái khám',
-                    icon: Icons.calendar_today_outlined,
-                    unavailable: true,
-                  ),
-                  const ProfileFlowRow(
-                    'Cập nhật ứng dụng',
-                    icon: Icons.update,
-                    unavailable: true,
-                  ),
-                ] else ...[
-                  _toggle('Nhắc lịch tái khám', Icons.calendar_today_outlined,
-                      null, null),
-                  _toggle('Cập nhật ứng dụng', Icons.update, null, null),
-                ],
-              ]),
               ProfileFlowButton(
                   label: _saving ? 'Đang lưu…' : 'Lưu thay đổi',
                   onPressed: _dirty && !_saving ? _save : null),

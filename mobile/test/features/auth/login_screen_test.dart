@@ -1,11 +1,10 @@
 import 'package:drugtime_mobile/app/router.dart';
 import 'package:drugtime_mobile/features/auth/data/repositories/in_memory_auth_repository.dart';
 import 'package:drugtime_mobile/features/auth/presentation/screens/login_mobile_screen.dart';
-import 'package:drugtime_mobile/features/auth/domain/entities/login_method.dart';
-import 'package:drugtime_mobile/features/auth/presentation/widgets/login_segmented_picker.dart';
 import 'package:drugtime_mobile/features/auth/presentation/screens/email_otp_screen.dart';
 import 'package:drugtime_mobile/features/auth/presentation/state/auth_controller.dart';
 import 'package:drugtime_mobile/features/auth/presentation/widgets/email_input_field.dart';
+import 'package:drugtime_mobile/features/auth/presentation/widgets/login_segmented_picker.dart';
 import 'package:drugtime_mobile/features/auth/presentation/widgets/phone_input_field.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:drugtime_mobile/features/consent/presentation/screens/legal_document_screen.dart';
@@ -27,7 +26,7 @@ void main() {
   });
 
   /// Màn đăng nhập có AuthController, route thật của app (văn bản, OTP).
-  Future<void> pumpLogin(WidgetTester tester, {bool selectEmail = true}) async {
+  Future<void> pumpLogin(WidgetTester tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -40,44 +39,31 @@ void main() {
       home: const LoginMobileScreen(),
     ));
     await tester.pumpAndSettle();
-    if (selectEmail) {
-      await tester.tap(find.text('Email').first);
-      await tester.pumpAndSettle();
-    }
   }
 
-  testWidgets('ẩn thông điệp phụ và giữ điều khoản ở hai tab', (tester) async {
-    await pumpLogin(tester, selectEmail: false);
+  testWidgets('ẩn thông điệp phụ và giữ điều khoản ở form Email', (tester) async {
+    await pumpLogin(tester);
     expect(find.textContaining('Không cần mật khẩu'), findsNothing);
     expect(find.textContaining('Tiếp tục nghĩa là'), findsNothing);
     expect(find.byKey(const Key('terms-checkbox')), findsOneWidget);
-    await tester.tap(find.text('Email').first);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('terms-checkbox')), findsOneWidget);
   });
 
-  testWidgets('ô nhập đổi viền xanh khi nhận focus', (tester) async {
-    await pumpLogin(tester, selectEmail: false);
-    Future<void> expectFocusedBorder(Finder field) async {
-      await tester.ensureVisible(field);
-      await tester
-          .tap(find.descendant(of: field, matching: find.byType(TextField)));
-      await tester.pump();
-      final containers =
-          find.descendant(of: field, matching: find.byType(Container));
-      final focused = tester.widgetList<Container>(containers).any((container) {
-        final decoration = container.decoration;
-        return decoration is BoxDecoration &&
-            decoration.border is Border &&
-            (decoration.border! as Border).top.color == const Color(0xFF01554F);
-      });
-      expect(focused, isTrue);
-    }
-
-    await expectFocusedBorder(find.byType(PhoneInputField));
-    await tester.tap(find.text('Email').first);
-    await tester.pumpAndSettle();
-    await expectFocusedBorder(find.byType(EmailInputField));
+  testWidgets('ô nhập Email đổi viền xanh khi nhận focus', (tester) async {
+    await pumpLogin(tester);
+    final field = find.byType(EmailInputField);
+    await tester.ensureVisible(field);
+    await tester
+        .tap(find.descendant(of: field, matching: find.byType(TextField)));
+    await tester.pump();
+    final containers =
+        find.descendant(of: field, matching: find.byType(Container));
+    final focused = tester.widgetList<Container>(containers).any((container) {
+      final decoration = container.decoration;
+      return decoration is BoxDecoration &&
+          decoration.border is Border &&
+          (decoration.border! as Border).top.color == const Color(0xFF01554F);
+    });
+    expect(focused, isTrue);
   });
 
   final termsCheckbox = find.byKey(const Key('terms-checkbox'));
@@ -110,35 +96,24 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('AC11: mặc định SĐT, không thể gửi SMS, chuyển được sang Email',
+  testWidgets('T8 AC7: ẩn tab SĐT, mặc định vào thẳng form Email',
       (tester) async {
-    await pumpLogin(tester, selectEmail: false);
-    final picker = find.byType(LoginSegmentedPicker);
-    expect(tester.widget<LoginSegmentedPicker>(picker).selectedMethod,
-        LoginMethod.phone);
-    expect(find.textContaining('số điện thoại chưa được hỗ trợ'), findsNothing);
-    expect(
-        tester
-            .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Nhận mã OTP'))
-            .onPressed,
-        isNull);
-    expect(repo.requestedPhoneOtps, isEmpty);
-    await tester.tap(find.text('Email').first);
-    await tester.pumpAndSettle();
-    expect(tester.widget<LoginSegmentedPicker>(picker).selectedMethod,
-        LoginMethod.email);
+    await pumpLogin(tester);
+    expect(find.byType(LoginSegmentedPicker), findsNothing);
+    expect(find.byType(PhoneInputField), findsNothing);
+    expect(find.text('Số điện thoại'), findsNothing);
+    expect(find.byIcon(LucideIcons.phone), findsNothing);
     expect(emailField, findsOneWidget);
+    expect(repo.requestedPhoneOtps, isEmpty);
   });
 
-  testWidgets('AC13: ô nhập rộng bằng nút, sheet bo góc và icon Lucide',
+  testWidgets('AC13: ô nhập Email rộng bằng nút, sheet bo góc và icon Lucide',
       (tester) async {
-    await pumpLogin(tester, selectEmail: false);
+    await pumpLogin(tester);
     final button = find.widgetWithText(FilledButton, 'Nhận mã OTP');
-    final phone = find.byType(PhoneInputField);
-    expect(tester.getSize(phone).width, tester.getSize(button).width);
-    expect(find.byIcon(LucideIcons.phone), findsOneWidget);
-    expect(find.byIcon(LucideIcons.mail), findsOneWidget);
+    expect(tester.getSize(find.byType(EmailInputField)).width,
+        tester.getSize(button).width);
+    expect(find.byIcon(LucideIcons.arrowRight), findsOneWidget);
     expect(find.text('Dùng email'), findsNothing);
     final sheet = find.byWidgetPredicate((widget) =>
         widget is Container &&
@@ -146,11 +121,6 @@ void main() {
         (widget.decoration as BoxDecoration).borderRadius ==
             const BorderRadius.vertical(top: Radius.circular(32)));
     expect(sheet, findsOneWidget);
-
-    await tester.tap(find.text('Email').first);
-    await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(EmailInputField)).width,
-        tester.getSize(button).width);
   });
 
   testWidgets('AC4: email không hợp lệ không gọi API', (tester) async {
@@ -313,18 +283,6 @@ void main() {
       });
     }
 
-    testWidgets('đổi qua SĐT rồi về Email vẫn giữ điều khoản', (tester) async {
-      await pumpLogin(tester);
-      await tick(tester);
-      await tester.ensureVisible(find.text('Số điện thoại'));
-      await tester.tap(find.text('Số điện thoại'));
-      await tester.pumpAndSettle();
-      expect(checked(tester), isTrue);
-      await tester.tap(find.text('Email').first);
-      await tester.pumpAndSettle();
-      expect(checked(tester), isTrue);
-    });
-
     testWidgets('AC10: chạm chữ thường đổi tick; chạm link không đổi',
         (tester) async {
       await pumpLogin(tester);
@@ -358,7 +316,6 @@ void main() {
         home:
             LoginMobileScreen(onSubmitOtp: (id, _) async => submitted.add(id)),
       ));
-      await tester.tap(find.text('Email').first);
       await tester.pumpAndSettle();
       await tester.enterText(emailField, 'lan@example.com');
 

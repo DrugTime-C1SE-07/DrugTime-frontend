@@ -105,4 +105,23 @@ void main() {
     expect(find.byKey(const Key('privacy-load-error')), findsOneWidget);
     expect(find.byType(Switch), findsNothing);
   });
+
+  testWidgets('ẩn các dòng/mục giả chưa có tính năng, giữ tính năng thật',
+      (tester) async {
+    await openPrivacy(tester);
+
+    expect(find.text('Bảo mật đăng nhập'), findsNothing);
+    expect(find.text('Mở khóa bằng vân tay hoặc Face ID'), findsNothing);
+    expect(find.text('Yêu cầu xác thực lại sau'), findsNothing);
+    expect(find.text('Thiết bị đang đăng nhập'), findsNothing);
+    expect(find.text('Đăng xuất khỏi tất cả thiết bị khác'), findsNothing);
+    expect(find.text('Chia sẻ dữ liệu ẩn danh để cải thiện ứng dụng'),
+        findsNothing);
+    expect(find.text('Tải xuống dữ liệu của tôi'), findsNothing);
+    expect(find.text('Chưa khả dụng'), findsNothing);
+
+    expect(find.text('Ai có thể xem hồ sơ của tôi'), findsOneWidget);
+    expect(find.byKey(const Key('privacy-link-terms')), findsOneWidget);
+    expect(find.byKey(const Key('privacy-link-privacy')), findsOneWidget);
+  });
 }

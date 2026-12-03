@@ -133,4 +133,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_link), findsOneWidget);
   });
+
+  testWidgets('T8: ẩn 3 nút giả Zalo/SMS/Email, giữ Sao chép link và Chia sẻ',
+      (tester) async {
+    await pumpShare(tester);
+
+    expect(find.text('Zalo'), findsNothing);
+    expect(find.text('SMS'), findsNothing);
+    expect(find.text('Email'), findsNothing);
+    expect(find.text('Chưa khả dụng'), findsNothing);
+
+    expect(find.byKey(const Key('invite-copy')), findsOneWidget);
+    expect(find.byKey(const Key('invite-share')), findsOneWidget);
+  });
 }

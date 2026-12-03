@@ -156,7 +156,7 @@ void main() {
     expect(t.widget<FilledButton>(_save).onPressed, isNotNull);
   });
 
-  testWidgets('TC-606-24: Cảnh báo tương tác khóa bật, Sắp hết thuốc hoạt động, Nhắc tái khám/Cập nhật không có switch giả >= 14px',
+  testWidgets('TC-606-24: Cảnh báo tương tác khóa bật, Sắp hết thuốc hoạt động, ẩn Thông báo khác',
       (t) async {
     await pump(t);
     expect(on(t, 'Cảnh báo tương tác thuốc'), isTrue);
@@ -170,12 +170,11 @@ void main() {
     await t.pumpAndSettle();
     expect(store.value.toJson()['low_stock'], isFalse);
 
+    expect(find.text('Thông báo khác'), findsNothing);
     for (final title in ['Nhắc lịch tái khám', 'Cập nhật ứng dụng']) {
-      expect(_switch(title), findsNothing, reason: '$title must not show fake switch');
+      expect(find.text(title), findsNothing);
     }
-    for (final label in t.widgetList<Text>(find.text('Chưa khả dụng'))) {
-      expect(label.style?.fontSize, greaterThanOrEqualTo(14));
-    }
+    expect(find.text('Chưa khả dụng'), findsNothing);
   });
 
   testWidgets('TC-606-24b: hiện nhãn âm thật, giữ Switch người giám sát và dòng Quản lý người giám sát (Q1)',
