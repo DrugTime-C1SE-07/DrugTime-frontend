@@ -52,7 +52,8 @@ class _PreviewAuthRepository implements AuthRepository {
       userId: AdherenceDemoFixtures.patientId,
       accessToken: 'preview-only',
       profileComplete: true,
-      expiresAt: DateTime.now().add(const Duration(days: 30)));
+      // Web timers overflow past ~24.8 days (setTimeout limit) and fire at once.
+      expiresAt: DateTime.now().add(const Duration(days: 7)));
   @override
   Future<AuthSession?> getCurrentSession() async => _session;
   @override

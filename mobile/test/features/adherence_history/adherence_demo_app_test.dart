@@ -6,6 +6,7 @@ import 'package:drugtime_mobile/app/adherence_demo_app.dart';
 import 'package:drugtime_mobile/app/router.dart';
 import 'package:drugtime_mobile/features/auth/presentation/state/auth_controller.dart';
 import 'package:drugtime_mobile/features/adherence_history/presentation/state/adherence_history_controller.dart';
+import 'adherence_history_test_helpers.dart' show tapHistoryMonthMenu;
 
 void main() {
   setUp(() {
@@ -113,7 +114,7 @@ void main() {
 }
 
 Future<void> _openHistoryMonth(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Mở lịch tháng'));
+  await tapHistoryMonthMenu(tester);
   await tester.pumpAndSettle();
 }
 

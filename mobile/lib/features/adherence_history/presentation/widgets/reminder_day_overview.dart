@@ -7,6 +7,7 @@ import '../../domain/entities/adherence_history.dart';
 import '../utils/adherence_history_format.dart';
 import '../utils/reminder_palette.dart';
 import 'history_motion.dart';
+import 'reminder_month_grid.dart';
 
 /// The compact "Hộp thuốc hôm nay" progress strip shown in the Figma day view.
 class ReminderDayOverview extends StatefulWidget {
@@ -15,11 +16,15 @@ class ReminderDayOverview extends StatefulWidget {
     required this.day,
     required this.today,
     required this.group,
+    this.onDoseTap,
   });
 
   final DateTime day;
   final DateTime today;
   final DateHistoryGroup? group;
+
+  /// Tapping a time chip; the Reminder tab opens the period holding that dose.
+  final ValueChanged<HistoryDose>? onDoseTap;
 
   @override
   State<ReminderDayOverview> createState() => _ReminderDayOverviewState();
@@ -78,15 +83,24 @@ class _ReminderDayOverviewState extends State<ReminderDayOverview> {
 
     return Container(
       key: const Key('history-summary'),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(
         color: ReminderPalette.header,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: ReminderPalette.outline),
+        boxShadow: ReminderPalette.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const ReminderLegend(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Divider(
+                height: 1,
+                thickness: 1,
+                color: ReminderPalette.morningInk.withValues(alpha: .1)),
+          ),
           Row(
             children: [
               Expanded(
@@ -110,10 +124,11 @@ class _ReminderDayOverviewState extends State<ReminderDayOverview> {
               if (day == today && (summary?.pending ?? 0) > 0)
                 Flexible(
                   child: Container(
-                    padding: const EdgeInsets.all(8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: ReminderPalette.surface,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text('Còn ${summary!.pending} liều đang chờ',
                         style: AppTextStyles.captionStrong.copyWith(
@@ -122,7 +137,7 @@ class _ReminderDayOverviewState extends State<ReminderDayOverview> {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           if (doses.isEmpty)
             Text('Chưa có liều trong ngày này',
                 style:
@@ -138,7 +153,10 @@ class _ReminderDayOverviewState extends State<ReminderDayOverview> {
                     if (index > 0) const SizedBox(width: 5),
                     _TimelineDose(
                         key: index == focus ? _focusChip : null,
-                        dose: doses[index]),
+                        dose: doses[index],
+                        onTap: widget.onDoseTap == null
+                            ? null
+                            : () => widget.onDoseTap!(doses[index])),
                   ],
                 ],
               ),
@@ -162,7 +180,7 @@ class _CountUp extends StatelessWidget {
       TextSpan(children: [
         TextSpan(
           text: '$value/$total',
-          style: AppTextStyles.title.copyWith(fontSize: 30),
+          style: AppTextStyles.title.copyWith(fontSize: 19),
         ),
         const TextSpan(text: ' liều', style: AppTextStyles.caption),
       ]),
@@ -186,7 +204,7 @@ class _ProgressRing extends StatelessWidget {
 
   Widget _ring(double current) => SizedBox.square(
         key: const Key('history-progress-ring'),
-        dimension: 44,
+        dimension: 30,
         child: CustomPaint(painter: _RingPainter(current)),
       );
 
@@ -208,7 +226,7 @@ class _RingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 5.0;
+    const stroke = 3.5;
     final rect = (Offset.zero & size).deflate(stroke / 2);
     final base = Paint()
       ..color = ReminderPalette.surface
@@ -230,9 +248,10 @@ class _RingPainter extends CustomPainter {
 }
 
 class _TimelineDose extends StatelessWidget {
-  const _TimelineDose({super.key, required this.dose});
+  const _TimelineDose({super.key, required this.dose, this.onTap});
 
   final HistoryDose dose;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -251,15 +270,20 @@ class _TimelineDose extends StatelessWidget {
       HistoryDoseStatus.pending || HistoryDoseStatus.unverified => Colors.white,
     };
     return Semantics(
+      button: onTap != null,
+      onTap: onTap,
       label:
           '${HistoryFormat.time(dose.scheduledAt)}, ${HistoryFormat.status(dose.status)}',
       child: ExcludeSemantics(
-        child: SizedBox(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
           width: 54,
           child: Column(
             children: [
               Container(
-                height: 27,
+                height: 24,
                 width: 44,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
@@ -292,6 +316,7 @@ class _TimelineDose extends StatelessWidget {
                     color: color,
                   )),
             ],
+          ),
           ),
         ),
       ),

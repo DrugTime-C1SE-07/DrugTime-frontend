@@ -96,7 +96,7 @@ void main() {
 }
 
 Future<void> _openHistoryMonth(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Mở lịch tháng'));
+  await tapHistoryMonthMenu(tester);
   await tester.pumpAndSettle();
 }
 
