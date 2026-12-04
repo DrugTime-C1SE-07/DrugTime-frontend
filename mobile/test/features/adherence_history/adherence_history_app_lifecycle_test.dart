@@ -60,7 +60,7 @@ void main() {
         await c.selectDay(DateTime.utc(2026, 10, 19));
         await tester.pump();
         if (child) {
-          await tester.tap(find.byTooltip('Mở lịch tháng'));
+          await tapHistoryMonthMenu(tester);
           await tester.pump();
         }
         await tester.pump(const Duration(milliseconds: 80));

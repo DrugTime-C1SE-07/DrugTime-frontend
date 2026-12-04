@@ -16,6 +16,11 @@ abstract final class ReminderPalette {
   static const pending = Color(0xFF687579);
   static const pendingBackground = Color(0xFFF1F1EE);
 
+  /// Soft warm lift for the Reminder cards so they stand off the cream canvas.
+  static const cardShadow = [
+    BoxShadow(color: Color(0x1AB94712), blurRadius: 14, offset: Offset(0, 4)),
+  ];
+
   static const morningBackground = Color(0xFFFFE7CE);
   static const morningInk = Color(0xFFB94712);
   static const noonBackground = Color(0xFFFFF1BE);

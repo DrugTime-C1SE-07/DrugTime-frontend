@@ -114,7 +114,7 @@ void main() {
     final c = await pumpHistory(tester, FakeHistoryRepository());
     await c.selectDay(DateTime.utc(2026, 10, 19));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Mở lịch tháng'));
+    await tapHistoryMonthMenu(tester);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     c.revoke();
@@ -211,27 +211,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('period groups enter one after another (AC2)', (tester) async {
+  testWidgets('period tabs switch the visible doses (AC2)', (tester) async {
     final repo = FakeHistoryRepository()
       ..transform =
           (h) => spreadDay(h, DateTime.utc(2026, 10, 19), [8, 12, 15, 20]);
     final c = await pumpHistory(tester, repo);
     await c.selectDay(DateTime.utc(2026, 10, 19));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
-    double opacityOf(String period) => tester
-        .widget<Opacity>(find
-            .ancestor(
-                of: find.byKey(ValueKey('period-$period')),
-                matching: find.byType(Opacity))
-            .first)
-        .opacity;
-    final morning = opacityOf('BUỔI SÁNG');
-    final evening = opacityOf('BUỔI TỐI');
-    expect(morning, greaterThan(evening));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('period-BUỔI TỐI')), findsOneWidget);
+    // A past day opens on its first period with doses.
+    expect(find.byType(DoseHistoryTile), findsOneWidget);
+    for (final (period, count) in [('BUỔI CHIỀU', 2), ('BUỔI TỐI', 1)]) {
+      await tester.tap(find.byKey(ValueKey('period-$period')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DoseHistoryTile), findsNWidgets(count),
+          reason: period);
+    }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tapping a time chip opens the period holding that dose',
+      (tester) async {
+    final repo = FakeHistoryRepository()
+      ..transform = (h) => spreadDay(h, DateTime.utc(2026, 10, 19), [8, 20]);
+    final c = await pumpHistory(tester, repo);
+    await c.selectDay(DateTime.utc(2026, 10, 19));
+    await tester.pumpAndSettle();
+    Finder tileAt(String time) => find.descendant(
+        of: find.byType(DoseHistoryTile), matching: find.text(time));
+    // Morning tab open: the 20:00 dose shows only as a chip in the "Hộp thuốc" card.
+    expect(tileAt('08:00'), findsWidgets);
+    expect(tileAt('20:00'), findsNothing);
+    await tester.tap(find
+        .descendant(
+            of: find.byKey(const Key('history-summary')),
+            matching: find.text('20:00'))
+        .first);
+    await tester.pumpAndSettle();
+    expect(tileAt('20:00'), findsWidgets);
+    expect(tileAt('08:00'), findsNothing);
   });
 
   testWidgets(
@@ -286,7 +303,7 @@ void main() {
             onHorizontalDragStart: (_) => tabSwipes++,
             child: screen));
     final list = find.byKey(const Key('history-day-swipe'));
-    final week = find.byKey(const Key('history-week-swipe'));
+    final week = find.byKey(const Key('history-month-grid'));
     final overview = find.byKey(const Key('history-summary'));
 
     // Today: neither the week nor the day can go later; the top pane keeps the swipe.
@@ -349,7 +366,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('history-dose-list')), findsOneWidget);
       final top = tester.getSize(find.byKey(const Key('history-top-pane')));
-      expect(top.height, lessThanOrEqualTo(height * 0.6 + 0.5));
+      expect(top.height, lessThanOrEqualTo(height * 0.66 + 0.5));
     });
   }
 
@@ -369,11 +386,12 @@ void main() {
     await tester.pump();
     expect(tester.hasRunningAnimations, isFalse);
     expect(find.text('2/4 liều'), findsOneWidget);
+    // The selected month cell carries the day's taken/total.
     expect(
-        tester.getCenter(find.byKey(const Key('history-week-indicator'))).dx,
-        closeTo(
-            tester.getCenter(find.byKey(const ValueKey('history-week-19'))).dx,
-            1));
+        find.descendant(
+            of: find.byKey(const ValueKey('history-week-19')),
+            matching: find.text('2/4')),
+        findsOneWidget);
     await tester.tap(find.byType(DoseHistoryTile).first);
     await tester.pump();
     await tester.pump();

@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:drugtime_mobile/features/adherence_history/presentation/utils/reminder_palette.dart';
-import 'package:drugtime_mobile/core/utils/app_assets.dart';
-import 'package:drugtime_mobile/features/adherence_history/presentation/widgets/dose_timeline_rail.dart';
 import 'package:drugtime_mobile/features/adherence_history/domain/entities/adherence_history.dart';
 import 'package:drugtime_mobile/features/adherence_history/domain/entities/adherence_history_failure.dart';
 import 'package:drugtime_mobile/features/adherence_history/presentation/screens/adherence_month_screen.dart';
@@ -138,11 +135,15 @@ void main() {
     ];
     await showTab(true);
     expect(find.text('13:00'), findsNWidgets(2));
-    final midday = find.byKey(const ValueKey('BUỔI TRƯA'));
-    expect(find.text('Buổi trưa'), findsOneWidget);
-    expect(find.descendant(of: midday, matching: find.byType(DoseHistoryTile)),
+    // 13:00 thuộc buổi chiều; tab mở sẵn là buổi có liều đang chờ gần nhất.
+    final afternoon = find.byKey(const ValueKey('BUỔI CHIỀU'));
+    expect(
+        find.descendant(of: afternoon, matching: find.byType(DoseHistoryTile)),
         findsNWidgets(2));
 
+    await tester.tap(find.byKey(const ValueKey('period-BUỔI TỐI')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DoseHistoryTile), findsOneWidget);
     final evening = find.byType(DoseHistoryTile).last;
     await tester.ensureVisible(evening);
     await tester.pumpAndSettle();
@@ -202,12 +203,11 @@ void main() {
       (tester) async {
     final repo = FakeHistoryRepository();
     final c = await pumpHistory(tester, repo);
-    final open = tester
-        .widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.calendar_month_outlined))
-        .onPressed!;
-    open();
-    open();
+    final menu = tester
+        .widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>))
+        .onSelected!;
+    menu('month');
+    menu('month');
     await tester.pumpAndSettle();
     expect(find.byType(AdherenceMonthScreen), findsOneWidget);
     await tester.tap(find.byTooltip('Chọn tháng'));
@@ -401,15 +401,12 @@ void main() {
 
     Finder tileOf(int id) => find.byWidgetPredicate(
         (w) => w is DoseHistoryTile && w.dose.scheduleId == 100 + id);
-    String mascot(WidgetTester tester) => (tester
-            .widget<Image>(find.descendant(
-                of: find.byKey(const Key('reminder-scene-header')),
-                matching: find.byType(Image)))
-            .image as AssetImage)
-        .assetName;
+    Future<void> openPeriod(WidgetTester tester, String period) async {
+      await tester.tap(find.byKey(ValueKey('period-$period')));
+      await tester.pumpAndSettle();
+    }
 
-    testWidgets(
-        'now marker sits between passed and upcoming doses, ticks each minute',
+    testWidgets('countdown follows the clock each minute; tabs split by period',
         (tester) async {
       final semantics = tester.ensureSemantics();
       // 03:00 UTC = 10:00 in Vietnam; the device zone does not matter.
@@ -421,41 +418,16 @@ void main() {
               dose(3, 18, 0, HistoryDoseStatus.pending),
             ]);
       await pumpHistory(tester, repo, clock: () => now);
-      final marker = find.byKey(const Key('history-now-marker'));
-      expect(marker, findsOneWidget);
-      expect(find.text('Bây giờ · 10:00'), findsOneWidget);
-      // The line uses the neutral accent, never the "Bỏ lỡ" red.
-      final pill = tester.widget<Container>(find
-          .ancestor(
-              of: find.text('Bây giờ · 10:00'),
-              matching: find.byType(Container))
-          .first);
-      expect((pill.decoration as BoxDecoration).color, NowMarker.color);
-      expect(NowMarker.color, isNot(ReminderPalette.missed));
-      expect(tester.getTopLeft(marker).dy,
-          greaterThan(tester.getTopLeft(tileOf(1)).dy));
-      expect(tester.getTopLeft(marker).dy,
-          lessThan(tester.getTopLeft(tileOf(2)).dy));
-      // Countdown under 60 minutes, plain "Sắp tới" further ahead; no confirm action.
+      // Opens on the period of today's next pending dose.
+      expect(tileOf(1), findsOneWidget);
+      expect(tileOf(2), findsOneWidget);
+      expect(tileOf(3), findsNothing);
       expect(find.descendant(of: tileOf(2), matching: find.text('Còn 25 phút')),
-          findsOneWidget);
-      expect(find.descendant(of: tileOf(3), matching: find.text('Sắp tới')),
           findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('còn 25 phút')), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
-      // Rail: the dose already due is drawn as passed, the later ones are not.
-      Color? dotOf(int id) {
-        final row =
-            find.ancestor(of: tileOf(id), matching: find.byType(Stack)).first;
-        final dot = tester.widget<Container>(find.descendant(
-            of: row, matching: find.byKey(const Key('dose-rail-dot'))));
-        return (dot.decoration as BoxDecoration).color;
-      }
 
-      expect(dotOf(1), DoseRailSegment.passedColor);
-      expect(dotOf(2), isNot(DoseRailSegment.passedColor));
-
-      // Next minute boundary: no reload needed, the line and countdown follow the clock.
+      // Next minute boundary: no reload needed, the countdown follows the clock.
       final calls = repo.calls.length;
       now = DateTime.utc(2026, 10, 21, 3, 26);
       await tester.pump(const Duration(minutes: 1));
@@ -463,59 +435,18 @@ void main() {
       // Let the badge cross-fade finish.
       await tester.pump(const Duration(milliseconds: 300));
       expect(repo.calls.length, calls);
-      expect(find.text('Bây giờ · 10:26'), findsOneWidget);
-      expect(tester.getTopLeft(marker).dy,
-          greaterThan(tester.getTopLeft(tileOf(2)).dy));
-      expect(tester.getTopLeft(marker).dy,
-          lessThan(tester.getTopLeft(tileOf(3)).dy));
       // 10:25 has passed: its badge falls back to the real status, not "Sắp tới".
       expect(
           find.descendant(of: tileOf(2), matching: find.textContaining('Còn')),
           findsNothing);
       expect(find.descendant(of: tileOf(2), matching: find.text('Sắp tới')),
           findsNothing);
+
+      await openPeriod(tester, 'BUỔI TỐI');
+      expect(tileOf(1), findsNothing);
+      expect(find.descendant(of: tileOf(3), matching: find.text('Sắp tới')),
+          findsOneWidget);
       semantics.dispose();
-    });
-
-    testWidgets('no marker on another day; mascot follows today',
-        (tester) async {
-      final repo = FakeHistoryRepository()
-        ..transform = (h) => withToday(h, [
-              dose(1, 8, 0, HistoryDoseStatus.taken),
-              dose(2, 18, 0, HistoryDoseStatus.pending),
-            ]);
-      final c = await pumpHistory(tester, repo);
-      expect(find.byKey(const Key('history-now-marker')), findsOneWidget);
-      expect(mascot(tester), AppAssets.mascotHello);
-      await c.selectDay(DateTime.utc(2026, 10, 19));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('history-now-marker')), findsNothing);
-      // Viewing another day keeps the mascot on today's progress.
-      expect(mascot(tester), AppAssets.mascotHello);
-    });
-
-    testWidgets('today all taken → happy, any missed → thinking',
-        (tester) async {
-      final happy = FakeHistoryRepository()
-        ..transform = (h) => withToday(h, [
-              dose(1, 7, 0, HistoryDoseStatus.taken),
-              dose(2, 9, 0, HistoryDoseStatus.taken),
-            ]);
-      await pumpHistory(tester, happy);
-      expect(mascot(tester), AppAssets.mascotHappy);
-      // All doses are behind "now": the line sits after the last one.
-      expect(tester.getTopLeft(find.byKey(const Key('history-now-marker'))).dy,
-          greaterThan(tester.getTopLeft(tileOf(2)).dy));
-
-      final thinking = FakeHistoryRepository()
-        ..transform = (h) => withToday(h, [
-              dose(1, 7, 0, HistoryDoseStatus.missed),
-              dose(2, 18, 0, HistoryDoseStatus.pending),
-            ]);
-      await tester.pumpWidget(const SizedBox());
-      await pumpHistory(tester, thinking);
-      expect(mascot(tester), AppAssets.mascotThinking);
-      expect(find.bySemanticsLabel('Dumi, linh vật DrugTime'), findsOneWidget);
     });
 
     testWidgets('returning to the app refreshes the clock at once',
@@ -524,10 +455,10 @@ void main() {
       final repo = FakeHistoryRepository()
         ..transform = (h) => withToday(h, [
               dose(1, 8, 0, HistoryDoseStatus.taken),
-              dose(2, 18, 0, HistoryDoseStatus.pending),
+              dose(2, 10, 50, HistoryDoseStatus.pending),
             ]);
       await pumpHistory(tester, repo, clock: () => now);
-      expect(find.text('Bây giờ · 10:00'), findsOneWidget);
+      expect(find.text('Còn 50 phút'), findsOneWidget);
       for (final state in [
         AppLifecycleState.inactive,
         AppLifecycleState.hidden,
@@ -545,7 +476,7 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(state);
       }
       await tester.pumpAndSettle();
-      expect(find.text('Bây giờ · 10:40'), findsOneWidget);
+      expect(find.text('Còn 10 phút'), findsOneWidget);
     });
 
     testWidgets(
@@ -556,14 +487,14 @@ void main() {
       final repo = FakeHistoryRepository()
         ..transform = (h) => withToday(h, [
               dose(1, 8, 0, HistoryDoseStatus.taken),
-              dose(2, 18, 0, HistoryDoseStatus.pending),
+              dose(2, 10, 50, HistoryDoseStatus.pending),
             ]);
       // The screen reads the clock once per build, so the call count tracks its rebuilds.
       await pumpHistory(tester, repo, clock: () {
         builds++;
         return now;
       });
-      expect(find.text('Bây giờ · 10:00'), findsOneWidget);
+      expect(find.text('Còn 50 phút'), findsOneWidget);
 
       await tester.tap(tileOf(1));
       await tester.pumpAndSettle();
@@ -580,13 +511,14 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Chi tiết liều dùng'), findsNothing);
-      expect(find.text('Bây giờ · 10:05'), findsOneWidget);
+      expect(find.text('Còn 45 phút'), findsOneWidget);
 
       // Ticking resumes once the tab is uncovered.
       now = DateTime.utc(2026, 10, 21, 3, 6);
       await tester.pump(const Duration(minutes: 1));
       await tester.pump();
-      expect(find.text('Bây giờ · 10:06'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Còn 44 phút'), findsOneWidget);
     });
   });
 
@@ -695,7 +627,7 @@ void main() {
 }
 
 Future<void> _openHistoryMonth(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Mở lịch tháng'));
+  await tapHistoryMonthMenu(tester);
   await tester.pumpAndSettle();
 }
 

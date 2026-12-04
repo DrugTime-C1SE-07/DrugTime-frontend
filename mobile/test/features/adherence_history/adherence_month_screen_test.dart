@@ -8,7 +8,7 @@ void main() {
   testWidgets('month screen follows compact prototype summary and calendar',
       (tester) async {
     final controller = await pumpHistory(tester, FakeHistoryRepository());
-    await tester.tap(find.byTooltip('Mở lịch tháng'));
+    await tapHistoryMonthMenu(tester);
     await tester.pumpAndSettle();
 
     expect(find.byType(ReminderSceneHeader), findsOneWidget);
