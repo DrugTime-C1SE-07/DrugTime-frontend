@@ -25,8 +25,9 @@ abstract final class ReminderPalette {
   static const morningInk = Color(0xFFB94712);
   static const noonBackground = Color(0xFFFFF1BE);
   static const noonInk = Color(0xFF8B6500);
-  static const afternoonBackground = Color(0xFFFFEAD4);
-  static const afternoonInk = Color(0xFFB35B1E);
+  // Hồng san hô: tách hẳn khỏi cam của buổi sáng và tím của buổi tối.
+  static const afternoonBackground = Color(0xFFFFE4EC);
+  static const afternoonInk = Color(0xFFB42357);
   static const eveningBackground = Color(0xFFEDE7FF);
   static const eveningInk = Color(0xFF6941C6);
 
