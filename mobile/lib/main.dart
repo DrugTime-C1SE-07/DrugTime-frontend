@@ -15,6 +15,7 @@ import 'features/family/data/repositories/remote_family_alert_repository.dart';
 import 'features/family/presentation/state/family_alert_controller.dart';
 
 import 'app/app.dart';
+import 'app/reminder_launch_app.dart';
 import 'app/adherence_demo_app.dart';
 import 'app/missing_config_app.dart';
 import 'core/api/api_client.dart';
@@ -59,6 +60,10 @@ import 'core/security/app_lock_settings_store.dart';
 import 'core/security/device_authenticator.dart';
 import 'features/simple_mode/data/simple_mode_store.dart';
 import 'features/simple_mode/presentation/state/simple_mode_controller.dart';
+
+/// Android chọn entrypoint này khi mở app từ thông báo nhắc liều (MainActivity.kt).
+@pragma('vm:entry-point')
+Future<void> reminderMain() => runReminderLaunch();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

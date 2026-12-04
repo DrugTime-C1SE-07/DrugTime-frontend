@@ -15,6 +15,40 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val KEYGUARD_CHANNEL = "vn.drugtime.drugtime_mobile/keyguard"
+        private const val REMINDER_ENTRYPOINT = "reminderMain"
+
+        // Thông báo nhắc liều của flutter_local_notifications: action SELECT_NOTIFICATION,
+        // payload JSON có "scheduled_at" (thông báo người thân/lời nhắc gửi tới thì không).
+        fun reminderScheduledAt(intent: Intent?): String? {
+            if (intent == null || intent.action != "SELECT_NOTIFICATION") return null
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+            val payload = intent.getStringExtra("payload") ?: return null
+            return try {
+                org.json.JSONObject(payload).optString("scheduled_at").ifEmpty { null }
+            } catch (_: org.json.JSONException) {
+                null
+            }
+        }
+    }
+
+    // Khởi động lạnh từ thông báo nhắc: chạy engine chỉ dựng màn nhắc, không nạp cả app.
+    private val reminderAt: String? by lazy { reminderScheduledAt(intent) }
+    private val reminderOnly: Boolean get() = reminderAt != null
+
+    override fun getDartEntrypointFunctionName(): String =
+        if (reminderOnly) REMINDER_ENTRYPOINT else super.getDartEntrypointFunctionName()
+
+    override fun onNewIntent(intent: Intent) {
+        // Engine màn nhắc chỉ giữ một nhóm liều và không có app: intent mới (launcher, thông báo
+        // khác, nhắc giờ khác) dựng lại activity để chọn đúng entrypoint.
+        if (reminderOnly) {
+            // Cùng cữ (thông báo lặp, chạm thông báo đang hiện): giữ màn đang mở.
+            if (reminderScheduledAt(intent) == reminderAt) return
+            finish()
+            startActivity(intent)
+            return
+        }
+        super.onNewIntent(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,6 +132,11 @@ class MainActivity : FlutterFragmentActivity() {
                     // Xác nhận liều trên màn khóa xong: quay lại màn khóa, không lộ Trang chủ.
                     moveTaskToBack(true)
                     result.success(null)
+                }
+                "finishReminder" -> {
+                    // Màn nhắc riêng xong việc: đóng hẳn task, về màn khóa/màn trước đó.
+                    result.success(null)
+                    finishAndRemoveTask()
                 }
                 "consumeUserLeftApp" -> {
                     result.success(userLeftApp)

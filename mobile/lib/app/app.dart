@@ -43,6 +43,7 @@ import '../features/adherence/domain/repositories/adherence_repository.dart';
 import '../features/auth/presentation/state/auth_controller.dart';
 import '../features/adherence_history/domain/repositories/adherence_history_repository.dart';
 import '../features/adherence_history/presentation/state/adherence_history_controller.dart';
+import '../features/notification_inbox/notification_inbox.dart';
 import '../core/notification/device_token_coordinator.dart';
 import '../core/notification/family_push_service.dart';
 import '../core/notification/reminder_notification_scheduler.dart';
@@ -131,6 +132,7 @@ class DrugTimeApp extends StatefulWidget {
     this.reminderSyncCoordinator,
     this.reminderSoundController,
     this.notificationPreferencesController,
+    this.inboxReadStore,
     this.shouldAskReminderPermissions,
     this.keyguardPlatform,
     this.appLockController,
@@ -233,6 +235,9 @@ class DrugTimeApp extends StatefulWidget {
 
   /// Tùy chọn màn Thông báo & Nhắc nhở; null thì màn đó hiện chưa khả dụng.
   final NotificationPreferencesController? notificationPreferencesController;
+
+  /// Trạng thái đã đọc của màn "Thông báo"; mặc định lưu bằng SharedPreferences.
+  final InboxReadStore? inboxReadStore;
 
   /// Chỉ xin quyền nhắc thuốc khi trả `true` (lần đầu sau khi cài); `null` thì luôn xin.
   final Future<bool> Function()? shouldAskReminderPermissions;
@@ -587,6 +592,11 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
   StreamSubscription<Uri>? _inviteLinks;
 
   AuthController get _auth => widget.authController;
+  late final NotificationInboxController _inbox = NotificationInboxController(
+      widget.inboxReadStore ??
+          (widget.preview
+              ? MemoryInboxReadStore()
+              : SharedPreferencesInboxReadStore()));
   late final AdherenceHistoryController _history = AdherenceHistoryController(
     widget.adherenceHistoryRepository,
     scheduleSource: widget.scheduleSource ??
@@ -1103,6 +1113,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     _healthSetup.dispose();
     _homeSchedule.dispose();
     _history.dispose();
+    _inbox.dispose();
     _fallbackPreferences.dispose();
     final syncEngine = widget.doseOutboxSyncEngine;
     if (syncEngine != null) unawaited(syncEngine.dispose());
@@ -1146,6 +1157,8 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
                       controller: _healthSetup,
                       child: AdherenceHistoryScope(
                         controller: _history,
+                        child: NotificationInboxScope(
+                        controller: _inbox,
                         child: HomeScheduleScope(
                           controller: _homeSchedule,
                           child: MealPlanScope(
@@ -1158,6 +1171,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
                                   : const _SessionLoadingApp(),
                             ),
                           ),
+                        ),
                         ),
                       ),
                     ),

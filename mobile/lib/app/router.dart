@@ -62,6 +62,7 @@ import '../features/profile/presentation/screens/profile_settings_screen.dart';
 import '../features/profile/presentation/screens/help_screen.dart';
 import '../features/interaction_check/presentation/screens/interaction_history_screen.dart';
 import '../features/family_link/presentation/screens/invite_caregiver_screen.dart';
+import '../features/notification_inbox/notification_inbox_screen.dart';
 import '../features/profile/presentation/state/health_setup_controller.dart';
 
 enum HomeEntry { profileCompleted }
@@ -74,6 +75,7 @@ abstract final class AppRoutes {
   static const receivedReminders = '/dose-reminders/received';
   static const profileInvite = '/profile/invite';
   static const profileNotifications = '/profile/notifications';
+  static const notificationInbox = '/notifications';
   static const profileReminderSound = '/profile/notifications/sound';
   static const profileHelp = '/profile/help';
   static const profileSettings = '/profile/settings';
@@ -168,6 +170,8 @@ Route<dynamic>? onGenerateRoute(
                 settings.arguments is int ? settings.arguments! as int : null)),
     AppRoutes.profileInvite => MaterialPageRoute<void>(
         settings: settings, builder: (_) => const InviteCaregiverScreen()),
+    AppRoutes.notificationInbox => MaterialPageRoute<void>(
+        settings: settings, builder: (_) => const NotificationInboxScreen()),
     AppRoutes.profileNotifications => MaterialPageRoute<void>(
         settings: settings,
         builder: (_) => const NotificationPreferencesScreen()),
