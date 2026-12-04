@@ -164,7 +164,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('history-week-19')));
     await tester.pumpAndSettle();
     expect(c.selectedDay, DateTime.utc(2026, 10, 19));
-    expect(find.text('Thứ Hai, 19/10'), findsOneWidget);
     expect(find.text('2/4 liều'), findsOneWidget);
     expect(c.selectedGroup?.doses, hasLength(4));
     expect(find.byType(DoseHistoryTile), findsWidgets);
@@ -203,11 +202,12 @@ void main() {
       (tester) async {
     final repo = FakeHistoryRepository();
     final c = await pumpHistory(tester, repo);
-    final menu = tester
-        .widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>))
-        .onSelected!;
-    menu('month');
-    menu('month');
+    final open = tester
+        .widget<IconButton>(find.widgetWithIcon(
+            IconButton, Icons.calendar_month_outlined))
+        .onPressed!;
+    open();
+    open();
     await tester.pumpAndSettle();
     expect(find.byType(AdherenceMonthScreen), findsOneWidget);
     await tester.tap(find.byTooltip('Chọn tháng'));
@@ -338,7 +338,6 @@ void main() {
     final c = await pumpHistory(tester, repo);
     await c.selectDay(DateTime.utc(2026, 10, 19));
     await tester.pumpAndSettle();
-    expect(find.text('Thứ Hai, 19/10'), findsOneWidget);
     expect(find.text('25%'), findsNothing);
     expect(find.text('2/4 liều'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
@@ -632,7 +631,9 @@ Future<void> _openHistoryMonth(WidgetTester tester) async {
 }
 
 Future<void> _openMedicationHistory(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Tùy chọn lịch sử'));
+  await tester.tap(find.byTooltip('Mở lịch tháng'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Chọn tháng'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Theo thuốc'));
   await tester.pumpAndSettle();

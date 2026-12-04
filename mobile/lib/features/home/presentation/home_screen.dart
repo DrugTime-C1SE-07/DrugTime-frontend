@@ -19,6 +19,7 @@ import 'scene/home_pet_signals.dart';
 import 'scene/living_banner.dart';
 import 'widgets/home_dose_timeline.dart';
 import '../../meal_suggestion/presentation/widgets/today_menu_row.dart';
+import '../../notification_inbox/notification_inbox_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen(
@@ -188,15 +189,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ink: ink,
               night: homeGreeting(at).night,
             ),
-      trailing: Material(
-          color: Colors.white,
-          shape: const CircleBorder(),
-          child: IconButton(
-              key: const Key('home-notification-bell'),
-              tooltip: 'Thông báo',
-              onPressed: () =>
-                  Navigator.pushNamed(context, AppRoutes.profileNotifications),
-              icon: const Icon(LucideIcons.bell, color: AppColors.brand))),
+      trailing: InboxBellButton(
+          onPressed: () =>
+              Navigator.pushNamed(context, AppRoutes.notificationInbox),
+          icon: const Icon(LucideIcons.bell, color: AppColors.brand)),
       chips: chips,
     );
     // Banner, shortcuts and the "Lịch hôm nay" header stay put; only the day's doses scroll

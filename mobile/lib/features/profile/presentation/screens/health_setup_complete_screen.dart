@@ -43,7 +43,7 @@ class HealthSetupCompleteScreen extends StatelessWidget {
                 final gap = compact ? 28.0 : 76.0;
                 final mascotFrame = compact ? 144.0 : 190.0;
                 return ListView(
-                  physics: const BouncingScrollPhysics(),
+                  physics: const ClampingScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(20, gap, 20, 26),
                   children: [
                     Center(

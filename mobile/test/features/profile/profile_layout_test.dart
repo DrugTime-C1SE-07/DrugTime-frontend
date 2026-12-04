@@ -16,6 +16,7 @@ import 'package:drugtime_mobile/features/profile/presentation/screens/personal_p
 import 'package:drugtime_mobile/features/profile/presentation/screens/medical_profile_screen.dart';
 import 'package:drugtime_mobile/features/profile/presentation/state/profile_controller.dart';
 import 'package:drugtime_mobile/app/theme/app_theme.dart';
+import 'package:drugtime_mobile/features/adherence_history/presentation/utils/reminder_palette.dart';
 import 'package:drugtime_mobile/features/profile/domain/entities/condition.dart';
 import 'package:drugtime_mobile/features/profile/domain/entities/health_profile.dart';
 import 'profile_test_helpers.dart';
@@ -241,7 +242,7 @@ void main() {
       expect(tester.getSize(card).width, 335);
       expect(
           (tester.widget<Container>(card).decoration! as BoxDecoration).color,
-          AppColors.brandTint);
+          ReminderPalette.surfaceTint);
       expect(find.text('0912345678'), findsOneWidget);
 
       final row = find.byKey(const Key('personal-profile-tile'));
@@ -250,7 +251,7 @@ void main() {
           find.descendant(of: row, matching: find.byType(Container)).first);
       expect(tile, const Size(AppSizes.iconTile, AppSizes.iconTile));
       expect(tester.widget<Divider>(find.byType(Divider).first).color,
-          AppColors.dividerSoft);
+          ReminderPalette.header);
     });
 
     testWidgets('S08 phone subtitle falls back when phone_number is null',

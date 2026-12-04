@@ -102,11 +102,14 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
     }
   }
 
-  /// Sau khi gửi mã thành công: linh vật ăn mừng, chờ một nhịp rồi mới chuyển màn.
-  Future<void> _celebrate() async {
-    _mascot.play(MascotMood.celebrate);
-    if (_reduceMotion) return;
-    await Future<void>.delayed(const Duration(milliseconds: 450));
+  /// Sau khi gửi mã thành công: linh vật ăn mừng trong lúc màn nhập mã trượt vào.
+  void _celebrate() => _mascot.play(MascotMood.celebrate);
+
+  void _useSentCode(AuthController auth) {
+    if (!auth.useSentCode()) return;
+    setState(() => _emailError = null);
+    Navigator.of(context)
+        .pushNamed(AppRoutes.otpEmail, arguments: auth.lastSentIdentifier);
   }
 
   Future<void> _send(AuthController? auth) async {
@@ -140,8 +143,7 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
           setState(() => _emailError = auth.errorMessage);
           return;
         }
-        await _celebrate();
-        if (!mounted) return;
+        _celebrate();
         Navigator.of(context).pushNamed(AppRoutes.otpEmail, arguments: email);
       } else if (widget.onSubmitOtp case final submit?) {
         await submit(email, LoginMethod.email);
@@ -272,6 +274,17 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
                                   onTermsTapped: widget.onTermsTapped,
                                   onPrivacyTapped: widget.onPrivacyTapped,
                                 ),
+                                if (auth?.otpMaybeSent ?? false)
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton(
+                                      key: const Key('login-use-sent-code'),
+                                      onPressed: sending
+                                          ? null
+                                          : () => _useSentCode(auth!),
+                                      child: const Text('Đã nhận mã? Nhập mã'),
+                                    ),
+                                  ),
                                 const SizedBox(height: 18),
                                 // nút bám đáy sheet: khoảng trống dư nằm trên nút,
                                 // không bỏ trống dưới nút (màn nhỏ vẫn cuộn như cũ)

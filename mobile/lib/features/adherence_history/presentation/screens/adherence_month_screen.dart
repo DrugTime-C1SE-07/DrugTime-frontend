@@ -12,8 +12,11 @@ import '../utils/reminder_palette.dart';
 import '../widgets/reminder_scene_header.dart';
 
 class AdherenceMonthScreen extends StatefulWidget {
-  const AdherenceMonthScreen({super.key, this.onRetry});
+  const AdherenceMonthScreen({super.key, this.onRetry, this.onOpenMedication});
   final Future<void> Function()? onRetry;
+
+  /// Opens the "Theo thuốc" page; null hides the menu item.
+  final VoidCallback? onOpenMedication;
 
   @override
   State<AdherenceMonthScreen> createState() => _AdherenceMonthScreenState();
@@ -54,8 +57,12 @@ class _AdherenceMonthScreenState extends State<AdherenceMonthScreen> {
                   ),
                   trailing: PopupMenuButton<int>(
                     tooltip: 'Chọn tháng',
-                    onSelected: (delta) => unawaited(c.changeMonth(delta)),
+                    onSelected: (delta) => delta == 0
+                        ? widget.onOpenMedication?.call()
+                        : unawaited(c.changeMonth(delta)),
                     itemBuilder: (_) => [
+                      if (widget.onOpenMedication != null)
+                        const PopupMenuItem(value: 0, child: Text('Theo thuốc')),
                       if (c.canGoPrevious)
                         const PopupMenuItem(
                             value: -1, child: Text('Tháng trước')),

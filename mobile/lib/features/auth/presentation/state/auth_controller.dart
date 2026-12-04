@@ -30,6 +30,11 @@ class AuthController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   String? get infoMessage => _infoMessage;
   String? get lastSentIdentifier => _lastSentIdentifier;
+
+  /// Lần gửi mã gần nhất hết giờ chờ hoặc máy chủ bận: email có thể vẫn đã tới
+  /// (Supabase gửi mail trước khi trả lời). Cho phép vào màn nhập mã bằng [useSentCode].
+  bool get otpMaybeSent => _pendingIdentifier != null;
+  String? _pendingIdentifier;
   AuthSession? get currentSession => _currentSession;
   bool get isAuthenticated => _currentSession?.isExpired == false;
 
@@ -141,6 +146,7 @@ class AuthController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
+    _pendingIdentifier = null;
     try {
       await _repository.requestOtp(phone: phone, email: email);
       _lastSentIdentifier = phone ?? email;
@@ -148,12 +154,40 @@ class AuthController extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return true;
+    } on AuthApiException catch (e) {
+      if (e.kind == AuthErrorKind.rateLimited) {
+        // Gửi lặp trong thời gian chờ: mã của lần trước vẫn còn hiệu lực.
+        _lastSentIdentifier = phone ?? email;
+        _infoMessage =
+            'Mã OTP đã được gửi tới $displayTarget, vui lòng kiểm tra hộp thư';
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      }
+      if (e.kind == AuthErrorKind.unavailable ||
+          e.kind == AuthErrorKind.network) {
+        _pendingIdentifier = phone ?? email;
+      }
+      _errorMessage = _messageFor(e, _AuthStep.requestOtp);
+      _isLoading = false;
+      notifyListeners();
+      return false;
     } catch (e) {
       _errorMessage = _messageFor(e, _AuthStep.requestOtp);
       _isLoading = false;
       notifyListeners();
       return false;
     }
+  }
+
+  /// Người dùng đã nhận được mã dù lần gửi báo lỗi: dùng địa chỉ vừa gửi để xác thực.
+  bool useSentCode() {
+    final target = _pendingIdentifier;
+    if (target == null) return false;
+    _pendingIdentifier = null;
+    _lastSentIdentifier = target;
+    clearMessages();
+    return true;
   }
 
   /// Xác thực mã OTP nhận được từ người dùng.

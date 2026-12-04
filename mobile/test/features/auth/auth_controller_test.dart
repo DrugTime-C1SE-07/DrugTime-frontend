@@ -29,6 +29,24 @@ class _FailingRepository extends InMemoryAuthRepository {
       throw error;
 }
 
+/// Gửi mã lỗi theo [error]; ghi lại email được xác thực.
+class _RecordingRepository extends InMemoryAuthRepository {
+  _RecordingRepository(this.error) : super(simulatedDelay: Duration.zero);
+
+  final Object error;
+  String? verifiedEmail;
+
+  @override
+  Future<void> requestOtp({String? phone, String? email}) async => throw error;
+
+  @override
+  Future<AuthSession> verifyOtp(
+      {String? phone, String? email, required String token}) async {
+    verifiedEmail = email;
+    throw const AuthApiException(AuthErrorKind.invalidCredentials);
+  }
+}
+
 AuthSession _session({bool profileComplete = false}) => AuthSession(
       userId: 'u-1',
       accessToken: 'app-token',
@@ -112,14 +130,54 @@ void main() {
       });
     }
 
-    test('request OTP 429 → thông điệp thử lại sau', () async {
+    test('request OTP 429 → coi như đã gửi, vào màn nhập mã', () async {
       final controller = AuthController(
           _FailingRepository(const AuthApiException(AuthErrorKind.rateLimited)))
         ..setMethod(LoginMethod.email);
 
+      expect(await controller.requestOtp('lan@example.com'), isTrue);
+      expect(controller.errorMessage, isNull);
+      expect(controller.lastSentIdentifier, 'lan@example.com');
+      expect(controller.infoMessage, contains('đã được gửi'));
+    });
+
+    test('verify sau 429 dùng đúng email vừa gửi', () async {
+      final repo = _RecordingRepository(
+          const AuthApiException(AuthErrorKind.rateLimited));
+      final controller = AuthController(repo)..setMethod(LoginMethod.email);
+
+      await controller.requestOtp('lan@example.com');
+      await controller.verifyOtp(token: '123456');
+
+      expect(repo.verifiedEmail, 'lan@example.com');
+    });
+
+    for (final kind in [AuthErrorKind.unavailable, AuthErrorKind.network]) {
+      test('request OTP $kind → báo lỗi, cho phép nhập mã đã nhận', () async {
+        final repo = _RecordingRepository(AuthApiException(kind));
+        final controller = AuthController(repo)..setMethod(LoginMethod.email);
+
+        expect(await controller.requestOtp('lan@example.com'), isFalse);
+        expect(controller.errorMessage, isNotNull);
+        expect(controller.otpMaybeSent, isTrue);
+        expect(controller.lastSentIdentifier, isNull);
+
+        expect(controller.useSentCode(), isTrue);
+        expect(controller.otpMaybeSent, isFalse);
+        expect(controller.errorMessage, isNull);
+        await controller.verifyOtp(token: '123456');
+        expect(repo.verifiedEmail, 'lan@example.com');
+      });
+    }
+
+    test('lỗi nhập liệu khi gửi mã không mở lối nhập mã', () async {
+      final controller = AuthController(_FailingRepository(
+          const AuthApiException(AuthErrorKind.invalidInput)))
+        ..setMethod(LoginMethod.email);
+
       expect(await controller.requestOtp('lan@example.com'), isFalse);
-      expect(controller.errorMessage,
-          'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút');
+      expect(controller.otpMaybeSent, isFalse);
+      expect(controller.useSentCode(), isFalse);
     });
 
     test('lỗi không phải AuthApiException không lộ nội dung', () async {

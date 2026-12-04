@@ -85,7 +85,7 @@ class _ReminderDayOverviewState extends State<ReminderDayOverview> {
       key: const Key('history-summary'),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(
-        color: ReminderPalette.header,
+        color: ReminderPalette.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: ReminderPalette.outline),
         boxShadow: ReminderPalette.cardShadow,
@@ -127,7 +127,7 @@ class _ReminderDayOverviewState extends State<ReminderDayOverview> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: ReminderPalette.surface,
+                      color: ReminderPalette.header,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text('Còn ${summary!.pending} liều đang chờ',

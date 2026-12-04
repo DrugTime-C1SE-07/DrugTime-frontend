@@ -7,7 +7,7 @@ import 'package:drugtime_mobile/features/profile/presentation/state/profile_cont
 import '../profile/profile_test_helpers.dart';
 
 void main() {
-  testWidgets('Tapping home notification bell navigates to profile notifications route', (tester) async {
+  testWidgets('Tapping home notification bell opens the notification inbox', (tester) async {
     tester.view.physicalSize = const Size(430, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -26,10 +26,10 @@ void main() {
         child: MaterialApp(
           onGenerateRoute: (settings) {
             pushedRoute = settings.name;
-            if (settings.name == AppRoutes.profileNotifications) {
+            if (settings.name == AppRoutes.notificationInbox) {
               return MaterialPageRoute<void>(
                 settings: settings,
-                builder: (_) => const Scaffold(body: Text('Notification Preferences Page')),
+                builder: (_) => const Scaffold(body: Text('Notification Inbox Page')),
               );
             }
             return MaterialPageRoute<void>(
@@ -59,9 +59,8 @@ void main() {
     await tester.tap(bellFinder);
     await tester.pumpAndSettle();
 
-    // Verify navigated to profile notifications
-    expect(pushedRoute, AppRoutes.profileNotifications);
-    expect(find.text('Notification Preferences Page'), findsOneWidget);
+    expect(pushedRoute, AppRoutes.notificationInbox);
+    expect(find.text('Notification Inbox Page'), findsOneWidget);
   });
 }
 
