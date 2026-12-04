@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/app_shell.dart';
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../adherence_history/presentation/utils/reminder_palette.dart';
 import '../../../auth/presentation/state/auth_controller.dart';
 import '../../../family_link/presentation/screens/caregivers_screen.dart';
 import '../state/profile_controller.dart';
@@ -14,7 +15,8 @@ import '../widgets/profile_notices.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, this.active = true});
-  static const canvasColor = Color(0xFFF5F7F6);
+  // Cùng nền kem với Thuốc và Lịch nhắc.
+  static const canvasColor = ReminderPalette.canvas;
   final bool active;
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -100,145 +102,161 @@ class _ProfileScreenState extends State<ProfileScreen>
     return ColoredBox(
       color: ProfileScreen.canvasColor,
       child: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: c.load,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 64),
-                child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Dải màu theo giờ trong ngày như header "Thuốc của tôi" và "Lịch nhắc".
+            Material(
+              color: ReminderPalette.headerFor(DateTime.now()),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 64),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Hồ sơ', style: AppTextStyles.display),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Cài đặt hồ sơ',
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.brandTint,
+                          fixedSize: const Size(
+                            AppSizes.tapTarget,
+                            AppSizes.tapTarget,
+                          ),
+                          padding: EdgeInsets.zero,
+                        ),
+                        icon: const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child:
+                              ProfileIcon('h-settings', color: AppColors.brand),
+                        ),
+                        onSelected: (value) {
+                          if (value == 'logout') _logout();
+                          if (value == 'settings') {
+                            Navigator.pushNamed(
+                                context, AppRoutes.profileSettings,
+                                arguments:
+                                    ProfileSettingsArgs(logout: _logout));
+                          }
+                        },
+                        enabled: !_loggingOut,
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                              value: 'settings', child: Text('Cài đặt')),
+                          PopupMenuItem(
+                            value: 'logout',
+                            child: Text('Đăng xuất'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: c.load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                   children: [
-                    const Expanded(
-                      child: Text('Hồ sơ', style: AppTextStyles.display),
+                    const ProfileNotices(),
+                    _ProfileCard(
+                      name: c.profile?.fullName ?? 'Chưa cung cấp',
+                      phone: c.profile?.phone == null
+                          ? 'Chưa có số điện thoại'
+                          : profilePhoneLabel(c.profile!.phone),
+                      onEdit: () => _open(AppRoutes.personalProfile),
                     ),
-                    PopupMenuButton<String>(
-                      tooltip: 'Cài đặt hồ sơ',
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.brandTint,
-                        fixedSize: const Size(
-                          AppSizes.tapTarget,
-                          AppSizes.tapTarget,
-                        ),
-                        padding: EdgeInsets.zero,
+                    const SizedBox(height: 16),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: ReminderPalette.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: ReminderPalette.outline),
+                        boxShadow: ReminderPalette.cardShadow,
                       ),
-                      icon: const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child:
-                            ProfileIcon('h-settings', color: AppColors.brand),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          _menu(
+                            'Thông tin cá nhân',
+                            'Họ tên, ngày sinh, giới tính',
+                            'h-user',
+                            () => _open(AppRoutes.personalProfile),
+                            key: const Key('personal-profile-tile'),
+                          ),
+                          _divider(),
+                          _menu(
+                            'Hồ sơ sức khỏe',
+                            c.profile == null
+                                ? 'Thông tin bệnh nền'
+                                : '${c.profile!.chronicConditions.length} bệnh nền',
+                            'h-heart',
+                            () => _open(AppRoutes.medicalProfile),
+                            key: const Key('medical-profile-tile'),
+                          ),
+                          _divider(),
+                          _menu(
+                            'Người giám sát',
+                            'Quản lý người giám sát',
+                            'h-users',
+                            _openCaregivers,
+                            key: const Key('supervisors-tile'),
+                          ),
+                          _divider(),
+                          _menu(
+                            'Chia sẻ và liên kết',
+                            'Kết nối với người thân',
+                            'h-share',
+                            () => _open(AppRoutes.shareAndLink),
+                            key: const Key('share-and-link-tile'),
+                          ),
+                          _divider(),
+                          _menu(
+                            'Thông báo & Nhắc nhở',
+                            'Âm thanh, giờ nhắc, nhắc lại',
+                            'h-bell',
+                            () => Navigator.pushNamed(
+                                context, AppRoutes.profileNotifications),
+                            key: const Key('notifications-tile'),
+                          ),
+                          _divider(),
+                          _menu(
+                            'Quyền riêng tư & Bảo mật',
+                            'Dữ liệu và quyền truy cập',
+                            'h-shield',
+                            () => _open(AppRoutes.privacySettings),
+                            key: const Key('privacy-settings-tile'),
+                          ),
+                          _divider(),
+                          _menu(
+                            'Trợ giúp',
+                            'Câu hỏi thường gặp, liên hệ',
+                            'h-help-circle',
+                            () => Navigator.pushNamed(
+                                context, AppRoutes.profileHelp),
+                            key: const Key('profile-help-tile'),
+                          ),
+                        ],
                       ),
-                      onSelected: (value) {
-                        if (value == 'logout') _logout();
-                        if (value == 'settings') {
-                          Navigator.pushNamed(
-                              context, AppRoutes.profileSettings,
-                              arguments: ProfileSettingsArgs(logout: _logout));
-                        }
-                      },
-                      enabled: !_loggingOut,
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                            value: 'settings', child: Text('Cài đặt')),
-                        PopupMenuItem(
-                          value: 'logout',
-                          child: Text('Đăng xuất'),
-                        ),
-                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
-              const ProfileNotices(),
-              _ProfileCard(
-                name: c.profile?.fullName ?? 'Chưa cung cấp',
-                phone: c.profile?.phone == null
-                    ? 'Chưa có số điện thoại'
-                    : profilePhoneLabel(c.profile!.phone),
-                onEdit: () => _open(AppRoutes.personalProfile),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                  boxShadow: AppShadows.cardElevation,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    _menu(
-                      'Thông tin cá nhân',
-                      'Họ tên, ngày sinh, giới tính',
-                      'h-user',
-                      () => _open(AppRoutes.personalProfile),
-                      key: const Key('personal-profile-tile'),
-                    ),
-                    _divider(),
-                    _menu(
-                      'Hồ sơ sức khỏe',
-                      c.profile == null
-                          ? 'Thông tin bệnh nền'
-                          : '${c.profile!.chronicConditions.length} bệnh nền',
-                      'h-heart',
-                      () => _open(AppRoutes.medicalProfile),
-                      key: const Key('medical-profile-tile'),
-                    ),
-                    _divider(),
-                    _menu(
-                      'Người giám sát',
-                      'Quản lý người giám sát',
-                      'h-users',
-                      _openCaregivers,
-                      key: const Key('supervisors-tile'),
-                    ),
-                    _divider(),
-                    _menu(
-                      'Chia sẻ và liên kết',
-                      'Kết nối với người thân',
-                      'h-share',
-                      () => _open(AppRoutes.shareAndLink),
-                      key: const Key('share-and-link-tile'),
-                    ),
-                    _divider(),
-                    _menu(
-                      'Thông báo & Nhắc nhở',
-                      'Âm thanh, giờ nhắc, nhắc lại',
-                      'h-bell',
-                      () => Navigator.pushNamed(
-                          context, AppRoutes.profileNotifications),
-                      key: const Key('notifications-tile'),
-                    ),
-                    _divider(),
-                    _menu(
-                      'Quyền riêng tư & Bảo mật',
-                      'Dữ liệu và quyền truy cập',
-                      'h-shield',
-                      () => _open(AppRoutes.privacySettings),
-                      key: const Key('privacy-settings-tile'),
-                    ),
-                    _divider(),
-                    _menu(
-                      'Trợ giúp',
-                      'Câu hỏi thường gặp, liên hệ',
-                      'h-help-circle',
-                      () => Navigator.pushNamed(context, AppRoutes.profileHelp),
-                      key: const Key('profile-help-tile'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Widget _divider() =>
-      const Divider(height: 1, thickness: 1, color: AppColors.dividerSoft);
+      const Divider(height: 1, thickness: 1, color: ReminderPalette.header);
 
   Widget _menu(
     String title,
@@ -325,9 +343,14 @@ class _ProfileCard extends StatelessWidget {
         key: const Key('profile-card'),
         constraints: const BoxConstraints(minHeight: 88),
         decoration: BoxDecoration(
-          color: AppColors.brandTint,
+          color: ReminderPalette.surfaceTint,
           borderRadius: BorderRadius.circular(AppRadius.card),
-          boxShadow: AppShadows.cardElevation,
+          boxShadow: ReminderPalette.cardShadow,
+        ),
+        // Viền vẽ đè, không cộng vào chiều cao 88 của thẻ.
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: ReminderPalette.outline),
         ),
         child: Material(
           type: MaterialType.transparency,

@@ -15,8 +15,6 @@ import '../../../../core/preview/app_preview_scope.dart';
 import 'dose_detail_screen.dart';
 import '../widgets/reminder_day_overview.dart';
 import '../widgets/reminder_month_grid.dart';
-import '../../../../app/router.dart';
-import '../../../../core/utils/app_assets.dart';
 import '../utils/reminder_palette.dart';
 import 'adherence_month_screen.dart';
 import 'medication_history_screen.dart';
@@ -196,6 +194,9 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
     }
   }
 
+  /// Set by the month page's "Theo thuốc" item: open that page once the month route pops.
+  bool _medicationNext = false;
+
   Future<void> _openPage({bool medication = false, HistoryDose? dose}) async {
     final c = _controller!;
     if (!widget.active ||
@@ -241,7 +242,14 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
             )
           : medication
               ? MedicationHistoryScreen(onRetry: widget.onRetry)
-              : AdherenceMonthScreen(onRetry: widget.onRetry),
+              : AdherenceMonthScreen(
+                  onRetry: widget.onRetry,
+                  // "Theo thuốc" nằm trong menu Lịch tháng: đóng tháng rồi mở trang thuốc.
+                  onOpenMedication: () {
+                    _medicationNext = true;
+                    Navigator.of(context).pop();
+                  },
+                ),
     );
     _detailRoute = route;
     _detailAccessRevision = revision;
@@ -252,7 +260,11 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
     } finally {
       if (_detailRoute == route) _detailRoute = null;
       _opening = false;
-      if (mounted &&
+      final next = _medicationNext;
+      _medicationNext = false;
+      if (next && mounted && widget.active && c.accessRevision == revision) {
+        unawaited(_openPage(medication: true));
+      } else if (mounted &&
           widget.active &&
           c.accessRevision == revision &&
           c.error?.removesAccess != true &&
@@ -383,16 +395,6 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
     super.dispose();
   }
 
-  static const _weekdays = [
-    'Thứ Hai',
-    'Thứ Ba',
-    'Thứ Tư',
-    'Thứ Năm',
-    'Thứ Sáu',
-    'Thứ Bảy',
-    'Chủ nhật',
-  ];
-
   /// Three periods, Vietnam time (QD: Asia/Ho_Chi_Minh): Sáng < 11h, Chiều < 18h, Tối.
   static const _periods = ['BUỔI SÁNG', 'BUỔI CHIỀU', 'BUỔI TỐI'];
 
@@ -433,21 +435,6 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
     });
   }
 
-  /// Dumi's pose for today's progress: all taken → happy, any missed → thinking, else hello.
-  String _todayMascot(AdherenceHistoryController c) {
-    final summary = c.dayGroup(c.today)?.summary;
-    if (summary == null) return AppAssets.mascotHello;
-    if (summary.missed > 0) return AppAssets.mascotThinking;
-    if (summary.total > 0 && summary.pending == 0) return AppAssets.mascotHappy;
-    return AppAssets.mascotHello;
-  }
-
-  Future<void> _addReminder() async {
-    final c = _controller!;
-    await Navigator.of(context).pushNamed(AppRoutes.addMedication);
-    if (mounted && widget.active) unawaited(c.refresh());
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = AdherenceHistoryScope.of(context);
@@ -480,40 +467,23 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
     final asOf = c.history?.asOf;
     final preview = AppPreviewScope.maybeOf(context);
     final now = _now();
-    final dateLabel =
-        '${_weekdays[c.selectedDay.weekday - 1]}, ${HistoryFormat.shortDay(c.selectedDay, reference: c.today)}';
     final showDay =
         !c.loading && c.error == null && c.history?.mode == HistoryMode.date;
     final header = _CompactHeader(
-      dateLabel: dateLabel,
       background: ReminderPalette.headerFor(now),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (preview != null) const AppPreviewBadge(),
         IconButton(
-          tooltip: 'Thêm lịch nhắc',
-          visualDensity: VisualDensity.compact,
+          tooltip: 'Mở lịch tháng',
           style: IconButton.styleFrom(
             backgroundColor: ReminderPalette.surfaceTint,
-            fixedSize: const Size.square(36),
+            fixedSize: const Size.square(48),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10)),
+                borderRadius: BorderRadius.circular(14)),
           ),
-          onPressed: blocked ? null : () => unawaited(_addReminder()),
-          icon: const Icon(Icons.edit_calendar_outlined,
-              size: 20, color: ReminderPalette.teal),
-        ),
-        // Dumi thay nút "…": chạm vào mascot mở "Theo thuốc" / "Mở lịch tháng".
-        PopupMenuButton<String>(
-          tooltip: 'Tùy chọn lịch sử',
-          enabled: !blocked,
-          padding: EdgeInsets.zero,
-          icon: _Mascot(asset: _todayMascot(c)),
-          onSelected: (value) =>
-              unawaited(_openPage(medication: value == 'medication')),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'medication', child: Text('Theo thuốc')),
-            PopupMenuItem(value: 'month', child: Text('Mở lịch tháng')),
-          ],
+          onPressed: blocked ? null : () => unawaited(_openPage()),
+          icon: const Icon(Icons.calendar_month_outlined,
+              size: 28, color: ReminderPalette.teal),
         ),
       ]),
     );
@@ -699,13 +669,7 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
 }
 
 class _CompactHeader extends StatelessWidget {
-  const _CompactHeader({
-    required this.dateLabel,
-    required this.background,
-    required this.trailing,
-  });
-
-  final String dateLabel;
+  const _CompactHeader({required this.background, required this.trailing});
 
   /// Time-of-day tint, fading into the cream canvas like the former scene header.
   final Color background;
@@ -721,68 +685,23 @@ class _CompactHeader extends StatelessWidget {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+          padding: const EdgeInsets.fromLTRB(16, 8, 10, 6),
           child: Row(children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    const Icon(Icons.wb_sunny_outlined,
-                        size: 14, color: ReminderPalette.morningInk),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(dateLabel,
-                          key: const Key('history-date-label'),
-                          style: AppTextStyles.captionStrong.copyWith(
-                              fontSize: 12, color: ReminderPalette.morningInk)),
-                    ),
-                  ]),
-                  const SizedBox(height: 2),
-                  Semantics(
-                    header: true,
-                    child: Text('Lịch nhắc',
-                        key: const Key('history-title'),
-                        style: AppTextStyles.title.copyWith(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -.4)),
-                  ),
-                ],
+              child: Semantics(
+                header: true,
+                child: Text('Lịch nhắc',
+                    key: const Key('history-title'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.title.copyWith(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.5)),
               ),
             ),
             trailing,
           ]),
-        ),
-      );
-}
-
-/// Dumi in a soft white bubble; swaps pose with a fade when today's progress changes.
-class _Mascot extends StatelessWidget {
-  const _Mascot({required this.asset});
-
-  final String asset;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        label: 'Dumi, linh vật DrugTime',
-        image: true,
-        child: Container(
-          width: 44,
-          height: 44,
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: ReminderPalette.surface,
-            shape: BoxShape.circle,
-            border: Border.all(color: ReminderPalette.outline),
-            boxShadow: ReminderPalette.cardShadow,
-          ),
-          child: AnimatedSwitcher(
-            duration: HistoryMotion.enabled(context)
-                ? HistoryMotion.selection
-                : Duration.zero,
-            child: Image.asset(asset, key: ValueKey(asset), fit: BoxFit.contain),
-          ),
         ),
       );
 }

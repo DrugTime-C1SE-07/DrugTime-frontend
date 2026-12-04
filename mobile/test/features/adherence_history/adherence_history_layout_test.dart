@@ -101,7 +101,9 @@ Future<void> _openHistoryMonth(WidgetTester tester) async {
 }
 
 Future<void> _openMedicationHistory(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Tùy chọn lịch sử'));
+  await tester.tap(find.byTooltip('Mở lịch tháng'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Chọn tháng'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Theo thuốc'));
   await tester.pumpAndSettle();

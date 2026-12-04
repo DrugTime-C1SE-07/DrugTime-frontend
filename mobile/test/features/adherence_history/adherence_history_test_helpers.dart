@@ -174,16 +174,16 @@ Future<void> openHistoryMonth(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// "Mở lịch tháng" sits in the "…" menu; opens the menu, then taps the item.
+/// "Mở lịch tháng" is the calendar button in the Reminder header.
 Future<void> tapHistoryMonthMenu(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Tùy chọn lịch sử'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Mở lịch tháng'));
+  await tester.tap(find.byTooltip('Mở lịch tháng'));
 }
 
 Future<void> openMedicationHistory(WidgetTester tester) async {
   await scrollHistoryTop(tester);
-  await tester.tap(find.byTooltip('Tùy chọn lịch sử'));
+  await tester.tap(find.byTooltip('Mở lịch tháng'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Chọn tháng'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Theo thuốc'));
   await tester.pumpAndSettle();

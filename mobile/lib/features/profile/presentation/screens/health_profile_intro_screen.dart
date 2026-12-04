@@ -60,7 +60,7 @@ class _HealthProfileIntroScreenState extends State<HealthProfileIntroScreen> {
           child: SafeArea(
             minimum: const EdgeInsets.only(bottom: 12),
             child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
+              physics: const ClampingScrollPhysics(),
               slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),

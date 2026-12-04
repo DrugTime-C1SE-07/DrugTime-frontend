@@ -1214,6 +1214,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       scaffoldMessengerKey: _scaffoldMessengerKey,
       title: 'DrugTime',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _LockedScrollBehavior(),
       builder: (context, child) => _withAppLock(AccountDeletionScope(
           repository: widget.accountDeletionRepository,
           statusStore: widget.accountDeletionStatusStore,
@@ -1246,6 +1247,21 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
         ? app
         : FamilyAlertScope(controller: alerts, child: app);
   }
+}
+
+/// Scrolling stops hard at the edges: no Android 12+ stretch or iOS bounce, so an
+/// over-pulled card never balloons over its neighbours.
+class _LockedScrollBehavior extends MaterialScrollBehavior {
+  const _LockedScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(
+          BuildContext context, Widget child, ScrollableDetails details) =>
+      child;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const ClampingScrollPhysics();
 }
 
 class _SessionLoadingApp extends StatelessWidget {

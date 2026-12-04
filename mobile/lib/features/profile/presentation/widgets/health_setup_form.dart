@@ -199,7 +199,7 @@ class HealthSetupForm<T> extends StatelessWidget {
     final unknown =
         draft.ids.where((id) => !options.any((item) => item.id == id));
     return ListView(
-      physics: const BouncingScrollPhysics(),
+      physics: const ClampingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
       children: [
         Text(
