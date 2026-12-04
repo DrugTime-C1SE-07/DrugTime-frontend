@@ -127,9 +127,13 @@ class DoseHistoryTile extends StatelessWidget {
             color: rail ?? cardColor,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.field),
-              side: missed && prototypeStyle
-                  ? const BorderSide(color: ReminderPalette.missedBackground)
-                  : BorderSide.none,
+              // Reminder: mọi thẻ có khung nhạt; liều bỏ lỡ khung đỏ nhạt.
+              side: !prototypeStyle
+                  ? BorderSide.none
+                  : BorderSide(
+                      color: missed
+                          ? ReminderPalette.missedBackground
+                          : ReminderPalette.outline),
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
