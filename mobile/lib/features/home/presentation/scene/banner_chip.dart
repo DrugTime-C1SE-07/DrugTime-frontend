@@ -116,7 +116,7 @@ class _BannerCtaButtonState extends State<BannerCtaButton>
   @override
   void initState() {
     super.initState();
-    if (widget.bounce) _hint.repeat();
+    if (widget.bounce) _hint.forward();
   }
 
   @override

@@ -190,7 +190,7 @@ class _CountUp extends StatelessWidget {
   Widget build(BuildContext context) => !HistoryMotion.enabled(context)
       ? _text(completed)
       : TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: completed.toDouble()),
+          tween: Tween(end: completed.toDouble()),
           duration: HistoryMotion.progress,
           curve: Curves.easeOutCubic,
           builder: (_, value, __) => _text(value.round()));
@@ -213,7 +213,7 @@ class _ProgressRing extends StatelessWidget {
         child: !HistoryMotion.enabled(context)
             ? _ring(value)
             : TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: value),
+                tween: Tween(end: value),
                 duration: HistoryMotion.progress,
                 curve: Curves.easeOutCubic,
                 builder: (_, current, __) => _ring(current)),
@@ -279,44 +279,44 @@ class _TimelineDose extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: SizedBox(
-          width: 54,
-          child: Column(
-            children: [
-              Container(
-                height: 24,
-                width: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: background,
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(
-                    color: dose.status == HistoryDoseStatus.pending ||
-                            dose.status == HistoryDoseStatus.unverified
-                        ? ReminderPalette.outline
-                        : background,
+            width: 54,
+            child: Column(
+              children: [
+                Container(
+                  height: 24,
+                  width: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: background,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: dose.status == HistoryDoseStatus.pending ||
+                              dose.status == HistoryDoseStatus.unverified
+                          ? ReminderPalette.outline
+                          : background,
+                    ),
+                  ),
+                  child: Icon(
+                    switch (dose.status) {
+                      HistoryDoseStatus.taken => Icons.check_rounded,
+                      HistoryDoseStatus.late => Icons.schedule_rounded,
+                      HistoryDoseStatus.missed => Icons.priority_high_rounded,
+                      HistoryDoseStatus.pending => Icons.schedule_rounded,
+                      HistoryDoseStatus.unverified => Icons.cloud_off_outlined,
+                    },
+                    size: 16,
+                    color: color,
                   ),
                 ),
-                child: Icon(
-                  switch (dose.status) {
-                    HistoryDoseStatus.taken => Icons.check_rounded,
-                    HistoryDoseStatus.late => Icons.schedule_rounded,
-                    HistoryDoseStatus.missed => Icons.priority_high_rounded,
-                    HistoryDoseStatus.pending => Icons.schedule_rounded,
-                    HistoryDoseStatus.unverified => Icons.cloud_off_outlined,
-                  },
-                  size: 16,
-                  color: color,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(HistoryFormat.time(dose.scheduledAt),
-                  maxLines: 1,
-                  style: AppTextStyles.captionStrong.copyWith(
-                    fontSize: 10,
-                    color: color,
-                  )),
-            ],
-          ),
+                const SizedBox(height: 3),
+                Text(HistoryFormat.time(dose.scheduledAt),
+                    maxLines: 1,
+                    style: AppTextStyles.captionStrong.copyWith(
+                      fontSize: 10,
+                      color: color,
+                    )),
+              ],
+            ),
           ),
         ),
       ),

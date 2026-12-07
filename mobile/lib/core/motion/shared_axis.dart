@@ -11,7 +11,7 @@ const _curve = Curves.easeInOutCubic;
 
 /// Đổi tab bấm nhiều lần mỗi ngày: ngắn hơn chuyển trang và ease-out mạnh để phản hồi ngay
 /// từ frame đầu, không đợi pha "ease-in". Viên chọn của AppNavBar dùng chung cặp giá trị này.
-const sharedAxisTabDuration = Duration(milliseconds: 280);
+const sharedAxisTabDuration = Duration(milliseconds: 200);
 const sharedAxisTabCurve = Cubic(0.23, 1, 0.32, 1);
 
 bool _reduceMotion(BuildContext context) =>
@@ -153,9 +153,9 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
   int? _swipingTo;
   // Cú kéo bắt đầu khi trang còn đang tự chạy: bỏ qua cả cú kéo đó.
   bool _ignoreDrag = false;
-  // Vị trí/độ mờ của tab rời đi lúc bắt đầu: khác 0/1 khi đổi tab giữa chừng, để tab đó
-  // đi tiếp từ chỗ đang đứng thay vì nhảy về giữa rồi mới trượt ra.
-  double _leaveDx = 0, _leaveOpacity = 1;
+  // Độ mờ của tab rời đi lúc bắt đầu: khác 1 khi đổi tab giữa chừng, để tab đó mờ tiếp
+  // từ chỗ đang đứng thay vì nhảy về rồi mới mờ đi.
+  double _leaveOpacity = 1;
 
   bool get _swipeEnabled =>
       widget.swipeTarget != null && widget.onSwiped != null;
@@ -186,11 +186,8 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
     if (_controller.isAnimating && _previous != null) {
       // Tab cũ (old.index) đang trượt vào dở: lấy đúng trạng thái hiện tại của nó.
       final t = sharedAxisTabCurve.transform(_controller.value);
-      final dir = _dir(_forward(old.index, _previous));
-      _leaveDx = dir * sharedAxisDistance * (1 - t);
       _leaveOpacity = _enterOpacity(t);
     } else {
-      _leaveDx = 0;
       _leaveOpacity = 1;
     }
     _previous = old.index;
@@ -342,43 +339,50 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
     final current = i == widget.index;
     final leaving = i == previous;
     var opacity = 1.0;
-    var dx = 0.0;
+    // Đổi tab bấm nhiều lần mỗi ngày: chỉ cross-fade, không trượt (vuốt vẫn trượt theo tay).
     if (current && previous != null) {
       opacity = _enterOpacity(t);
-      dx = dir * sharedAxisDistance * (1 - t);
     } else if (leaving) {
       opacity = _leaveOpacity * (1 - (t / .5).clamp(0.0, 1.0));
-      dx = _leaveDx - dir * sharedAxisDistance * t;
     }
     return _slot(i,
         visible: current || leaving,
         interactive: current,
         opacity: opacity,
-        dx: dx);
+        dx: 0);
   }
+
+  // Bản widget cuối cùng mà mỗi tab được hiện. Tab đang ẩn dùng lại đúng bản này (cùng
+  // instance) nên Flutter bỏ qua việc dựng lại nó mỗi lần shell setState; dữ liệu vẫn tới
+  // tab ẩn qua các Scope/ChangeNotifier, còn props mới chỉ cần khi tab hiện lên.
+  final _lastShown = <int, Widget>{};
 
   // Cùng một cấu trúc cho mọi vai trò để state của tab không bị dựng lại.
   Widget _slot(int i,
-          {required bool visible,
-          required bool interactive,
-          required double opacity,
-          required double dx}) =>
-      Offstage(
-        key: ValueKey(i),
-        offstage: !visible,
-        child: TickerMode(
-          enabled: visible,
-          child: IgnorePointer(
-            ignoring: !interactive,
-            child: Opacity(
-              opacity: opacity,
-              child: Transform.translate(
-                offset: Offset(dx, 0),
-                // dịch cả trang mỗi frame chỉ là ghép lớp, không vẽ lại nội dung
-                child: RepaintBoundary(child: widget.children[i]),
-              ),
+      {required bool visible,
+      required bool interactive,
+      required double opacity,
+      required double dx}) {
+    final child = visible
+        ? (_lastShown[i] = widget.children[i])
+        : (_lastShown[i] ??= widget.children[i]);
+    return Offstage(
+      key: ValueKey(i),
+      offstage: !visible,
+      child: TickerMode(
+        enabled: visible,
+        child: IgnorePointer(
+          ignoring: !interactive,
+          child: Opacity(
+            opacity: opacity,
+            child: Transform.translate(
+              offset: Offset(dx, 0),
+              // dịch cả trang mỗi frame chỉ là ghép lớp, không vẽ lại nội dung
+              child: RepaintBoundary(child: child),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
