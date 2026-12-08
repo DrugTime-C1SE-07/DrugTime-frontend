@@ -111,6 +111,105 @@ PageRouteBuilder<T> sharedAxisRoute<T>({
       transitionsBuilder: sharedAxisTransition,
     );
 
+/// Đường đi của một lò xo từ 0 tới 1 trong [duration], dùng làm [Curve] cho route.
+/// Lò xo xuất phát có sẵn vận tốc nên chuyển động bắt đầu ngay, không chậm ở đầu.
+class SpringCurve extends Curve {
+  SpringCurve(SpringDescription spring, this.duration, {double velocity = 0})
+      : _sim = SpringSimulation(spring, 0, 1, velocity);
+  final Duration duration;
+  final SpringSimulation _sim;
+
+  @override
+  double transformInternal(double t) =>
+      _sim.x(t * duration.inMicroseconds / Duration.microsecondsPerSecond);
+}
+
+/// Mở trang chi tiết: lò xo hơi non (damping .8) nảy quá đích ~1.5% rồi về, kiểu Apple
+/// `bounce ≈ .2`. Trang đóng lại không nảy: ease-out mạnh, rời đi ngay.
+const springSlideDuration = Duration(milliseconds: 500);
+final springSlideCurve = SpringCurve(
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 220, ratio: .8),
+    springSlideDuration,
+    velocity: 3);
+final springSlideReverseCurve = sharedAxisTabCurve.flipped;
+
+/// Trang cũ lùi chừng này (theo bề rộng) khi trang mới phủ lên.
+const _springSlideParallax = .3;
+
+/// Route đẩy trang mới trượt hẳn từ mép phải theo lò xo nảy nhẹ, trang cũ lùi sang trái
+/// một phần và tối nhẹ phía sau (qua [delegatedTransition], nên cùng nhịp lò xo).
+/// iOS giữ chuyển cảnh Cupertino để còn vuốt mép quay lại; giảm chuyển động thì không trượt.
+class SpringSlidePageRoute<T> extends MaterialPageRoute<T> {
+  SpringSlidePageRoute({required super.builder, super.settings});
+
+  @override
+  Duration get transitionDuration => springSlideDuration;
+
+  @override
+  Duration get reverseTransitionDuration => sharedAxisDuration;
+
+  static bool _native(BuildContext context) =>
+      Theme.of(context).platform == TargetPlatform.iOS ||
+      _reduceMotion(context);
+
+  static Animation<double> _curved(Animation<double> a) => CurvedAnimation(
+      parent: a,
+      curve: springSlideCurve,
+      reverseCurve: springSlideReverseCurve);
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation,
+      Animation<double> secondaryAnimation, Widget child) {
+    if (Theme.of(context).platform == TargetPlatform.iOS) {
+      return super
+          .buildTransitions(context, animation, secondaryAnimation, child);
+    }
+    if (_reduceMotion(context)) return child;
+    final dir = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
+    final enter = _curved(animation);
+    return AnimatedBuilder(
+      animation: enter,
+      child: DecoratedBox(
+        // bóng mép trái tách trang mới khỏi trang cũ trong lúc trượt
+        decoration: const BoxDecoration(boxShadow: [
+          BoxShadow(
+              color: Color(0x24000000), blurRadius: 24, offset: Offset(-6, 0)),
+        ]),
+        child: child,
+      ),
+      builder: (context, child) => FractionalTranslation(
+          translation: Offset(dir * (1 - enter.value), 0), child: child),
+    );
+  }
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      (context, animation, secondaryAnimation, allowSnapshotting, child) {
+        if (_native(context)) return null;
+        final dir =
+            Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
+        final under = _curved(secondaryAnimation);
+        return AnimatedBuilder(
+          animation: under,
+          child: child,
+          builder: (context, child) {
+            final v = under.value;
+            return FractionalTranslation(
+              translation: Offset(-dir * _springSlideParallax * v, 0),
+              // lớp tối phủ trên (rẻ hơn Opacity cả trang)
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                    color: Colors.black
+                        .withValues(alpha: .08 * v.clamp(0.0, 1.0))),
+                child: child,
+              ),
+            );
+          },
+        );
+      };
+}
+
 /// [IndexedStack] with a shared-axis switch between tabs, plus an optional swipe pager.
 ///
 /// Every child keeps the same widget structure whatever its role (shown, leaving, hidden),

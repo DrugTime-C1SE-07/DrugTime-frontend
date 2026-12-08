@@ -19,7 +19,6 @@ class MedicationCard extends StatelessWidget {
   final VoidCallback onTap;
 
   static const _radius = 12.0;
-  static const _stoppedTileOpacity = 0.45;
 
   static const _nameStyle = TextStyle(
     fontSize: 17,
@@ -33,20 +32,11 @@ class MedicationCard extends StatelessWidget {
     final med = medication;
     final active = med.isActive;
 
-    // Hình/màu người bệnh chọn (S07-M2b); chưa chọn màu thì gán một màu cố định theo id
-    // để mỗi thuốc vẫn dễ phân biệt.
     final chosen = med.pillShape != null || med.pillColor != null;
-    final color = med.pillColor ?? MedicationCard.fallbackPillColor(med.id);
-    final Widget tile = PillAppearanceTile(
-        key: chosen ? const Key('medication-card-appearance') : null,
-        shape: med.pillShape,
-        color: color,
-        dosageForm: med.dosageForm,
-        background:
-            Color.alphaBlend(color.color.withAlpha(56), AppColors.surface));
-    final showLowStock =
-        NotificationPreferencesScope.maybeOf(context)?.reminders.lowStockAlerts ??
-            true;
+    final showLowStock = NotificationPreferencesScope.maybeOf(context)
+            ?.reminders
+            .lowStockAlerts ??
+        true;
     final lowStock =
         showLowStock && active && med.isLowStock && med.stockLabel != null;
 
@@ -76,12 +66,11 @@ class MedicationCard extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
                   child: Row(
                     children: [
-                      active
-                          ? tile
-                          : Opacity(
-                              key: const Key('medication-card-stopped-tile'),
-                              opacity: _stoppedTileOpacity,
-                              child: tile),
+                      MedicationAppearanceTile(
+                          medication: med,
+                          tileKey: chosen
+                              ? const Key('medication-card-appearance')
+                              : null),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Column(
@@ -189,5 +178,47 @@ class _LowStockChip extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Ô viên thuốc của một thuốc, dùng chung cho thẻ "Thuốc của tôi" và màn chi tiết để hai
+/// màn luôn cùng hình, màu và nền. Hình/màu người bệnh chọn (S07-M2b); chưa chọn màu thì
+/// gán một màu cố định theo id để mỗi thuốc vẫn dễ phân biệt. Thuốc đã ngừng làm nhạt ô.
+class MedicationAppearanceTile extends StatelessWidget {
+  const MedicationAppearanceTile({
+    super.key,
+    required this.medication,
+    this.dosageForm,
+    this.size = 48,
+    this.tileKey,
+  });
+
+  final Medication medication;
+
+  /// Dạng bào chế khi khác của [medication] (màn chi tiết có thể biết rõ hơn).
+  final String? dosageForm;
+  final double size;
+  final Key? tileKey;
+
+  static const _stoppedOpacity = 0.45;
+
+  @override
+  Widget build(BuildContext context) {
+    final med = medication;
+    final color = med.pillColor ?? MedicationCard.fallbackPillColor(med.id);
+    final Widget tile = PillAppearanceTile(
+        key: tileKey,
+        shape: med.pillShape,
+        color: color,
+        dosageForm: dosageForm ?? med.dosageForm,
+        size: size,
+        background:
+            Color.alphaBlend(color.color.withAlpha(56), AppColors.surface));
+    return med.isActive
+        ? tile
+        : Opacity(
+            key: const Key('medication-card-stopped-tile'),
+            opacity: _stoppedOpacity,
+            child: tile);
   }
 }

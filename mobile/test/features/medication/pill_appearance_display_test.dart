@@ -26,32 +26,37 @@ const _plain = Medication(
 void main() {
   final chosen = _plain.withAppearance(PillShape.capsule, PillColor.orange);
 
-  Future<void> pumpCard(WidgetTester tester, Medication m) => tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: MedicationCard(medication: m, onTap: () {}))));
+  Future<void> pumpCard(WidgetTester tester, Medication m) =>
+      tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: MedicationCard(medication: m, onTap: () {}))));
 
   testWidgets('thẻ thuốc vẽ theo hình/màu đã chọn (AC23)', (tester) async {
     await pumpCard(tester, chosen);
-    final tile = tester
-        .widget<PillAppearanceTile>(find.byKey(const Key('medication-card-appearance')));
+    final tile = tester.widget<PillAppearanceTile>(
+        find.byKey(const Key('medication-card-appearance')));
     expect((tile.shape, tile.color), (PillShape.capsule, PillColor.orange));
   });
 
-  testWidgets('thẻ sắp hết có chip, thẻ còn nhiều thì không (S06 AC4)', (tester) async {
+  testWidgets('thẻ sắp hết có chip, thẻ còn nhiều thì không (S06 AC4)',
+      (tester) async {
     await pumpCard(tester, _plain.copyWith(stockRemaining: 3));
     expect(find.text('Sắp hết · còn 3 viên'), findsOneWidget);
-    expect(find.byKey(const Key('medication-card-low-stock-rail')), findsOneWidget);
+    expect(find.byKey(const Key('medication-card-low-stock-rail')),
+        findsOneWidget);
 
     await pumpCard(tester, _plain.copyWith(stockRemaining: 30));
     expect(find.textContaining('Sắp hết'), findsNothing);
-    expect(find.byKey(const Key('medication-card-low-stock-rail')), findsNothing);
+    expect(
+        find.byKey(const Key('medication-card-low-stock-rail')), findsNothing);
   });
 
-  testWidgets('thẻ đã ngừng: tên inkMuted, ô viên thuốc mờ 0.45 (S06 AC5)', (tester) async {
+  testWidgets('thẻ đã ngừng: tên inkMuted, ô viên thuốc mờ 0.45 (S06 AC5)',
+      (tester) async {
     await pumpCard(tester, _plain.copyWith(status: MedicationStatus.stopped));
     final name = tester.widget<Text>(find.text('Amlodipin 5mg'));
     expect(name.style?.color, AppColors.inkMuted);
-    final tile =
-        tester.widget<Opacity>(find.byKey(const Key('medication-card-stopped-tile')));
+    final tile = tester
+        .widget<Opacity>(find.byKey(const Key('medication-card-stopped-tile')));
     expect(tile.opacity, 0.45);
 
     await pumpCard(tester, _plain);
@@ -59,12 +64,17 @@ void main() {
   });
 
   testWidgets('thẻ chưa chọn màu: tự gán màu ổn định theo id', (tester) async {
-    expect(MedicationCard.fallbackPillColor('42'), MedicationCard.fallbackPillColor('42'));
-    final colors = {for (final id in ['1', '2', '3', '4', '5', '6']) MedicationCard.fallbackPillColor(id)};
+    expect(MedicationCard.fallbackPillColor('42'),
+        MedicationCard.fallbackPillColor('42'));
+    final colors = {
+      for (final id in ['1', '2', '3', '4', '5', '6'])
+        MedicationCard.fallbackPillColor(id)
+    };
     expect(colors.length, greaterThan(1));
 
     await pumpCard(tester, _plain);
-    final tile = tester.widget<PillAppearanceTile>(find.byType(PillAppearanceTile));
+    final tile =
+        tester.widget<PillAppearanceTile>(find.byType(PillAppearanceTile));
     expect(tile.color, MedicationCard.fallbackPillColor('42'));
   });
 
@@ -73,11 +83,13 @@ void main() {
     expect(find.byKey(const Key('medication-card-appearance')), findsNothing);
   });
 
-  testWidgets('chi tiết thuốc: icon theo lựa chọn và nút (i) mở thông tin (AC6, AC23)',
+  testWidgets(
+      'chi tiết thuốc: icon theo lựa chọn và nút (i) mở thông tin (AC6, AC23)',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(375, 812));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final controller = MedicationController(InMemoryMedicationRepository(seed: [chosen]));
+    final controller =
+        MedicationController(InMemoryMedicationRepository(seed: [chosen]));
     addTearDown(controller.dispose);
     await tester.pumpWidget(MedicationScope(
         controller: controller,
@@ -90,8 +102,41 @@ void main() {
     expect(find.text('Amlodipin 5mg'), findsWidgets);
   });
 
+  testWidgets('thẻ và chi tiết cùng ô viên thuốc (màu, hình, nền)',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(375, 812));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final controller =
+        MedicationController(InMemoryMedicationRepository(seed: [_plain]));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MedicationScope(
+        controller: controller,
+        child: MaterialApp(
+            home: Builder(
+                builder: (context) => Scaffold(
+                    body: MedicationCard(
+                        medication: _plain,
+                        onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => const MedicationDetailScreen(
+                                    medication: _plain)))))))));
+    final card =
+        tester.widget<PillAppearanceTile>(find.byType(PillAppearanceTile));
+
+    await tester.tap(find.byType(MedicationCard));
+    await tester.pumpAndSettle();
+
+    final detail = tester
+        .widget<PillAppearanceTile>(find.byKey(const Key('detail-appearance')));
+    expect(detail.color, card.color);
+    expect(detail.color, MedicationCard.fallbackPillColor('42'));
+    expect(detail.shape, card.shape);
+    expect(detail.background, card.background);
+  });
+
   test('PillAppearanceIcon: chỉ chọn màu thì hình theo dạng bào chế', () {
-    const icon = PillAppearanceIcon(color: PillColor.red, dosageForm: 'Viên nang');
+    const icon =
+        PillAppearanceIcon(color: PillColor.red, dosageForm: 'Viên nang');
     expect(icon.shape, isNull);
     expect(PillShape.suggestFor(icon.dosageForm), PillShape.capsule);
   });

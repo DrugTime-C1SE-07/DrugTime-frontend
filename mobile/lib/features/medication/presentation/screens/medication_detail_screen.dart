@@ -9,8 +9,8 @@ import '../state/medication_controller.dart';
 import '../widgets/drug_info_sheet.dart';
 import '../widgets/medication_error_messages.dart';
 import '../widgets/medication_form_fields.dart';
+import '../widgets/medication_card.dart';
 import '../widgets/medication_labels.dart';
-import '../widgets/pill_appearance_icon.dart';
 import 'edit_medication_screen.dart';
 
 /// S06a · Xem chi tiết thuốc.
@@ -93,7 +93,8 @@ class _MedicationDetailScreenState extends State<MedicationDetailScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(true),
-              style: TextButton.styleFrom(foregroundColor: AppColors.cautionText),
+              style:
+                  TextButton.styleFrom(foregroundColor: AppColors.cautionText),
               child: const Text('Xác nhận ngừng'),
             ),
           ],
@@ -187,9 +188,10 @@ class _MedicationDetailScreenState extends State<MedicationDetailScreen> {
     final med = _medication;
     final active = med.isActive;
     final dosageFormText = _dosageForm ?? 'Chưa có thông tin';
-    final showLowStockPrefs =
-        NotificationPreferencesScope.maybeOf(context)?.reminders.lowStockAlerts ??
-            true;
+    final showLowStockPrefs = NotificationPreferencesScope.maybeOf(context)
+            ?.reminders
+            .lowStockAlerts ??
+        true;
     final showLowStockWarning = showLowStockPrefs && med.isLowStock;
 
     return Scaffold(
@@ -262,14 +264,12 @@ class _MedicationDetailScreenState extends State<MedicationDetailScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PillAppearanceTile(
-                  key: const Key('detail-appearance'),
-                  shape: med.pillShape,
-                  color: med.pillColor,
+                // cùng ô viên thuốc với thẻ "Thuốc của tôi", bay Hero từ thẻ sang
+                MedicationAppearanceTile(
+                  tileKey: const Key('detail-appearance'),
+                  medication: med,
                   dosageForm: _dosageForm,
                   size: 52,
-                  muted: !active,
-                  background: AppColors.surface,
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
