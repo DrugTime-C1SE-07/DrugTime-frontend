@@ -17,6 +17,26 @@ const sharedAxisTabCurve = Cubic(0.23, 1, 0.32, 1);
 bool _reduceMotion(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
+/// [d], hoặc 0 khi người dùng bật giảm chuyển động.
+Duration motionDuration(BuildContext context, Duration d) =>
+    _reduceMotion(context) ? Duration.zero : d;
+
+/// layoutBuilder cho AnimatedSwitcher nằm trong AnimatedSize: chỉ con mới quyết định
+/// kích thước, con cũ mờ dần căn trên và tràn ra ngoài (AnimatedSize bao ngoài cắt), nên
+/// khung co giãn cùng lúc với mờ chéo.
+Widget topAlignedSwitcherLayout(Widget? current, List<Widget> previous) =>
+    Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
+      for (final p in previous) Positioned(top: 0, left: 0, right: 0, child: p),
+      if (current != null) current,
+    ]);
+
+/// layoutBuilder cho mờ chéo một dòng chữ căn trái.
+Widget leftAlignedSwitcherLayout(Widget? current, List<Widget> previous) =>
+    Stack(alignment: Alignment.centerLeft, children: [
+      ...previous,
+      if (current != null) current,
+    ]);
+
 /// Wraps [child] for a page that is [animation] in, and [secondaryAnimation] out under a
 /// newer page. Forward means "deeper" (push, or a later tab).
 Widget sharedAxisTransition(

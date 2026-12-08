@@ -112,11 +112,17 @@ class _BannerCtaButtonState extends State<BannerCtaButton>
   late final AnimationController _hint = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 3200));
   bool _down = false;
+  bool _hinted = false;
 
+  // Đọc MediaQuery nên không đặt trong initState; nảy gợi ý một lần, bỏ khi giảm chuyển động.
   @override
-  void initState() {
-    super.initState();
-    if (widget.bounce) _hint.forward();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_hinted) return;
+    _hinted = true;
+    if (widget.bounce && !MediaQuery.disableAnimationsOf(context)) {
+      _hint.forward();
+    }
   }
 
   @override
