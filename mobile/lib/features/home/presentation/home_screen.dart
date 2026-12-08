@@ -202,7 +202,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         banner,
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
           child: Row(children: [
             Expanded(
                 child: _Shortcut(
@@ -224,59 +224,85 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     onTap: widget.onFamily)),
           ]),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
-          child: Row(children: [
-            const Expanded(
-                child: Text('Lịch hôm nay',
-                    key: Key('home-today-header'),
-                    style:
-                        TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
-            TextButton(
-                onPressed: widget.onSchedule, child: const Text('Xem lịch ›'))
-          ]),
-        ),
+        // Lịch hôm nay là một tấm riêng nổi lên, bo góc trên, để danh sách cuộn không
+        // trông như chui dưới phần cố định phía trên.
         Expanded(
-          child: HomeScrollArea(
-            color: _sheet,
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                key: const Key('home-dose-list'),
-                // Luôn nhận vuốt dọc, kể cả khi lịch ngắn: kéo xuống để tải lại thay vì
-                // để vuốt hơi chéo rơi vào thao tác chuyển tab.
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-                children: [
-                  if (profile.error != null && !profile.stale)
-                    const ProfileNotices(),
-                  if (profile.stale || schedule?.stale == true)
-                    StaleDataNotice(onRetry: _load),
-                  if (loading ||
-                      (schedule?.loading == true &&
-                          schedule?.day == null &&
-                          schedule?.failed != true))
-                    Semantics(
-                        label: 'Đang tải trang chủ',
-                        child: const Column(children: [
-                          SizedBox(height: 12),
-                          _SkeletonCard(),
-                          SizedBox(height: 12),
-                          _SkeletonCard(),
-                          SizedBox(height: 12),
-                          _SkeletonCard(tall: true)
-                        ]))
-                  else if (schedule != null)
-                    HomeDoseTimeline(
-                      controller: schedule,
-                      now: now,
-                      onAdd: () => _openMedication(AppRoutes.addMedication),
-                      onScan: () => _openMedication(AppRoutes.scanMedication),
+          child: DecoratedBox(
+            key: const Key('home-today-sheet'),
+            decoration: const BoxDecoration(
+              color: _sheet,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                BoxShadow(
+                    color: Color(0x1A0B2A26),
+                    blurRadius: 16,
+                    offset: Offset(0, -4))
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
+                  child: Row(children: [
+                    const Expanded(
+                        child: Text('Lịch hôm nay',
+                            key: Key('home-today-header'),
+                            style: TextStyle(
+                                fontSize: 20, fontWeight: FontWeight.bold))),
+                    TextButton(
+                        onPressed: widget.onSchedule,
+                        child: const Text('Xem lịch ›'))
+                  ]),
+                ),
+                Expanded(
+                  child: HomeScrollArea(
+                    color: _sheet,
+                    child: RefreshIndicator(
+                      onRefresh: _refresh,
+                      child: ListView(
+                        key: const Key('home-dose-list'),
+                        // Luôn nhận vuốt dọc, kể cả khi lịch ngắn: kéo xuống để tải lại thay vì
+                        // để vuốt hơi chéo rơi vào thao tác chuyển tab.
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                        children: [
+                          if (profile.error != null && !profile.stale)
+                            const ProfileNotices(),
+                          if (profile.stale || schedule?.stale == true)
+                            StaleDataNotice(onRetry: _load),
+                          if (loading ||
+                              (schedule?.loading == true &&
+                                  schedule?.day == null &&
+                                  schedule?.failed != true))
+                            Semantics(
+                                label: 'Đang tải trang chủ',
+                                child: const Column(children: [
+                                  SizedBox(height: 12),
+                                  _SkeletonCard(),
+                                  SizedBox(height: 12),
+                                  _SkeletonCard(),
+                                  SizedBox(height: 12),
+                                  _SkeletonCard(tall: true)
+                                ]))
+                          else if (schedule != null)
+                            HomeDoseTimeline(
+                              controller: schedule,
+                              now: now,
+                              onAdd: () =>
+                                  _openMedication(AppRoutes.addMedication),
+                              onScan: () =>
+                                  _openMedication(AppRoutes.scanMedication),
+                            ),
+                          // Món đã chọn hôm nay (Dumi AI); ẩn khi chưa chọn món nào.
+                          const TodayMenuRow(),
+                        ],
+                      ),
                     ),
-                  // Món đã chọn hôm nay (Dumi AI); ẩn khi chưa chọn món nào.
-                  const TodayMenuRow(),
-                ],
-              ),
+                  ),
+                ),
+              ]),
             ),
           ),
         ),

@@ -260,44 +260,48 @@ class _Header extends StatelessWidget {
     // Cùng dải màu theo giờ trong ngày và nút tròn trắng như header "Lịch nhắc".
     return Material(
       key: const Key('medication-header'),
-      color: ReminderPalette.headerFor(DateTime.now()),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(_pagePadding, 8, 12, 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child:
-                    const Text('Thuốc của tôi', style: AppTextStyles.display),
+      type: MaterialType.transparency,
+      child: Ink(
+        decoration: BoxDecoration(
+            gradient: ReminderPalette.headerGradient(DateTime.now())),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(_pagePadding, 8, 12, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child:
+                      const Text('Thuốc của tôi', style: AppTextStyles.display),
+                ),
               ),
-            ),
-            ExcludeSemantics(
-              // PNG gốc ~1300px: giải mã đúng cỡ hiển thị thay vì cả ảnh
-              child: Image.asset(AppAssets.mascotHappy,
-                  width: 40,
-                  height: 40,
-                  cacheWidth:
-                      (40 * MediaQuery.devicePixelRatioOf(context)).round()),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            _RoundAction(
-              key: const Key('medication-interaction-history-icon-button'),
-              tooltip: 'Lịch sử kiểm tra tương tác',
-              icon: Icons.shield_outlined,
-              onTap: () =>
-                  Navigator.pushNamed(context, AppRoutes.interactionHistory),
-            ),
-            if (showAdd) ...[
+              ExcludeSemantics(
+                // PNG gốc ~1300px: giải mã đúng cỡ hiển thị thay vì cả ảnh
+                child: Image.asset(AppAssets.mascotHappy,
+                    width: 40,
+                    height: 40,
+                    cacheWidth:
+                        (40 * MediaQuery.devicePixelRatioOf(context)).round()),
+              ),
               const SizedBox(width: AppSpacing.sm),
               _RoundAction(
-                key: const Key('medication-add-button'),
-                tooltip: 'Thêm thuốc',
-                icon: Icons.add,
-                onTap: onAdd,
+                key: const Key('medication-interaction-history-icon-button'),
+                tooltip: 'Lịch sử kiểm tra tương tác',
+                icon: Icons.shield_outlined,
+                onTap: () =>
+                    Navigator.pushNamed(context, AppRoutes.interactionHistory),
               ),
+              if (showAdd) ...[
+                const SizedBox(width: AppSpacing.sm),
+                _RoundAction(
+                  key: const Key('medication-add-button'),
+                  tooltip: 'Thêm thuốc',
+                  icon: Icons.add,
+                  onTap: onAdd,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

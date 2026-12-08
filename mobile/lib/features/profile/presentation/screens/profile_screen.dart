@@ -107,52 +107,56 @@ class _ProfileScreenState extends State<ProfileScreen>
           children: [
             // Dải màu theo giờ trong ngày như header "Thuốc của tôi" và "Lịch nhắc".
             Material(
-              color: ReminderPalette.headerFor(DateTime.now()),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 64),
-                  child: Row(
-                    children: [
-                      const Expanded(
-                        child: Text('Hồ sơ', style: AppTextStyles.display),
-                      ),
-                      PopupMenuButton<String>(
-                        tooltip: 'Cài đặt hồ sơ',
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppColors.brandTint,
-                          fixedSize: const Size(
-                            AppSizes.tapTarget,
-                            AppSizes.tapTarget,
-                          ),
-                          padding: EdgeInsets.zero,
+              type: MaterialType.transparency,
+              child: Ink(
+                decoration: BoxDecoration(
+                    gradient: ReminderPalette.headerGradient(DateTime.now())),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 64),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text('Hồ sơ', style: AppTextStyles.display),
                         ),
-                        icon: const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child:
-                              ProfileIcon('h-settings', color: AppColors.brand),
-                        ),
-                        onSelected: (value) {
-                          if (value == 'logout') _logout();
-                          if (value == 'settings') {
-                            Navigator.pushNamed(
-                                context, AppRoutes.profileSettings,
-                                arguments:
-                                    ProfileSettingsArgs(logout: _logout));
-                          }
-                        },
-                        enabled: !_loggingOut,
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                              value: 'settings', child: Text('Cài đặt')),
-                          PopupMenuItem(
-                            value: 'logout',
-                            child: Text('Đăng xuất'),
+                        PopupMenuButton<String>(
+                          tooltip: 'Cài đặt hồ sơ',
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.brandTint,
+                            fixedSize: const Size(
+                              AppSizes.tapTarget,
+                              AppSizes.tapTarget,
+                            ),
+                            padding: EdgeInsets.zero,
                           ),
-                        ],
-                      ),
-                    ],
+                          icon: const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: ProfileIcon('h-settings',
+                                color: AppColors.brand),
+                          ),
+                          onSelected: (value) {
+                            if (value == 'logout') _logout();
+                            if (value == 'settings') {
+                              Navigator.pushNamed(
+                                  context, AppRoutes.profileSettings,
+                                  arguments:
+                                      ProfileSettingsArgs(logout: _logout));
+                            }
+                          },
+                          enabled: !_loggingOut,
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                                value: 'settings', child: Text('Cài đặt')),
+                            PopupMenuItem(
+                              value: 'logout',
+                              child: Text('Đăng xuất'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
