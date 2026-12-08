@@ -342,6 +342,9 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
         onHorizontalDragEnd:
             widget.swipeActive ? (d) => _onDragEnd(d, width) : null,
         onHorizontalDragCancel: widget.swipeActive ? _onDragCancel : null,
+        // Kéo dọc (kể cả chéo, ở vùng không cuộn như banner) thắng trọng tài cử chỉ ở đây
+        // thay vì để vuốt ngang chiếm; danh sách cuộn bên trong vẫn thắng trước vì nằm sâu hơn.
+        onVerticalDragStart: (_) {},
         child: stack,
       );
     });

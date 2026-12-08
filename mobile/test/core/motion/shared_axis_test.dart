@@ -263,6 +263,7 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await gesture.moveBy(const Offset(-6, 20));
         await tester.pump(const Duration(milliseconds: 16));
+        expect(swipe.value, 0, reason: 'kéo dọc không làm trang lệch ngang');
       }
       await gesture.up();
       await tester.pumpAndSettle();
