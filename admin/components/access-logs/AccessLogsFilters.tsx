@@ -2,6 +2,7 @@
 
 import React from "react";
 import { RotateCcw, Search } from "lucide-react";
+import { Select } from "../ui/Select";
 
 import {
   ACCESS_LOG_RESULT_LABELS,
@@ -80,59 +81,32 @@ export default function AccessLogsFilters({
 
           <label className="access-logs-field">
             <span className="access-logs-field__label">Vai trò</span>
-            <select
-              className="form-select"
+            <Select
               value={filters.actorRole}
-              onChange={(e) =>
-                onChange({ ...filters, actorRole: e.target.value as AccessActorRole | "all" })
-              }
+              onChange={(value) => onChange({ ...filters, actorRole: value as AccessActorRole | "all" })}
               aria-label="Vai trò truy cập"
-            >
-              <option value="all">Tất cả vai trò</option>
-              {ROLE_OPTIONS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              options={[{ value: "all", label: "Tất cả vai trò" }, ...ROLE_OPTIONS.map(([value, label]) => ({ value, label }))]}
+            />
           </label>
 
           <label className="access-logs-field">
             <span className="access-logs-field__label">Phạm vi dữ liệu</span>
-            <select
-              className="form-select"
+            <Select
               value={filters.dataScope}
-              onChange={(e) =>
-                onChange({ ...filters, dataScope: e.target.value as AccessDataScope | "all" })
-              }
+              onChange={(value) => onChange({ ...filters, dataScope: value as AccessDataScope | "all" })}
               aria-label="Phạm vi dữ liệu"
-            >
-              <option value="all">Tất cả phạm vi</option>
-              {SCOPE_OPTIONS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              options={[{ value: "all", label: "Tất cả phạm vi" }, ...SCOPE_OPTIONS.map(([value, label]) => ({ value, label }))]}
+            />
           </label>
 
           <label className="access-logs-field">
             <span className="access-logs-field__label">Kết quả</span>
-            <select
-              className="form-select"
+            <Select
               value={filters.result}
-              onChange={(e) =>
-                onChange({ ...filters, result: e.target.value as AccessResult | "all" })
-              }
+              onChange={(value) => onChange({ ...filters, result: value as AccessResult | "all" })}
               aria-label="Kết quả kiểm quyền"
-            >
-              <option value="all">Tất cả kết quả</option>
-              {RESULT_OPTIONS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              options={[{ value: "all", label: "Tất cả kết quả" }, ...RESULT_OPTIONS.map(([value, label]) => ({ value, label }))]}
+            />
           </label>
 
           <label className="access-logs-field">

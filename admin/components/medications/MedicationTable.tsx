@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Eye, Pencil, Trash2, TriangleAlert } from "lucide-react";
 import type { Medication, MedicationSource } from "../../lib/types/medication";
 import { Modal } from "../ui/Modal";
 
@@ -39,9 +40,9 @@ export default function MedicationTable({ medications, disabled, onEdit, onViewD
               <td>{item.source ? <span className="catalog-chip">{sourceLabels[item.source] ?? item.source}</span> : "—"}</td>
               <td>
                 <div className="catalog-row-actions">
-                  <button type="button" onClick={() => onViewDetail(item)} disabled={disabled}>Chi tiết</button>
-                  <button className="catalog-row-actions__edit" type="button" onClick={() => onEdit(item)} disabled={disabled}>Sửa</button>
-                  <button className="catalog-row-actions__danger" type="button" onClick={() => { setTarget(item); setError(""); }} disabled={disabled}>Xóa</button>
+                  <button className="catalog-row-actions__view" type="button" title="Chi tiết" aria-label={`Chi tiết ${item.name}`} onClick={() => onViewDetail(item)} disabled={disabled}><Eye size={16} strokeWidth={2} aria-hidden="true" /></button>
+                  <button className="catalog-row-actions__edit" type="button" title="Sửa" aria-label={`Sửa ${item.name}`} onClick={() => onEdit(item)} disabled={disabled}><Pencil size={16} strokeWidth={2} aria-hidden="true" /></button>
+                  <button className="catalog-row-actions__danger" type="button" title="Xóa" aria-label={`Xóa ${item.name}`} onClick={() => { setTarget(item); setError(""); }} disabled={disabled}><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></button>
                 </div>
               </td>
             </tr>
@@ -49,7 +50,8 @@ export default function MedicationTable({ medications, disabled, onEdit, onViewD
         </tbody>
       </table>
     </div>
-    <Modal isOpen={target !== null} onClose={close} title="Xác nhận xóa mềm" footer={<><button type="button" onClick={close} disabled={saving}>Hủy</button><button type="button" onClick={remove} disabled={saving}>{saving ? "Đang xóa…" : "Xóa thuốc"}</button></>}>
-    <p>Xóa thuốc “{target?.name}” khỏi danh mục đang sử dụng?</p>{error && <p role="alert" className="live-error">{error}</p>}
+    <Modal isOpen={target !== null} onClose={close} title="Xóa thuốc khỏi danh mục?" subtitle="Xóa mềm: bản ghi được giữ trên máy chủ để truy vết." size="sm" tone="danger" icon={TriangleAlert} footer={<><button type="button" className="dashboard-action dashboard-action--secondary" onClick={close} disabled={saving}>Hủy</button><button type="button" className="dashboard-action dashboard-action--danger" onClick={remove} disabled={saving}>{saving ? "Đang xóa…" : "Xóa thuốc"}</button></>}>
+    <div className="modal-confirm"><span className="modal-confirm__label">Thuốc</span><strong>{target?.name}</strong>{target?.strength_text ? <span className="modal-confirm__meta">{target.strength_text}</span> : null}<span className="modal-confirm__meta mono">ID {target?.id}</span></div>
+    <p>Thuốc sẽ không còn xuất hiện trong danh mục đang sử dụng.</p>{error && <p role="alert" className="live-error">{error}</p>}
   </Modal></>;
 }

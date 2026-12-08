@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { ArrowRight, TrendingUp, type LucideIcon } from "lucide-react";
 
 import CountUp from "./CountUp";
 
-/** accent: số liệu chung; warning: cần xử lý; danger: lỗi. Màu lấy từ lớp .tone-* trong globals.css. */
+/** accent: số liệu chung; warning: cần xử lý; danger: lỗi. Màu lấy từ lớp .tone-* trong app/styles/pages.css. */
 export type KpiTone = "accent" | "warning" | "danger";
 
 type KpiCardProps = {
@@ -17,6 +18,8 @@ type KpiCardProps = {
   pill?: string;
   footerPrimary: string;
   footerSecondary: string;
+  /** Trang chi tiết mà liên kết ở chân thẻ dẫn tới. */
+  href: string;
 };
 
 export default function KpiCard({
@@ -30,12 +33,13 @@ export default function KpiCard({
   pill,
   footerPrimary,
   footerSecondary,
+  href,
 }: KpiCardProps) {
   return (
-    <article className={`dashboard-kpi tone-${tone}${featured ? " dashboard-kpi--featured" : ""}`}>
+    <article className={`dashboard-kpi glow-card tone-${tone}${featured ? " dashboard-kpi--featured" : ""}`}>
       <div className="dashboard-kpi__top">
         <div className="dashboard-kpi__icon" aria-hidden="true">
-          <Icon size={25} strokeWidth={2.4} />
+          <Icon size={22} strokeWidth={2.2} />
         </div>
         <div className="dashboard-kpi__label">
           <span>{eyebrow}</span>
@@ -58,10 +62,10 @@ export default function KpiCard({
 
       <div className="dashboard-kpi__footer">
         <span>{footerPrimary}</span>
-        <strong>
+        <Link href={href} className="dashboard-kpi__link">
           {footerSecondary}
-          <ArrowRight size={22} strokeWidth={2.4} aria-hidden="true" />
-        </strong>
+          <ArrowRight size={16} strokeWidth={2.4} aria-hidden="true" />
+        </Link>
       </div>
     </article>
   );

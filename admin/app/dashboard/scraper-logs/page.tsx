@@ -5,6 +5,7 @@ import { ApiError } from "../../../lib/api/client";
 import { fetchSyncRuns, SYNC_SOURCES, SYNC_STATUSES, syncTime, type SyncPage } from "../../../lib/api/catalog-sync";
 import { syncQuery } from "../../../lib/dashboard/metrics";
 import styles from "./sync-logs.module.css";
+import { Select } from "../../../components/ui/Select";
 
 export const dynamic = "force-dynamic";
 
@@ -73,24 +74,21 @@ export default async function ScraperLogsPage({ searchParams }: Props) {
   return (
     <section className={styles.page} aria-labelledby="sync-logs-title">
       <header className="medications-header">
-        <h1 id="sync-logs-title">Nhật ký đồng bộ</h1>
+        <div>
+          <h1 id="sync-logs-title">Nhật ký đồng bộ</h1>
+          <p>Mỗi lần cào và cập nhật danh mục thuốc, mới nhất ở trên cùng.</p>
+        </div>
       </header>
 
       <div className={styles.panel}>
         <form action={route} method="get" className={"live-filters " + styles.filters}>
           <label>
             Nguồn
-            <select name="source" defaultValue={source}>
-              <option value="">Tất cả nguồn</option>
-              {Object.entries(SYNC_SOURCES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
+            <Select name="source" defaultValue={source} options={[{ value: "", label: "Tất cả nguồn" }, ...Object.entries(SYNC_SOURCES).map(([value, label]) => ({ value, label }))]} />
           </label>
           <label>
             Trạng thái
-            <select name="status" defaultValue={status}>
-              <option value="">Tất cả trạng thái</option>
-              {Object.entries(SYNC_STATUSES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
+            <Select name="status" defaultValue={status} options={[{ value: "", label: "Tất cả trạng thái" }, ...Object.entries(SYNC_STATUSES).map(([value, label]) => ({ value, label }))]} />
           </label>
           <button type="submit" className="dashboard-action dashboard-action--primary">
             <ListFilter size={16} aria-hidden="true" /> Áp dụng bộ lọc

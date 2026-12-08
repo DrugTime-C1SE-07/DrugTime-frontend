@@ -7,8 +7,9 @@
 
 .panel {
   min-width: 0;
+  overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-panel);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
@@ -63,7 +64,9 @@
 .table thead {
   background: var(--color-surface-muted);
   color: var(--color-secondary-text);
-  font-size: var(--fs-secondary);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .table th {
@@ -73,19 +76,31 @@
 
 .table tbody tr {
   border-top: 1px solid var(--color-border-subtle);
+  animation: rise-in var(--dur-reveal) var(--ease-out) both;
+  transition: background-color var(--dur-color) var(--ease-color);
 }
 
+.table tbody tr:nth-child(2) { animation-delay: 30ms; }
+.table tbody tr:nth-child(3) { animation-delay: 60ms; }
+.table tbody tr:nth-child(4) { animation-delay: 90ms; }
+.table tbody tr:nth-child(5) { animation-delay: 120ms; }
+.table tbody tr:nth-child(n + 6) { animation-delay: 150ms; }
+
 .table tbody tr:hover {
-  background: var(--color-surface-muted);
+  background: var(--color-hover);
 }
 
 .time {
   color: var(--color-secondary-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-secondary);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .table .number {
+  font-family: var(--font-mono);
+  text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -122,8 +137,12 @@
 }
 
 .badge[data-status="dang_chay"] {
-  color: var(--color-warning);
-  background: var(--color-warning-soft);
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+}
+
+.badge[data-status="dang_chay"]::before {
+  animation: pulse-ring 1.6s var(--ease-out) infinite;
 }
 
 .badge[data-status="that_bai"] {
@@ -169,7 +188,6 @@
   min-height: 60px;
   padding: 10px 20px;
   border-top: 1px solid var(--color-border);
-  border-radius: 0 0 var(--radius-card) var(--radius-card);
   background: var(--color-surface-muted);
   color: var(--color-secondary-text);
   font-size: var(--fs-secondary);
@@ -204,11 +222,19 @@
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
+  transition:
+    border-color var(--dur-color) var(--ease-color),
+    color var(--dur-color) var(--ease-color),
+    transform var(--dur-press) var(--ease-spring);
 }
 
 .pageButton:hover:not(:disabled) {
   border-color: var(--color-primary);
   color: var(--color-primary);
+}
+
+.pageButton:active:not(:disabled) {
+  transform: scale(var(--press-scale));
 }
 
 .pageButton:focus-visible {
@@ -219,6 +245,13 @@
 .pageButton:disabled {
   color: var(--color-muted);
   opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table tbody tr,
+  .badge[data-status="dang_chay"]::before {
+    animation: none;
+  }
 }
 
 @media (max-width: 600px) {

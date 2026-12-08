@@ -1,0 +1,457 @@
+/* Trang Đăng nhập — Pulse: lưới mờ + đường nhịp tim ECG, thẻ kính giữa màn hình. */
+
+.admin-login-page {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--space-8) var(--space-4);
+  overflow: hidden;
+  color: var(--color-text-on-dark);
+  background:
+    radial-gradient(1200px 600px at 50% 112%, rgba(34, 211, 238, 0.18), transparent 60%),
+    radial-gradient(900px 520px at 8% -12%, rgba(129, 140, 248, 0.16), transparent 60%),
+    var(--login-bg);
+  isolation: isolate;
+}
+
+/* ---------- Nền ---------- */
+
+.login-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.login-scene__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--color-line-dark) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-line-dark) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 28%, transparent 74%);
+  mask-image: radial-gradient(ellipse at center, #000 28%, transparent 74%);
+}
+
+.login-scene__ecg {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 240px;
+  transform: translateY(-50%);
+  overflow: visible;
+}
+
+.login-scene__ecg path {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.login-scene__ghost {
+  stroke: rgba(34, 211, 238, 0.12);
+}
+
+.login-scene__trace {
+  stroke: url(#login-ecg-gradient);
+  stroke-dasharray: 2400;
+  stroke-dashoffset: 2400;
+  filter: drop-shadow(0 0 6px var(--glow-cyan));
+  animation: ecg-trace 4.2s linear infinite;
+}
+
+.login-scene__beacon {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.5;
+}
+
+.login-scene__beacon--cyan {
+  right: 12%;
+  bottom: 10%;
+  width: 280px;
+  height: 280px;
+  background: rgba(34, 211, 238, 0.32);
+}
+
+.login-scene__beacon--indigo {
+  top: 8%;
+  left: 10%;
+  width: 240px;
+  height: 240px;
+  background: rgba(129, 140, 248, 0.28);
+}
+
+/* Tab bị ẩn: dừng vòng lặp nền. */
+.login-scene[data-paused="true"] .login-scene__trace {
+  animation-play-state: paused;
+}
+
+/* ---------- Thẻ đăng nhập ---------- */
+
+.admin-login-stage {
+  position: relative;
+  width: min(420px, 100%);
+}
+
+.admin-login-loading {
+  color: var(--login-text-muted);
+  text-align: center;
+}
+
+.admin-login-card {
+  position: relative;
+  display: grid;
+  gap: var(--space-5);
+  padding: 36px 34px 28px;
+  border: 1px solid var(--login-panel-border);
+  border-radius: var(--radius-panel);
+  background:
+    linear-gradient(160deg, rgba(23, 52, 86, 0.6), rgba(7, 20, 35, 0.4)),
+    var(--login-panel);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    var(--shadow-overlay),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Nhịp xuất hiện của các phần trong thẻ */
+.admin-login-card > * {
+  animation: rise-in 500ms var(--ease-out) both;
+}
+
+.admin-login-card > :nth-child(2) { animation-delay: 60ms; }
+.admin-login-card > :nth-child(3) { animation-delay: 120ms; }
+.admin-login-card > :nth-child(4) { animation-delay: 180ms; }
+.admin-login-card > :nth-child(5) { animation-delay: 240ms; }
+.admin-login-card > :nth-child(6) { animation-delay: 300ms; }
+.admin-login-card > :nth-child(7) { animation-delay: 360ms; }
+
+.admin-login-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admin-login-brand__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  color: var(--color-on-glow);
+  background: linear-gradient(140deg, var(--color-cyan), var(--color-teal));
+  box-shadow: 0 0 24px var(--glow-cyan);
+}
+
+.admin-login-brand__name {
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-text-on-dark);
+}
+
+.admin-login-heading-group {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.admin-login-heading {
+  font-size: var(--fs-display);
+  letter-spacing: -0.025em;
+  color: var(--color-text-on-dark);
+}
+
+.admin-login-subheading {
+  color: var(--login-text-muted);
+  font-size: var(--fs-body);
+}
+
+/* ---------- Thông báo lỗi / khóa ---------- */
+
+.admin-login-alert,
+.admin-login-lockout-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-secondary);
+  line-height: 1.5;
+}
+
+.admin-login-alert {
+  border: 1px solid rgba(252, 165, 165, 0.35);
+  background: var(--login-error-bg);
+  color: var(--login-error);
+  animation: shake 420ms var(--ease-out) both;
+}
+
+.admin-login-alert__icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.admin-login-lockout-banner {
+  border: 1px solid rgba(252, 211, 77, 0.35);
+  background: var(--login-warning-bg);
+  color: var(--login-warning);
+}
+
+.admin-login-lockout-banner strong {
+  display: block;
+  color: var(--login-warning);
+}
+
+.admin-login-lockout-banner p {
+  color: var(--login-label);
+}
+
+.admin-login-lockout-icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.admin-login-countdown {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* ---------- Form ---------- */
+
+.admin-login-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.admin-login-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.admin-login-label {
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  color: var(--login-label);
+}
+
+.admin-login-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 48px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border: 1px solid var(--login-field-border);
+  border-radius: var(--radius-control);
+  background: var(--login-field);
+  transition:
+    border-color var(--dur-color) var(--ease-color),
+    box-shadow var(--dur-color) var(--ease-color);
+}
+
+.admin-login-input-wrap:hover {
+  border-color: var(--login-text-subtle);
+}
+
+.admin-login-input-wrap:focus-within {
+  border-color: var(--color-accent-bright);
+  box-shadow: 0 0 0 4px rgba(94, 234, 212, 0.18);
+}
+
+.admin-login-input-wrap--error {
+  border-color: var(--login-error);
+}
+
+.admin-login-input-icon {
+  flex: none;
+  color: var(--login-text-subtle);
+}
+
+.admin-login-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-on-primary);
+  font-size: var(--fs-lead);
+}
+
+.admin-login-input::placeholder {
+  color: var(--login-text-subtle);
+  opacity: 1;
+}
+
+.admin-login-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Tự điền của trình duyệt không được đổi nền ô sang màu sáng */
+.admin-login-input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-on-primary);
+  -webkit-box-shadow: 0 0 0 40px var(--login-field) inset;
+  caret-color: var(--color-on-primary);
+}
+
+.admin-login-password-toggle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--login-text-muted);
+  transition:
+    background-color var(--dur-color) var(--ease-color),
+    color var(--dur-color) var(--ease-color);
+}
+
+.admin-login-password-toggle:hover {
+  background: var(--color-navy-700);
+  color: var(--color-on-primary);
+}
+
+.admin-login-password-toggle:focus-visible {
+  outline: var(--focus-ring-dark);
+  outline-offset: 0;
+}
+
+.admin-login-field-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--login-error);
+  font-size: var(--fs-secondary);
+}
+
+/* ---------- Nút đăng nhập: gradient cyan → mint, vệt sáng lướt qua ---------- */
+
+.admin-login-submit-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 50px;
+  margin-top: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  color: var(--color-on-glow);
+  background: linear-gradient(100deg, var(--login-cta-start), var(--login-cta-mid) 55%, var(--login-cta-end));
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  transition:
+    transform var(--dur-press) var(--ease-spring),
+    box-shadow var(--dur-color) var(--ease-color),
+    opacity var(--dur-color) var(--ease-color);
+}
+
+.admin-login-submit-btn::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.5) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: sheen 3.6s var(--ease-soft) 1.2s infinite;
+  content: "";
+}
+
+.admin-login-submit-btn:hover:not(:disabled) {
+  box-shadow: 0 12px 32px -10px var(--glow-teal);
+}
+
+.admin-login-submit-btn:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+}
+
+.admin-login-submit-btn:focus-visible {
+  outline: var(--focus-ring-dark);
+  outline-offset: 3px;
+}
+
+.admin-login-submit-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.admin-login-submit-btn:disabled::after {
+  animation: none;
+}
+
+.admin-login-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(4, 33, 43, 0.25);
+  border-top-color: var(--color-on-glow);
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+/* ---------- Chân thẻ ---------- */
+
+.admin-login-meta {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line-dark);
+  text-align: center;
+  color: var(--login-text-subtle);
+  font-size: var(--fs-meta);
+}
+
+.admin-login-session {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.admin-login-session__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-mint);
+  animation: pulse-ring 2s var(--ease-out) infinite;
+}
+
+.admin-login-footnote {
+  color: var(--login-text-subtle);
+  font-size: var(--fs-meta);
+}
+
+/* Giảm chuyển động: đường ECG hiện tĩnh, không quét; nút không có vệt sáng. */
+@media (prefers-reduced-motion: reduce) {
+  .login-scene__trace {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .admin-login-submit-btn::after,
+  .admin-login-session__dot,
+  .admin-login-spinner {
+    animation: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-login-card {
+    padding: 28px 22px 22px;
+  }
+
+  .admin-login-heading {
+    font-size: var(--fs-title);
+  }
+}

@@ -3,6 +3,9 @@ import { AlertTriangle, ClipboardCheck, Database } from "lucide-react";
 import DashboardHeader from "../../components/dashboard/DashboardHeader";
 import KpiCard from "../../components/dashboard/KpiCard";
 import SyncStatusPanel from "../../components/dashboard/SyncStatusPanel";
+import Reveal from "../../components/motion/Reveal";
+import Stagger from "../../components/motion/Stagger";
+import { StateBlock } from "../../components/ui/StateBlock";
 import { fetchSyncRuns } from "../../lib/api/catalog-sync";
 import { ApiError, apiFetchWithSession } from "../../lib/api/client";
 import { summarizeSync, syncQuery } from "../../lib/dashboard/metrics";
@@ -20,7 +23,7 @@ export default async function DashboardPage() {
     return (
       <section className="dashboard-page">
         <DashboardHeader />
-        <p role="alert">{denied.reason.status === 401 ? "Phiên đăng nhập đã hết hạn." : "Bạn không có quyền xem tổng quan."}</p>
+        <StateBlock tone="error" title={denied.reason.status === 401 ? "Phiên đăng nhập đã hết hạn." : "Bạn không có quyền xem tổng quan."} />
       </section>
     );
   }
@@ -32,19 +35,21 @@ export default async function DashboardPage() {
   return (
     <section className="dashboard-page">
       <DashboardHeader />
-      <div className="dashboard-kpi-grid">
+      <Stagger className="dashboard-kpi-grid" delay={0.04}>
         <KpiCard tone="accent" featured icon={Database} eyebrow="Danh mục"
           title="Tổng số thuốc" value={format(medications.status === "fulfilled" ? medications.value.total : undefined)}
           unit="thuốc" footerPrimary={medications.status === "fulfilled" ? "Danh mục thuốc hiện tại" : "Không tải được tổng số thuốc"}
-          footerSecondary="Danh mục thuốc" />
+          footerSecondary="Danh mục thuốc" href="/dashboard/medications" />
         <KpiCard tone="warning" icon={ClipboardCheck} eyebrow="Đồng bộ"
           title="Bản ghi thêm hoặc cập nhật" value={format(metrics ? metrics.inserted + metrics.updated : undefined)}
-          unit="bản ghi" footerPrimary={scope} footerSecondary="Nhật ký đồng bộ" />
+          unit="bản ghi" footerPrimary={scope} footerSecondary="Nhật ký đồng bộ" href="/dashboard/scraper-logs" />
         <KpiCard tone="danger" icon={AlertTriangle} eyebrow="Đồng bộ"
           title="Bản ghi lỗi" value={format(metrics?.failed)} unit="bản ghi"
-          footerPrimary={scope} footerSecondary="Nhật ký đồng bộ" />
-      </div>
-      <SyncStatusPanel runs={syncPage?.items ?? null} limit={syncPage?.limit ?? 20} />
+          footerPrimary={scope} footerSecondary="Nhật ký đồng bộ" href="/dashboard/scraper-logs" />
+      </Stagger>
+      <Reveal delay={0.18}>
+        <SyncStatusPanel runs={syncPage?.items ?? null} limit={syncPage?.limit ?? 20} />
+      </Reveal>
     </section>
   );
 }

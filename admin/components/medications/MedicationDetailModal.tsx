@@ -5,7 +5,10 @@ import type { Medication } from "../../lib/types/medication";
 import type { Interaction, RuleKind } from "../../lib/types/interaction";
 import { getMedication } from "../../lib/api/medications";
 import { listInteractions, ruleKey, ruleNames } from "../../lib/api/interactions";
+import { Pencil, Pill } from "lucide-react";
 import { Modal } from "../ui/Modal";
+import { StateBlock } from "../ui/StateBlock";
+import { Select } from "../ui/Select";
 
 export default function MedicationDetailModal({ medication, onClose, onEdit, onError }: {
   medication: Medication | null;
@@ -48,13 +51,13 @@ export default function MedicationDetailModal({ medication, onClose, onEdit, onE
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [id, kind, skip, revision, onError]);
-  return <Modal isOpen={medication !== null} onClose={onClose} title="Chi tiết thuốc" size="lg" footer={detail ? <button type="button" onClick={() => onEdit(detail)}>Sửa thuốc</button> : undefined}>
-    {error ? <p role="alert">{error} <button type="button" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p> : !detail ? <p role="status">Đang tải chi tiết…</p> : <dl className="live-details">
+  return <Modal isOpen={medication !== null} onClose={onClose} title="Chi tiết thuốc" subtitle={detail ? `${detail.name} · ID ${detail.id}` : medication ? medication.name : undefined} icon={Pill} size="lg" footer={detail ? <button type="button" className="dashboard-action dashboard-action--primary" onClick={() => onEdit(detail)}><Pencil size={15} aria-hidden="true" /> Sửa thuốc</button> : undefined}>
+    {error ? <StateBlock compact tone="error" title={error} action={<button type="button" onClick={() => setRevision(value => value + 1)}>Thử lại</button>} /> : !detail ? <StateBlock compact tone="loading" title="Đang tải chi tiết…" /> : <dl className="live-details">
       <dt>ID</dt><dd>{detail.id}</dd><dt>Tên</dt><dd>{detail.name}</dd><dt>Hoạt chất</dt><dd>{detail.raw_active_ingredient ?? "—"}</dd><dt>Hàm lượng</dt><dd>{detail.strength_text ?? "—"}</dd><dt>Dạng bào chế</dt><dd>{detail.dosage_form ?? "—"}</dd><dt>Nhà sản xuất</dt><dd>{detail.manufacturer_name ?? "—"}</dd><dt>Quốc gia</dt><dd>{detail.manufacturer_country ?? "—"}</dd><dt>Đóng gói</dt><dd>{detail.packaging_spec ?? "—"}</dd><dt>Nguồn</dt><dd>{detail.source ?? "—"}</dd><dt>Mã nguồn</dt><dd>{detail.source_ref ?? "—"}</dd>
     </dl>}
-    <h3>Quy tắc tương tác liên quan</h3><select aria-label="Loại tương tác" value={kind} onChange={event => { setKind(event.target.value as RuleKind); setSkip(0); }}><option value="drug_drug">Thuốc – thuốc</option><option value="drug_food">Thuốc – thực phẩm</option></select>
-    {loading ? <p role="status">Đang tải tương tác…</p> : ruleError ? <p role="alert">{ruleError} <button type="button" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p> : <>
-      {rules.length === 0 ? <p>Chưa có quy tắc liên quan trong danh mục. Đây không phải kết luận an toàn khi phối hợp thuốc.</p> : <ul>{rules.map(rule => <li key={ruleKey(rule)}>{ruleNames(rule).join(" ↔ ")} — Mức {rule.severity_level}: {rule.kind === "drug_drug" ? rule.description : rule.reason}</li>)}</ul>}
+    <div className="modal-section-head"><h3>Quy tắc tương tác liên quan</h3><Select className="ui-select--compact" aria-label="Loại tương tác" value={kind} onChange={value => { setKind(value as RuleKind); setSkip(0); }} options={[{ value: "drug_drug", label: "Thuốc – thuốc" }, { value: "drug_food", label: "Thuốc – thực phẩm" }]} /></div>
+    {loading ? <StateBlock compact tone="loading" title="Đang tải tương tác…" /> : ruleError ? <StateBlock compact tone="error" title={ruleError} action={<button type="button" onClick={() => setRevision(value => value + 1)}>Thử lại</button>} /> : <>
+      {rules.length === 0 ? <StateBlock compact tone="empty" title="Chưa có quy tắc liên quan trong danh mục." description="Đây không phải kết luận an toàn khi phối hợp thuốc." /> : <ul className="modal-rule-list">{rules.map(rule => <li key={ruleKey(rule)}><div className="modal-rule-list__head"><strong>{ruleNames(rule).join(" ↔ ")}</strong><span className="catalog-chip" data-level={rule.severity_level}>Mức {rule.severity_level}</span></div><p>{rule.kind === "drug_drug" ? rule.description : rule.reason}</p></li>)}</ul>}
       <nav className="live-pagination" aria-label="Phân trang">
         <button type="button" disabled={skip === 0} onClick={() => setSkip(Math.max(0, skip - 20))}>Trang trước</button>
         <span aria-live="polite">{total === 0 ? "0 bản ghi" : `${skip + 1}–${Math.min(skip + 20, total)} / ${total}`}</span>

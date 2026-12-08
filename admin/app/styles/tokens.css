@@ -1,0 +1,176 @@
+:root {
+  /* Nguồn token duy nhất của Admin Web (hướng "Clinical Tech" — Pulse).
+     Chỉ khai báo màu ở đây; các file CSS khác dùng var(). Contrast kiểm bằng `npm run audit:ui`. */
+
+  /* ---------- Nền tối (Login, sidebar) ---------- */
+  --color-ink: #050E1A;
+  --color-navy-900: #071423;
+  --color-navy-800: #0B1D33;
+  --color-navy-700: #112A47;
+  --color-navy-600: #1A3A5E;
+  --color-line-dark: rgba(148, 197, 255, 0.14);
+  --color-text-on-dark: #E8F1FA;
+  --color-muted-on-dark: #A9BCD0;
+
+  /* Phát sáng (chỉ trên nền tối hoặc làm nét trang trí) */
+  --color-cyan: #22D3EE;
+  --color-teal: #2DD4BF;
+  --color-mint: #6EE7B7;
+  --color-indigo: #818CF8;
+  --glow-cyan: rgba(34, 211, 238, 0.45);
+  --glow-teal: rgba(45, 212, 191, 0.55);
+
+  /* ---------- Trung tính vùng nội dung sáng ---------- */
+  --color-text: #0B1C30;
+  --color-secondary-text: #3B4A5C;
+  --color-muted: #55616E;
+  --color-surface: #ffffff;
+  --color-shell: #F2F5F9;
+  --color-surface-muted: #F6F8FB;
+  --color-border: #E1E7EF;
+  --color-border-subtle: #EDF1F6;
+  --color-border-strong: #C9D4E1;
+  --color-border-control: #7F8B98;
+  --color-hover: #EEF3F8;
+
+  /* ---------- Thương hiệu ---------- */
+  --color-primary: #0A6CA8;
+  --color-primary-strong: #075482;
+  --color-primary-soft: #E1EFF8;
+  --color-on-primary: #ffffff;
+  --color-primary-dark: var(--color-primary-strong);
+
+  --color-accent: #0D8A86;
+  --color-accent-strong: #0A6E6E;
+  --color-accent-soft: #DDF3F1;
+  --color-accent-bright: #5EEAD4;
+  --color-accent-deep: #085757;
+  --color-on-accent-muted: #D5F0EC;
+  /* Chữ tối đặt trên nút gradient cyan → mint */
+  --color-on-glow: #04212B;
+
+  /* ---------- Sidebar ---------- */
+  --color-sidebar: #0B1D33;
+  --color-sidebar-deep: #071423;
+  --color-sidebar-text: #D3E1EE;
+  --color-sidebar-muted: #A3B8CC;
+  --color-sidebar-hover: #15304D;
+  --color-sidebar-active: #173A57;
+  --color-sidebar-border: #1A3452;
+
+  /* ---------- Biểu đồ, tooltip ---------- */
+  --chart-line: #0D8A86;
+  --chart-error: #C0262D;
+  --chart-grid: #E1E7EF;
+  --chart-success: #0B8A55;
+  --chart-running: #0A6CA8;
+  --color-tooltip: #0B1C30;
+  --color-tooltip-muted: #C3CDD8;
+
+  /* ---------- Login (Pulse) ---------- */
+  --login-bg: #071423;
+  /* Thẻ kính: nền đặc tối thiểu dùng để tính contrast (gradient phủ lên không làm sáng hơn màu này) */
+  --login-panel: #0D2138;
+  --login-panel-border: rgba(148, 197, 255, 0.2);
+  --login-field: #0A1A2E;
+  --login-field-border: #5C7896;
+  --login-label: #E8F1FA;
+  --login-text-muted: #B4C6D8;
+  --login-text-subtle: #9FB3C8;
+  --login-error: #FCA5A5;
+  --login-error-bg: #3A1620;
+  --login-warning: #FCD34D;
+  --login-warning-bg: #33260F;
+  /* Điểm tối nhất của gradient nút (chữ tối phải đạt AA trên điểm này) */
+  --login-cta-start: #22D3EE;
+  --login-cta-mid: #2DD4BF;
+  --login-cta-end: #6EE7B7;
+
+  /* ---------- Ngữ nghĩa: chữ / nền nhạt ---------- */
+  --color-success: #0B6B45;
+  --color-success-soft: #DCF2E6;
+  --color-danger: #A4161A;
+  --color-danger-dark: #8E1414;
+  --color-danger-soft: #FCE4E2;
+  --color-warning: #8A4B00;
+  --color-warning-soft: #FCEFD2;
+  --color-warning-icon: #B45309;
+  --color-info: var(--color-primary);
+  --color-info-accent: var(--color-primary);
+  --color-info-soft: var(--color-primary-soft);
+  --color-neutral-badge: #3E5163;
+  --color-neutral-badge-soft: #E7ECF1;
+
+  /* ---------- Mức độ tương tác thuốc: chữ / nền / chấm. Không mức nào dùng màu primary. ---------- */
+  --sev-contraindicated-fg: #8E1414;
+  --sev-contraindicated-bg: #FBE0DE;
+  --sev-contraindicated-dot: #C0262D;
+  --sev-major-fg: #9A3412;
+  --sev-major-bg: #FFE7D1;
+  --sev-major-dot: #D9580E;
+  --sev-moderate-fg: #7A4E00;
+  --sev-moderate-bg: #FBF0C9;
+  --sev-moderate-dot: #B7791F;
+  --sev-minor-fg: #3E5163;
+  --sev-minor-bg: #E7ECF1;
+  --sev-minor-dot: #64748B;
+
+  /* ---------- Chữ ---------- */
+  --font-sans:
+    var(--font-be-vietnam), "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial,
+    sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --fs-meta: 12px;
+  --fs-secondary: 13px;
+  --fs-body: 14px;
+  --fs-lead: 16px;
+  --fs-title-sm: 18px;
+  --fs-title: 24px;
+  --fs-display: 30px;
+  --fs-metric: 32px;
+  --lh-text: 1.5;
+  --measure: 60ch;
+
+  /* ---------- Khoảng cách (nhịp 4px) ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* ---------- Hình khối ---------- */
+  --sidebar-width: 256px;
+  --topbar-height: 64px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+  --radius-control: 10px;
+  --radius-sm: 8px;
+  --radius-pill: 9999px;
+  --shadow-card: 0 1px 2px rgba(11, 28, 48, 0.05), 0 1px 1px rgba(11, 28, 48, 0.03);
+  --shadow-elevated: 0 10px 30px -14px rgba(11, 28, 48, 0.28);
+  --shadow-hover: 0 18px 40px -22px rgba(11, 28, 48, 0.38);
+  --shadow-overlay: 0 30px 80px -24px rgba(5, 14, 26, 0.55);
+  --focus-ring: 2px solid var(--color-primary);
+  --focus-ring-dark: 2px solid var(--color-accent-bright);
+  --z-topbar: 20;
+  --z-popover: 60;
+  --z-modal: 1000;
+  --z-toast: 1100;
+
+  /* ---------- Chuyển động (theo token Animate UI, xem lib/motion/tokens.ts) ---------- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-color: ease;
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --dur-press: 120ms;
+  --dur-color: 200ms;
+  --dur-menu: 220ms;
+  --dur-reveal: 300ms;
+  --dur-enter: 450ms;
+  --press-scale: 0.97;
+  --press-scale-row: 0.985;
+}
