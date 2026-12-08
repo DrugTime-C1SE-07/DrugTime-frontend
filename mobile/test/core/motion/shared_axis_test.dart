@@ -47,7 +47,8 @@ void main() {
     )));
     await tester.tap(find.text('open'));
     await tester.pump();
-    await tester.pump(sharedAxisDuration * .5);
+    // Đầu chuyển cảnh: trang mới đang mờ dần vào và còn lệch phải.
+    await tester.pump(sharedAxisDuration * .1);
     final opacity = tester
         .widgetList<Opacity>(find.ancestor(
             of: find.text('second'), matching: find.byType(Opacity)))
@@ -173,6 +174,7 @@ void main() {
   group('SharedAxisTabSwitcher swipe', () {
     late ValueNotifier<double> swipe;
     late List<int> swiped;
+    late WidgetTester tester_;
 
     Future<void> pumpSwiper(WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 800);
@@ -203,47 +205,69 @@ void main() {
       )));
     }
 
-    testWidgets('vuốt một chút rồi giữ tay: trang vẫn tự chạy hẳn sang tab kế',
+    Future<void> drag(TestGesture g, double dx, {int steps = 10}) async {
+      for (var i = 0; i < steps; i++) {
+        await g.moveBy(Offset(dx / steps, 0));
+        await tester_.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    testWidgets(
+        'trang đi theo tay; giữ tay thì đứng yên; kéo ít thả chậm thì bật về',
         (tester) async {
+      tester_ = tester;
       await pumpSwiper(tester);
       final gesture = await tester.startGesture(const Offset(300, 400));
-      await gesture.moveBy(const Offset(-30, 0)); // qua ngưỡng nhận kéo
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      final mid = swipe.value;
-      expect(mid, greaterThan(.3), reason: 'đã tự chạy, không đứng theo tay');
-      await tester.pump(const Duration(seconds: 1)); // vẫn đang giữ tay
-      expect(swiped, [1], reason: 'không dừng giữa hai tab');
-      expect(swipe.value, 0);
-      expect(find.text('meds 0'), findsOneWidget);
-      expect(find.text('home 0'), findsNothing);
+      await drag(gesture, -80);
+      final held = swipe.value;
+      expect(held, inExclusiveRange(.05, .35),
+          reason: 'đi theo tay, chưa chốt');
+      await tester.pump(const Duration(seconds: 1)); // vẫn giữ tay
+      expect(swipe.value, held, reason: 'không tự chạy khi đang giữ');
+      expect(swiped, isEmpty);
       await gesture.up();
       await tester.pumpAndSettle();
-      expect(swiped, [1]);
+      expect(swiped, isEmpty, reason: 'dưới 35% và thả chậm: bật về');
+      expect(swipe.value, 0);
+      expect(find.text('home 0'), findsOneWidget);
     });
 
-    testWidgets('kéo tiếp hoặc kéo ngược trong lúc trang đang chạy: bỏ qua',
+    testWidgets(
+        'kéo quá 35% rồi thả: sang tab kế; kéo ngược lại dưới ngưỡng: bật về',
         (tester) async {
+      tester_ = tester;
       await pumpSwiper(tester);
-      final gesture = await tester.startGesture(const Offset(300, 400));
-      await gesture.moveBy(const Offset(-30, 0));
-      await tester.pump(const Duration(milliseconds: 50));
-      await gesture.moveBy(const Offset(200, 0)); // kéo ngược
-      await tester.pump(const Duration(milliseconds: 50));
-      await gesture.up();
+      final first = await tester.startGesture(const Offset(350, 400));
+      await drag(first, -200);
+      await tester
+          .pump(const Duration(milliseconds: 200)); // dừng tay trước khi thả
+      await first.up();
       await tester.pumpAndSettle();
       expect(swiped, [1]);
-      final second = await tester.startGesture(const Offset(300, 400));
-      await second.moveBy(const Offset(-30, 0));
-      await tester.pump(const Duration(milliseconds: 50));
-      // cú vuốt mới khi trang còn chạy dở không xếp hàng thêm tab nữa
-      final third = await tester.startGesture(const Offset(300, 400));
-      await third.moveBy(const Offset(-30, 0));
-      await tester.pumpAndSettle();
+      expect(find.text('meds 0'), findsOneWidget);
+
+      final second = await tester.startGesture(const Offset(350, 400));
+      await drag(second, -200);
+      await drag(second, 160); // đổi ý, kéo ngược về
+      await tester.pump(const Duration(milliseconds: 200));
       await second.up();
-      await third.up();
       await tester.pumpAndSettle();
-      expect(swiped, [1, 2]);
+      expect(swiped, [1], reason: 'đổi ý giữa chừng thì ở lại tab cũ');
+      expect(swipe.value, 0);
+    });
+
+    testWidgets('kéo chủ yếu theo chiều dọc không chuyển tab', (tester) async {
+      tester_ = tester;
+      await pumpSwiper(tester);
+      final gesture = await tester.startGesture(const Offset(300, 300));
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(-6, 20));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(swiped, isEmpty);
+      expect(swipe.value, 0);
     });
 
     testWidgets('kéo dài gần hết màn vẫn chỉ sang một tab', (tester) async {

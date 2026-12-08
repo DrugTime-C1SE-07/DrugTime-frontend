@@ -44,7 +44,7 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
-  testWidgets('overview ring counts to ratio without adherence wording (AC6)',
+  testWidgets('overview ring shows ratio without adherence wording (AC6)',
       (tester) async {
     final semantics = tester.ensureSemantics();
     final day = DateTime.utc(2026, 10, 19);
@@ -57,9 +57,7 @@ void main() {
     ]);
     await tester.pumpWidget(_overview(day, DateTime.utc(2026, 10, 21), group));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 120));
-    // Mid-animation: the visible count is still running up, the spoken label is final.
-    expect(find.text('3/5 liều'), findsNothing);
+    // The ring and count no longer replay from zero on mount: the final value shows at once.
     expect(find.bySemanticsLabel('3/5 liều'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('3/5 liều'), findsOneWidget);

@@ -73,7 +73,10 @@ void main() {
       await tester.tap(find.byKey(const Key('food_warning_toggle_df-atorvastatin-grapefruit')));
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
+      // Mũi tên xuống xoay nửa vòng thành mũi tên lên khi mở rộng.
+      expect(
+          tester.widget<AnimatedRotation>(find.byType(AnimatedRotation)).turns,
+          .5);
       expect(find.text('• Nguy cơ:'), findsOneWidget);
       expect(find.text('• Khuyến nghị:'), findsOneWidget);
       expect(find.textContaining('CYP3A4'), findsOneWidget);

@@ -46,8 +46,6 @@ const _pillInset = 6.0;
 const _labelReach = .35;
 // Bề rộng (theo ô) quanh điểm giữa hai tab mà icon trong viên co/mờ để đổi.
 const _iconSwapBand = .15;
-// Bấm nhảy xa hơn một ô thì kéo dài thêm chút, để quãng dài không bị vụt qua.
-const _extraPerStep = Duration(milliseconds: 40);
 
 class _AppNavBarState extends State<AppNavBar>
     with SingleTickerProviderStateMixin {
@@ -103,10 +101,8 @@ class _AppNavBarState extends State<AppNavBar>
       _pos.value = target.toDouble();
       return;
     }
-    final steps = (target - _pos.value).abs().ceil().clamp(1, _last);
     _pos.animateTo(target.toDouble(),
-        duration: sharedAxisTabDuration + _extraPerStep * (steps - 1),
-        curve: sharedAxisTabCurve);
+        duration: sharedAxisTabDuration, curve: sharedAxisTabCurve);
   }
 
   @override

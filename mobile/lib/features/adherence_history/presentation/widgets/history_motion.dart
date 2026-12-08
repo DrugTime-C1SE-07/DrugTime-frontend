@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 abstract final class HistoryMotion {
   static const selection = Duration(milliseconds: 180);
-  static const entrance = Duration(milliseconds: 240);
-  static const progress = Duration(milliseconds: 450);
+  static const entrance = Duration(milliseconds: 150);
+  static const progress = Duration(milliseconds: 250);
   static const shimmer = Duration(milliseconds: 1200);
 
   /// Day/week change: content slides [daySlideOffset] dp in the travel direction.
@@ -119,9 +119,8 @@ class HistoryEntrance extends StatefulWidget {
 
 class _HistoryEntranceState extends State<HistoryEntrance>
     with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-      vsync: this,
-      duration: Duration(milliseconds: 240 + widget.index.clamp(0, 5) * 35));
+  late final _controller =
+      AnimationController(vsync: this, duration: HistoryMotion.entrance);
   bool _started = false;
   @override
   void didChangeDependencies() {
@@ -147,13 +146,12 @@ class _HistoryEntranceState extends State<HistoryEntrance>
     if (!HistoryMotion.enabled(context) || widget.index >= 6) {
       return widget.child;
     }
-    final delay = widget.index * 35 / (240 + widget.index * 35);
+    // Hướng trượt giữ nguyên (ngày sau vào từ phải, AC1); bỏ so le theo index, ngắn 150ms.
     return AnimatedBuilder(
         animation: _controller,
         child: widget.child,
         builder: (context, child) {
-          final value = Curves.easeOutCubic.transform(
-              ((_controller.value - delay) / (1 - delay)).clamp(0.0, 1.0));
+          final value = Curves.easeOutCubic.transform(_controller.value);
           return Opacity(
               opacity: value,
               alwaysIncludeSemantics: true,
@@ -206,7 +204,7 @@ class HistoryProgress extends StatelessWidget {
   Widget build(BuildContext context) => !HistoryMotion.enabled(context)
       ? _bar(value)
       : TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: value),
+          tween: Tween(end: value),
           duration: HistoryMotion.progress,
           curve: Curves.easeOutCubic,
           builder: (_, current, __) => _bar(current));

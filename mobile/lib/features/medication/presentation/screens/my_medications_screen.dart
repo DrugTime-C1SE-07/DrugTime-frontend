@@ -216,15 +216,35 @@ class _MyMedicationsScreenState extends State<MyMedicationsScreen>
       const SizedBox(height: AppSpacing.sm),
       for (final (i, m) in meds.indexed) ...[
         if (i > 0) const SizedBox(height: AppSpacing.md),
-        PressScale(
-          key: ValueKey(m.id),
-          child: MedicationCard(
-            medication: m,
-            onTap: () => _openMedicationDetail(m),
+        // Thẻ vừa đổi nhóm (ngừng/dùng lại) mờ vào 150ms ở chỗ mới; thẻ khác đứng yên.
+        // `begin` chỉ đọc lần đầu dựng key này nên các lần dựng sau không chạy lại.
+        TweenAnimationBuilder<double>(
+          key: ValueKey((m.id, m.isActive)),
+          tween: Tween(begin: _movedGroup(m) ? 0 : 1, end: 1),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+          builder: (context, opacity, child) =>
+              Opacity(opacity: opacity, child: child),
+          child: PressScale(
+            child: MedicationCard(
+              medication: m,
+              onTap: () => _openMedicationDetail(m),
+            ),
           ),
         ),
       ],
     ];
+  }
+
+  /// Trạng thái dùng/ngừng lần dựng trước của mỗi thuốc, để nhận ra thẻ vừa đổi nhóm.
+  final _lastActive = <String, bool>{};
+
+  bool _movedGroup(Medication m) {
+    final before = _lastActive[m.id];
+    _lastActive[m.id] = m.isActive;
+    return before != null && before != m.isActive;
   }
 }
 

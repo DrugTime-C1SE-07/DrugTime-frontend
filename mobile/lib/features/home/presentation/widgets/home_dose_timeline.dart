@@ -122,7 +122,7 @@ class _HomeDoseTimelineState extends State<HomeDoseTimeline> {
                 ])),
             Expanded(
               child: AnimatedSize(
-                duration: const Duration(milliseconds: 320),
+                duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
                 child: dose == expanded

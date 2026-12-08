@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -5,13 +6,12 @@ import 'package:flutter/services.dart';
 /// One transition for the whole app: Material 3 "shared axis" on the horizontal axis.
 /// The incoming page slides in 30 dp from the leading edge while fading in; the outgoing page
 /// slides 30 dp the other way while fading out. Reduce-motion turns it off.
-const sharedAxisDuration = Duration(milliseconds: 300);
+const sharedAxisDuration = Duration(milliseconds: 250);
 const sharedAxisDistance = 30.0;
-const _curve = Curves.easeInOutCubic;
 
 /// Đổi tab bấm nhiều lần mỗi ngày: ngắn hơn chuyển trang và ease-out mạnh để phản hồi ngay
 /// từ frame đầu, không đợi pha "ease-in". Viên chọn của AppNavBar dùng chung cặp giá trị này.
-const sharedAxisTabDuration = Duration(milliseconds: 280);
+const sharedAxisTabDuration = Duration(milliseconds: 200);
 const sharedAxisTabCurve = Cubic(0.23, 1, 0.32, 1);
 
 bool _reduceMotion(BuildContext context) =>
@@ -31,12 +31,14 @@ Widget sharedAxisTransition(
     animation: Listenable.merge([animation, secondaryAnimation]),
     child: child,
     builder: (context, child) {
-      final enter = _curve.transform(animation.value);
-      final exit = _curve.transform(secondaryAnimation.value);
+      // Cùng curve ease-out mạnh với chuyển tab: phản hồi ngay từ frame đầu.
+      final enter = sharedAxisTabCurve.transform(animation.value);
+      final exit = sharedAxisTabCurve.transform(secondaryAnimation.value);
       final dx = dir * sharedAxisDistance * ((1 - enter) - exit);
-      // Fade the incoming page in over the second half, the outgoing one out over the first.
-      final opacity = ((enter - .3) / .7).clamp(0.0, 1.0) *
-          (1 - (exit / .7).clamp(0.0, 1.0));
+      // Trang mới hiện ngay từ đầu (60% đầu quãng), trang cũ mờ đi trong 40% đầu: không còn
+      // khoảng trống ở đầu chuyển cảnh.
+      final opacity =
+          (enter / .6).clamp(0.0, 1.0) * (1 - (exit / .4).clamp(0.0, 1.0));
       return Opacity(
         opacity: opacity,
         child: Transform.translate(offset: Offset(dx, 0), child: child),
@@ -65,7 +67,8 @@ class SharedAxisPageTransitionsBuilder extends PageTransitionsBuilder {
 
 const sharedAxisPageTransitionsTheme = PageTransitionsTheme(builders: {
   TargetPlatform.android: SharedAxisPageTransitionsBuilder(),
-  TargetPlatform.iOS: SharedAxisPageTransitionsBuilder(),
+  // iOS giữ chuyển cảnh gốc để còn vuốt từ mép trái quay lại.
+  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
   TargetPlatform.fuchsia: SharedAxisPageTransitionsBuilder(),
   TargetPlatform.linux: SharedAxisPageTransitionsBuilder(),
   TargetPlatform.macOS: SharedAxisPageTransitionsBuilder(),
@@ -95,9 +98,11 @@ PageRouteBuilder<T> sharedAxisRoute<T>({
 /// like [IndexedStack]. Direction follows the tab index.
 ///
 /// When [swipeTarget] and [onSwiped] are set, a horizontal swipe on the content moves to the
-/// neighbouring tab. A swipe is a commitment, not a scrub: as soon as the drag shows a direction
-/// that has a neighbour, the pages slide all the way there on their own (one tab per swipe) and
-/// the rest of that gesture is ignored, so the user can never park the UI between two tabs.
+/// neighbouring tab. The pages track the finger 1:1; on release the swipe commits when it went
+/// at least [_commitFraction] of the width or was flung faster than [_commitVelocity] that way,
+/// otherwise it springs back. Either way a critically damped spring carries the finger's velocity,
+/// so there is no seam between dragging and settling. Mostly-vertical drags are claimed by a
+/// no-op vertical recognizer so a diagonal scroll never turns into a tab swipe.
 /// Where there is no neighbour the page rubber-bands under the finger and springs back.
 /// Progress is published on [swipe] in tab units (positive = next tab) so other UI, like the nav
 /// bar pill, is derived from the same value instead of animating on its own. Inner horizontal
@@ -128,10 +133,11 @@ class SharedAxisTabSwitcher extends StatefulWidget {
   State<SharedAxisTabSwitcher> createState() => _SharedAxisTabSwitcherState();
 }
 
-// Vuốt sang tab: trang chạy hết quãng với curve chung của chuyển tab, dài hơn chút vì đi
-// trọn bề rộng màn.
-const _pageSwipeDuration = Duration(milliseconds: 320);
-// Bật về khi kéo ở đầu không còn tab: tắt dần tới hạn, không nảy.
+// Thả tay chốt sang tab khi đã kéo ít nhất ngần này bề rộng màn...
+const _commitFraction = .35;
+// ...hoặc hất nhanh hơn ngần này (px/s) về phía có tab.
+const _commitVelocity = 700.0;
+// Lò xo chốt/bật về sau khi thả tay: tắt dần tới hạn, không nảy, nhận vận tốc ngón tay.
 final _pageSpring =
     SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 1);
 const _pageEdgeFriction = .25;
@@ -157,9 +163,9 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
   int? _swipingTo;
   // Cú kéo bắt đầu khi trang còn đang tự chạy: bỏ qua cả cú kéo đó.
   bool _ignoreDrag = false;
-  // Vị trí/độ mờ của tab rời đi lúc bắt đầu: khác 0/1 khi đổi tab giữa chừng, để tab đó
-  // đi tiếp từ chỗ đang đứng thay vì nhảy về giữa rồi mới trượt ra.
-  double _leaveDx = 0, _leaveOpacity = 1;
+  // Độ mờ của tab rời đi lúc bắt đầu: khác 1 khi đổi tab giữa chừng, để tab đó mờ tiếp
+  // từ chỗ đang đứng thay vì nhảy về rồi mới mờ đi.
+  double _leaveOpacity = 1;
 
   bool get _swipeEnabled =>
       widget.swipeTarget != null && widget.onSwiped != null;
@@ -190,11 +196,8 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
     if (_controller.isAnimating && _previous != null) {
       // Tab cũ (old.index) đang trượt vào dở: lấy đúng trạng thái hiện tại của nó.
       final t = sharedAxisTabCurve.transform(_controller.value);
-      final dir = _dir(_forward(old.index, _previous));
-      _leaveDx = dir * sharedAxisDistance * (1 - t);
       _leaveOpacity = _enterOpacity(t);
     } else {
-      _leaveDx = 0;
       _leaveOpacity = 1;
     }
     _previous = old.index;
@@ -227,9 +230,13 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
     final v = _drag.value;
     final next = v + delta;
     final dir = next.sign.toInt();
-    if (dir == 0) return;
+    if (dir == 0) {
+      _drag.value = 0;
+      return;
+    }
     if (_neighbour(dir) != null) {
-      _swipeTo(dir);
+      // có tab phía đó: trang đi đúng theo ngón tay, tối đa trọn một tab
+      _drag.value = next.clamp(-1.0, 1.0);
       return;
     }
     // không có tab phía đó: nặng dần dưới ngón tay, không dừng cứng
@@ -239,7 +246,18 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
 
   void _onDragEnd(DragEndDetails d, double width) {
     if (_ignoreDrag || _swipingTo != null) return;
-    _springBack(-d.velocity.pixelsPerSecond.dx / width);
+    final pxPerSecond = -d.velocity.pixelsPerSecond.dx;
+    final velocity = pxPerSecond / width;
+    final v = _drag.value;
+    // Hất nhanh: theo hướng hất. Kéo chậm: theo quãng đã kéo.
+    final dir = pxPerSecond.abs() > _commitVelocity
+        ? pxPerSecond.sign.toInt()
+        : (v.abs() >= _commitFraction ? v.sign.toInt() : 0);
+    if (dir != 0 && dir == v.sign.toInt() && _neighbour(dir) != null) {
+      _swipeTo(dir, velocity);
+    } else {
+      _springBack(velocity);
+    }
   }
 
   void _onDragCancel() {
@@ -247,12 +265,10 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
     _springBack(0);
   }
 
-  /// Đã có hướng: chạy hẳn sang tab kế, không chờ thả tay và không cho dừng giữa chừng.
-  void _swipeTo(int dir) {
+  /// Thả tay đã đủ để chốt: lò xo mang tiếp vận tốc ngón tay chạy nốt sang tab kế.
+  void _swipeTo(int dir, double velocity) {
     final target = _neighbour(dir);
     _swipingTo = dir;
-    // phần còn lại của cú kéo này không được kích thêm tab nữa, kể cả sau khi đã chốt
-    _ignoreDrag = true;
     HapticFeedback.selectionClick();
     if (_reduceMotion(context)) {
       _drag.value = dir.toDouble();
@@ -260,8 +276,8 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
       return;
     }
     _drag
-        .animateTo(dir.toDouble(),
-            duration: _pageSwipeDuration, curve: sharedAxisTabCurve)
+        .animateWith(SpringSimulation(
+            _pageSpring, _drag.value, dir.toDouble(), velocity))
         .orCancel
         .then((_) => _commit(target), onError: (Object _) {
       _swipingTo = null;
@@ -348,43 +364,50 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
     final current = i == widget.index;
     final leaving = i == previous;
     var opacity = 1.0;
-    var dx = 0.0;
+    // Đổi tab bấm nhiều lần mỗi ngày: chỉ cross-fade, không trượt (vuốt vẫn trượt theo tay).
     if (current && previous != null) {
       opacity = _enterOpacity(t);
-      dx = dir * sharedAxisDistance * (1 - t);
     } else if (leaving) {
       opacity = _leaveOpacity * (1 - (t / .5).clamp(0.0, 1.0));
-      dx = _leaveDx - dir * sharedAxisDistance * t;
     }
     return _slot(i,
         visible: current || leaving,
         interactive: current,
         opacity: opacity,
-        dx: dx);
+        dx: 0);
   }
+
+  // Bản widget cuối cùng mà mỗi tab được hiện. Tab đang ẩn dùng lại đúng bản này (cùng
+  // instance) nên Flutter bỏ qua việc dựng lại nó mỗi lần shell setState; dữ liệu vẫn tới
+  // tab ẩn qua các Scope/ChangeNotifier, còn props mới chỉ cần khi tab hiện lên.
+  final _lastShown = <int, Widget>{};
 
   // Cùng một cấu trúc cho mọi vai trò để state của tab không bị dựng lại.
   Widget _slot(int i,
-          {required bool visible,
-          required bool interactive,
-          required double opacity,
-          required double dx}) =>
-      Offstage(
-        key: ValueKey(i),
-        offstage: !visible,
-        child: TickerMode(
-          enabled: visible,
-          child: IgnorePointer(
-            ignoring: !interactive,
-            child: Opacity(
-              opacity: opacity,
-              child: Transform.translate(
-                offset: Offset(dx, 0),
-                // dịch cả trang mỗi frame chỉ là ghép lớp, không vẽ lại nội dung
-                child: RepaintBoundary(child: widget.children[i]),
-              ),
+      {required bool visible,
+      required bool interactive,
+      required double opacity,
+      required double dx}) {
+    final child = visible
+        ? (_lastShown[i] = widget.children[i])
+        : (_lastShown[i] ??= widget.children[i]);
+    return Offstage(
+      key: ValueKey(i),
+      offstage: !visible,
+      child: TickerMode(
+        enabled: visible,
+        child: IgnorePointer(
+          ignoring: !interactive,
+          child: Opacity(
+            opacity: opacity,
+            child: Transform.translate(
+              offset: Offset(dx, 0),
+              // dịch cả trang mỗi frame chỉ là ghép lớp, không vẽ lại nội dung
+              child: RepaintBoundary(child: child),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
