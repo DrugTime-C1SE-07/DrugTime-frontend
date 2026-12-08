@@ -116,12 +116,12 @@ class _AppNavBarState extends State<AppNavBar>
           selectedIndex: widget.selectedIndex,
           onDestinationSelected: widget.onSelected,
           destinations: [
-            for (final item in AppNavBar.items)
+            for (final (i, item) in AppNavBar.items.indexed)
               NavigationDestination(
                 // Cùng một icon ở hai trạng thái: viên phủ lên trên mới là chỉ báo.
-                icon: Icon(item.icon, color: AppColors.inkMuted, size: 25),
+                icon: _SlotIcon(position: _pos, index: i, icon: item.icon),
                 selectedIcon:
-                    Icon(item.icon, color: AppColors.inkMuted, size: 25),
+                    _SlotIcon(position: _pos, index: i, icon: item.icon),
                 label: item.label,
               ),
           ],
@@ -144,6 +144,38 @@ class _AppNavBarState extends State<AppNavBar>
     });
   }
 }
+
+/// Icon xám cố định của một ô. Viên chọn "nhận" icon này khi tới gần: icon mờ đi đúng
+/// trong dải [_iconSwapBand] quanh điểm giữa, cùng lúc icon trong viên đổi sang nó, nên
+/// mỗi tab chỉ hiện một icon (không thấy icon trong viên và icon ở ô cùng lúc).
+class _SlotIcon extends StatelessWidget {
+  const _SlotIcon(
+      {required this.position, required this.index, required this.icon});
+  final Animation<double> position;
+  final int index;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: position,
+        builder: (context, child) {
+          // kẹp giống [_Pill] khi chọn icon
+          final p = position.value.clamp(0.0, AppNavBar.items.length - 1.0);
+          final d = (p - index).abs();
+          return Opacity(
+              key: ValueKey('nav-slot-icon-$index'),
+              opacity: slotIconOpacity(d),
+              child: child);
+        },
+        child: Icon(icon, color: AppColors.inkMuted, size: 25),
+      );
+}
+
+/// Độ hiện của icon ô cách viên [distance] ô: 0 khi viên đã mang icon này, 1 khi viên
+/// mang icon khác, chuyển tuyến tính trong dải đổi icon quanh điểm giữa.
+@visibleForTesting
+double slotIconOpacity(double distance) =>
+    ((distance - (.5 - _iconSwapBand)) / (2 * _iconSwapBand)).clamp(0.0, 1.0);
 
 /// Đặt viên quanh tâm [centerX], kẹp trong thanh để viên ở hai đầu không tràn ra ngoài.
 class _PillLayout extends SingleChildLayoutDelegate {
