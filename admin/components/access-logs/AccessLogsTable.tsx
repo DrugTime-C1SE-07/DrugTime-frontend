@@ -20,6 +20,8 @@ import {
   formatAccessTimestamp,
   type AccessLogEntry,
 } from "../../lib/api/access-logs";
+import { TableSkeleton } from "../ui/Skeleton";
+import { Select } from "../ui/Select";
 
 interface AccessLogsTableProps {
   items: AccessLogEntry[];
@@ -127,9 +129,7 @@ export default function AccessLogsTable({
             {loading && items.length === 0 ? (
               <tr>
                 <td colSpan={5}>
-                  <div className="interaction-frame3-empty-state">
-                    <p>Đang tải dữ liệu nhật ký truy cập...</p>
-                  </div>
+                  <TableSkeleton label="Đang tải dữ liệu nhật ký truy cập…" columns={5} rows={6} />
                 </td>
               </tr>
             ) : items.length === 0 ? (
@@ -237,17 +237,13 @@ export default function AccessLogsTable({
           <span className="medication-pagination__divider" aria-hidden="true" />
           <label className="medication-pagination__rows-select">
             <span>Số dòng:</span>
-            <select
-              value={limit}
-              onChange={(e) => onLimitChange(Number(e.target.value))}
+            <Select
+              className="ui-select--compact"
+              value={String(limit)}
+              onChange={(value) => onLimitChange(Number(value))}
               aria-label="Số bản ghi mỗi trang"
-            >
-              {[10, 20, 50, 100].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
+              options={[10, 20, 50, 100].map((size) => ({ value: String(size), label: String(size) }))}
+            />
           </label>
         </div>
 

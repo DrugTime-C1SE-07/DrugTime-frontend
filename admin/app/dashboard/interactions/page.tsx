@@ -13,6 +13,8 @@ import { useInteractions } from "../../../hooks/useInteractions";
 import { getInteraction } from "../../../lib/api/interactions";
 import { exportInteractionCatalog } from "../../../lib/catalog-export";
 import type { DrugInput, FoodInput, Interaction } from "../../../lib/types/interaction";
+import { TableSkeleton } from "../../../components/ui/Skeleton";
+import { StateBlock } from "../../../components/ui/StateBlock";
 
 const pageSize = 20;
 
@@ -62,9 +64,9 @@ export default function InteractionsPage() {
       <InteractionFilters filters={data.filters} onChange={data.setFilters} onReload={data.reload} reloadDisabled={data.loading || data.pending} />
       <InteractionStatsGrid total={data.loading || data.error ? null : data.total} />
     </div>
-    {data.notice && <p role="status">{data.notice}</p>}{error && <p role="alert">{error}</p>}
-    {data.loading ? <p role="status">Đang tải tương tác…</p> : data.error ? <div role="alert" className="live-error">{data.error} {data.notice && "Thao tác trước đã được xác nhận; danh sách chưa tải lại được."}</div> : <>
-      {data.items.length ? <InteractionTable items={data.items} disabled={data.pending || opening} onSelect={edit} onDelete={data.softDelete} /> : <p>Không có quy tắc khớp bộ lọc.</p>}
+    {data.notice && <p className="catalog-notice" role="status">{data.notice}</p>}{error && <p className="live-error" role="alert">{error}</p>}
+    {data.loading ? <TableSkeleton label="Đang tải tương tác…" columns={6} /> : data.error ? <StateBlock tone="error" title={data.error} description={data.notice ? "Thao tác trước đã được xác nhận; danh sách chưa tải lại được." : undefined} action={<button type="button" className="dashboard-action dashboard-action--secondary" onClick={data.reload}>Thử tải lại</button>} /> : <>
+      {data.items.length ? <InteractionTable items={data.items} disabled={data.pending || opening} onSelect={edit} onDelete={data.softDelete} /> : <StateBlock tone="no-match" title="Không có quy tắc khớp bộ lọc." description="Đổi mức độ, phân loại hoặc từ khóa để xem thêm." />}
     </>}
     {data.total > 0 && !data.error && (
       <nav className="catalog-pagination" aria-label="Phân trang quy tắc tương tác" aria-busy={data.loading}>

@@ -14,6 +14,8 @@ import { useMedications } from "../../../hooks/useMedications";
 import { getMedication } from "../../../lib/api/medications";
 import { exportMedicationCatalog } from "../../../lib/catalog-export";
 import type { Medication, MedicationInput } from "../../../lib/types/medication";
+import { TableSkeleton } from "../../../components/ui/Skeleton";
+import { StateBlock } from "../../../components/ui/StateBlock";
 
 const pageSize = 20;
 
@@ -59,9 +61,9 @@ export default function MedicationsPage() {
       <MedicationFilters search={data.search} onChange={data.setSearch} />
       <MedicationStatsGrid total={data.loading || data.error ? null : data.total} />
     </div>
-    {data.notice && <p role="status">{data.notice}</p>}{error && <p role="alert">{error}</p>}
-    {data.loading ? <p role="status">Đang tải thuốc…</p> : data.error ? <div role="alert" className="live-error">{data.error} {data.notice && "Thao tác trước đã được xác nhận; lỗi này xảy ra khi tải lại danh sách."} <button type="button" onClick={data.reload}>Thử tải lại</button></div> : <>
-      {data.medications.length ? <MedicationTable medications={data.medications} onEdit={edit} onViewDetail={setSelected} onDelete={data.softDelete} disabled={data.pending || opening} /> : <p>Không có thuốc khớp tìm kiếm.</p>}
+    {data.notice && <p className="catalog-notice" role="status">{data.notice}</p>}{error && <p className="live-error" role="alert">{error}</p>}
+    {data.loading ? <TableSkeleton label="Đang tải thuốc…" columns={6} /> : data.error ? <StateBlock tone="error" title={data.error} description={data.notice ? "Thao tác trước đã được xác nhận; lỗi này xảy ra khi tải lại danh sách." : undefined} action={<button type="button" className="dashboard-action dashboard-action--secondary" onClick={data.reload}>Thử tải lại</button>} /> : <>
+      {data.medications.length ? <MedicationTable medications={data.medications} onEdit={edit} onViewDetail={setSelected} onDelete={data.softDelete} disabled={data.pending || opening} /> : <StateBlock tone={data.search ? "no-match" : "empty"} title={data.search ? "Không có thuốc khớp tìm kiếm." : "Danh mục chưa có thuốc."} description={data.search ? "Thử tên khác hoặc xóa từ khóa tìm kiếm." : undefined} />}
     </>}
     {data.total > 0 && !data.error && (
       <nav className="catalog-pagination" aria-label="Phân trang danh mục thuốc" aria-busy={data.loading}>

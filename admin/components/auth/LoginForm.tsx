@@ -203,10 +203,12 @@ export default function LoginForm() {
         </span>
         <span className="admin-login-brand__name">DrugTime Admin</span>
       </div>
-      <h1 id="admin-login-title" className="admin-login-heading">
-        Đăng nhập
-      </h1>
-      <p className="admin-login-subheading">Tài khoản quản trị viên DrugTime</p>
+      <div className="admin-login-heading-group">
+        <h1 id="admin-login-title" className="admin-login-heading">
+          Đăng nhập
+        </h1>
+        <p className="admin-login-subheading">Tài khoản quản trị viên DrugTime</p>
+      </div>
 
       {isLockedOut ? (
         <div className="admin-login-lockout-banner" role="alert">
@@ -220,7 +222,8 @@ export default function LoginForm() {
           </div>
         </div>
       ) : submitError ? (
-        <div className="admin-login-alert" role="alert">
+        // key đổi theo mỗi lần thử sai để hiệu ứng lắc chạy lại kể cả khi câu báo lỗi giống lần trước.
+        <div key={`${submitError}-${failedAttempts}`} className="admin-login-alert" role="alert">
           <AlertCircle size={18} strokeWidth={2.4} className="admin-login-alert__icon" aria-hidden="true" />
           <span>{submitError}</span>
         </div>
@@ -306,7 +309,10 @@ export default function LoginForm() {
 
         <button type="submit" className="admin-login-submit-btn" disabled={isSubmitting || isLockedOut}>
           {isSubmitting ? (
-            <span>Đang đăng nhập…</span>
+            <>
+              <span className="admin-login-spinner" aria-hidden="true" />
+              <span>Đang đăng nhập…</span>
+            </>
           ) : isLockedOut ? (
             <span>Tạm khóa ({formatCountdown(remainingLockoutSeconds)})</span>
           ) : (
@@ -318,7 +324,13 @@ export default function LoginForm() {
         </button>
       </form>
 
-      <p className="admin-login-footnote">© 2026 DrugTime</p>
+      <div className="admin-login-meta">
+        <span className="admin-login-session">
+          <span className="admin-login-session__dot" aria-hidden="true" />
+          Phiên tự hết hạn sau 20 phút không thao tác
+        </span>
+        <p className="admin-login-footnote">© 2026 DrugTime</p>
+      </div>
     </section>
   );
 }

@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "motion/react";
 import {
   ClipboardCheck,
-  Database,
   LayoutDashboard,
   Notebook,
-  PillIcon,
+  Pill,
   ShieldCheck,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
 
+import { spring } from "../../lib/motion/tokens";
 import LogoutButton from "../auth/LogoutButton";
 
 type SidebarItem = {
@@ -22,36 +23,24 @@ type SidebarItem = {
   badge?: number;
 };
 
-const sidebarItems: SidebarItem[] = [
+type SidebarGroup = { label: string; items: SidebarItem[] };
+
+const sidebarGroups: SidebarGroup[] = [
   {
-    label: "Tổng quan dữ liệu",
-    href: "/dashboard",
-    icon: LayoutDashboard,
+    label: "Dữ liệu",
+    items: [
+      { label: "Tổng quan dữ liệu", href: "/dashboard", icon: LayoutDashboard },
+      { label: "Danh mục thuốc", href: "/dashboard/medications", icon: Pill },
+      { label: "Quy tắc tương tác", href: "/dashboard/interactions", icon: ClipboardCheck },
+      { label: "Nhật ký đồng bộ", href: "/dashboard/scraper-logs", icon: Notebook },
+    ],
   },
   {
-    label: "Danh mục thuốc",
-    href: "/dashboard/medications",
-    icon: PillIcon,
-  },
-  {
-    label: "Quy tắc tương tác",
-    href: "/dashboard/interactions",
-    icon: ClipboardCheck,
-  },
-  {
-    label: "Nhật ký đồng bộ",
-    href: "/dashboard/scraper-logs",
-    icon: Notebook,
-  },
-  {
-    label: "Nhật ký truy cập",
-    href: "/dashboard/access-logs",
-    icon: ShieldCheck,
-  },
-  {
-    label: "Yêu cầu xóa dữ liệu",
-    href: "/dashboard/deletion-requests",
-    icon: UserRound,
+    label: "Tuân thủ",
+    items: [
+      { label: "Nhật ký truy cập", href: "/dashboard/access-logs", icon: ShieldCheck },
+      { label: "Yêu cầu xóa dữ liệu", href: "/dashboard/deletion-requests", icon: UserRound },
+    ],
   },
 ];
 
@@ -70,7 +59,7 @@ export default function Sidebar() {
     <aside className="admin-sidebar" aria-label="Menu quản trị">
       <div className="admin-sidebar__brand">
         <div className="admin-sidebar__brand-icon" aria-hidden="true">
-          <Database size={20} strokeWidth={2.4} />
+          <Pill size={18} strokeWidth={2.4} />
         </div>
         <div className="admin-sidebar__brand-text">
           <div className="admin-sidebar__brand-row">
@@ -90,28 +79,46 @@ export default function Sidebar() {
       </div>
 
       <nav className="admin-sidebar__nav">
-        {sidebarItems.map((item) => {
-          const Icon = item.icon;
-          const active = isActivePath(pathname, item.href);
+        {sidebarGroups.map((group) => (
+          <div key={group.label} className="admin-sidebar__group" role="group" aria-label={group.label}>
+            <span className="admin-sidebar__group-label" aria-hidden="true">{group.label}</span>
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = isActivePath(pathname, item.href);
 
-          return (
-            <Link
-              key={item.href}
-              className={`admin-sidebar__link${active ? " admin-sidebar__link--active" : ""}`}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-            >
-              <Icon size={18} strokeWidth={2} />
-              <span>{item.label}</span>
-              {item.badge ? (
-                <span className="admin-sidebar__badge" aria-label={`${item.badge} mục cần xử lý`}>
-                  {item.badge}
-                </span>
-              ) : null}
-            </Link>
-          );
-        })}
+              return (
+                <Link
+                  key={item.href}
+                  className={`admin-sidebar__link${active ? " admin-sidebar__link--active" : ""}`}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                >
+                  {active ? (
+                    // Một chỉ báo dùng chung trượt từ mục cũ sang mục mới khi đổi trang.
+                    <motion.span
+                      layoutId="admin-sidebar-indicator"
+                      className="admin-sidebar__indicator"
+                      transition={spring.selection}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <Icon size={18} strokeWidth={2} aria-hidden="true" />
+                  <span>{item.label}</span>
+                  {item.badge ? (
+                    <span className="admin-sidebar__badge" aria-label={`${item.badge} mục cần xử lý`}>
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
+
+      <svg className="admin-sidebar__pulse" viewBox="0 0 256 40" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path d="M0 20h70l8-4 6 4h14l7-16 9 32 7-22 5 6h40l8-4 7 4h75" />
+      </svg>
 
       <div className="admin-sidebar__account">
         <div className="admin-sidebar__avatar" aria-hidden="true">

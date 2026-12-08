@@ -1,14 +1,24 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro } from "next/font/google";
+import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
+
+import MotionRoot from "../components/motion/MotionRoot";
 import "./globals.css";
 
-// Một font cho cả Login và Dashboard; biến --font-be-vietnam được --font-sans trong globals.css dùng.
+// Be Vietnam Pro cho chữ (dấu tiếng Việt), JetBrains Mono cho số liệu, mã và thời gian (chữ số tabular).
+// Hai biến này được --font-sans / --font-mono trong app/styles/tokens.css dùng.
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-be-vietnam",
+});
+
+const jetBrainsMono = JetBrains_Mono({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--font-jetbrains",
 });
 
 export const metadata: Metadata = {
@@ -22,8 +32,10 @@ export default function RootLayout({
   children: ReactNode;
 }) {
   return (
-    <html lang="vi" className={beVietnamPro.variable}>
-      <body>{children}</body>
+    <html lang="vi" className={`${beVietnamPro.variable} ${jetBrainsMono.variable}`}>
+      <body>
+        <MotionRoot>{children}</MotionRoot>
+      </body>
     </html>
   );
 }

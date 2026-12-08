@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "lucide-react": "^0.360.0",
+    "motion": "^15.0.2",
     "next": "^14.2.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0"

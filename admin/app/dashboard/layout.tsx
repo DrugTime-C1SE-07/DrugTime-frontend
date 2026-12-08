@@ -7,7 +7,6 @@ import Topbar from "../../components/layout/Topbar";
 import { ToastProvider } from "../../components/ui/Toast";
 import { fetchSyncRuns, type SyncRun } from "../../lib/api/catalog-sync";
 import { SESSION_COOKIE, readExpiry } from "../../lib/auth/session";
-import "./dashboard-theme.css";
 
 export default async function DashboardLayout({
   children,
@@ -29,7 +28,7 @@ export default async function DashboardLayout({
   }
 
   return (
-    // Theme chỉ áp trong .admin-theme để trang Login (dùng chung globals.css) không đổi; bọc ngoài ToastProvider để toast cũng nhận theme.
+    // .admin-theme bọc cả ToastProvider để toast và modal (render cuối cây) cũng nhận kiểu của vùng quản trị.
     <div className="admin-theme">
       <ToastProvider>
         <div className="admin-shell">
