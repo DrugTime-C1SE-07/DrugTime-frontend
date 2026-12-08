@@ -43,6 +43,13 @@ abstract final class ReminderPalette {
     };
   }
 
+  /// Header gradient shared by the main tabs: time-of-day tint fading into [canvas].
+  static LinearGradient headerGradient(DateTime instant) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [headerFor(instant), canvas],
+      );
+
   static ({Color background, Color foreground, IconData icon}) period(
       String section) {
     if (section == 'BUỔI SÁNG') {
