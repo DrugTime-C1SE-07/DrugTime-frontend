@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'features/consent/data/account_deletion_repository.dart';
 import 'features/consent/data/account_deletion_status_store.dart';
 import 'features/patient_monitor/data/patient_monitor_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'core/notification/device_token_coordinator.dart';
 import 'core/notification/device_token_store.dart';
@@ -67,6 +70,10 @@ Future<void> reminderMain() => runReminderLaunch();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Giao diện chỉ thiết kế cho chiều dọc; manifest/Info.plist đã khóa từ lúc khởi động
+  // nên không cần chờ kênh nền tảng trả lời.
+  unawaited(
+      SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
   if (AppConfig.previewEnabled) {
     runApp(const AdherenceDemoApp());
     return;

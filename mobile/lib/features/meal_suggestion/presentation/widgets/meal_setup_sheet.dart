@@ -237,12 +237,17 @@ class _MealSetupSheetState extends State<MealSetupSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Dumi dùng tên hoạt chất, bệnh nền, dị ứng và hạn chế ăn uống của bạn '
-                '(không kèm thông tin định danh) để gợi ý món. Bạn tắt được bất cứ lúc nào '
-                'trong Quyền riêng tư.',
-                style: TextStyle(
-                    fontSize: 15, height: 1.45, color: MealColors.ink),
+              // cuộn được khi màn thấp hoặc chữ lớn; nút bật luôn hiện ở đáy
+              const Flexible(
+                child: SingleChildScrollView(
+                  child: Text(
+                    'Dumi dùng tên hoạt chất, bệnh nền, dị ứng và hạn chế ăn uống của bạn '
+                    '(không kèm thông tin định danh) để gợi ý món. Bạn tắt được bất cứ lúc nào '
+                    'trong Quyền riêng tư.',
+                    style: TextStyle(
+                        fontSize: 15, height: 1.45, color: MealColors.ink),
+                  ),
+                ),
               ),
               if (_error case final e?)
                 Padding(

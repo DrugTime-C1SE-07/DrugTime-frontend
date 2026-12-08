@@ -180,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       now: now,
       signals: signals,
       active: widget.active,
-      height: HomeLayout.bannerHeight,
+      height: HomeLayout.bannerHeightFor(MediaQuery.sizeOf(context).height),
       showPet: !loading && (profile.error == null || profile.stale),
       sheetColor: _sheet,
       title: (context, ink, at) => loading
@@ -201,30 +201,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return ColoredBox(
       color: _sheet,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        banner,
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-          child: Row(children: [
-            Expanded(
-                child: _Shortcut(
-                    label: 'Thêm thuốc',
-                    icon: LucideIcons.pill,
-                    onTap: () => _openMedication(AppRoutes.addMedication))),
-            const SizedBox(width: 10),
-            Expanded(
-                child: _Shortcut(
-                    label: 'Dumi AI',
-                    image: AppAssets.mascotCooking,
-                    onTap: () => Navigator.pushNamed(
-                        context, AppRoutes.mealSuggestion))),
-            const SizedBox(width: 10),
-            Expanded(
-                child: _Shortcut(
-                    label: 'Người thân',
-                    icon: LucideIcons.usersRound,
-                    onTap: widget.onFamily)),
-          ]),
-        ),
+        MediaQuery.withClampedTextScaling(
+            maxScaleFactor: HomeLayout.fixedTextScale, child: banner),
+        MediaQuery.withClampedTextScaling(
+            maxScaleFactor: HomeLayout.fixedTextScale,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: Row(children: [
+                Expanded(
+                    child: _Shortcut(
+                        label: 'Thêm thuốc',
+                        icon: LucideIcons.pill,
+                        onTap: () => _openMedication(AppRoutes.addMedication))),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: _Shortcut(
+                        label: 'Dumi AI',
+                        image: AppAssets.mascotCooking,
+                        onTap: () => Navigator.pushNamed(
+                            context, AppRoutes.mealSuggestion))),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: _Shortcut(
+                        label: 'Người thân',
+                        icon: LucideIcons.usersRound,
+                        onTap: widget.onFamily)),
+              ]),
+            )),
         // Lịch hôm nay là một tấm riêng nổi lên, bo góc trên, để danh sách cuộn không
         // trông như chui dưới phần cố định phía trên.
         Expanded(
@@ -244,19 +247,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(24)),
               child: Column(children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
-                  child: Row(children: [
-                    const Expanded(
-                        child: Text('Lịch hôm nay',
-                            key: Key('home-today-header'),
-                            style: TextStyle(
-                                fontSize: 20, fontWeight: FontWeight.bold))),
-                    TextButton(
-                        onPressed: widget.onSchedule,
-                        child: const Text('Xem lịch ›'))
-                  ]),
-                ),
+                MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: HomeLayout.fixedTextScale,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
+                      child: Row(children: [
+                        // co chữ thay vì xuống dòng từng từ khi màn hẹp hoặc chữ hệ thống lớn
+                        const Expanded(
+                            child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text('Lịch hôm nay',
+                                    key: Key('home-today-header'),
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold)))),
+                        TextButton(
+                            onPressed: widget.onSchedule,
+                            child: const Text('Xem lịch ›'))
+                      ]),
+                    )),
                 Expanded(
                   child: HomeScrollArea(
                     color: _sheet,
@@ -357,6 +368,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 abstract final class HomeLayout {
   /// Banner height without the status bar (was 260 and collapsing; Q3: a little lower).
   static const bannerHeight = 236.0;
+
+  /// Màn thấp (máy nhỏ, hoặc Display size lớn) thì banner thấp theo, để danh sách liều còn
+  /// chỗ; từ khoảng 760dp trở lên giữ nguyên [bannerHeight].
+  static double bannerHeightFor(double screenHeight) =>
+      (screenHeight * .31).clamp(196.0, bannerHeight);
+
+  /// Trần cỡ chữ cho phần cố định (lối tắt, tiêu đề lịch): phần này không cuộn nên chữ
+  /// to quá sẽ ăn hết chỗ của danh sách liều.
+  static const fixedTextScale = 1.3;
 }
 
 /// Scrolling area under the fixed header: a soft shadow appears on its top edge once the

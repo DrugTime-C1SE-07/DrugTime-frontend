@@ -1158,20 +1158,20 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
                       child: AdherenceHistoryScope(
                         controller: _history,
                         child: NotificationInboxScope(
-                        controller: _inbox,
-                        child: HomeScheduleScope(
-                          controller: _homeSchedule,
-                          child: MealPlanScope(
-                            plan: _mealPlan,
-                            choices: _mealChoices,
-                            child: SimpleModeScope(
-                              controller: _simpleMode,
-                              child: _sessionLoaded
-                                  ? _buildApp()
-                                  : const _SessionLoadingApp(),
+                          controller: _inbox,
+                          child: HomeScheduleScope(
+                            controller: _homeSchedule,
+                            child: MealPlanScope(
+                              plan: _mealPlan,
+                              choices: _mealChoices,
+                              child: SimpleModeScope(
+                                controller: _simpleMode,
+                                child: _sessionLoaded
+                                    ? _buildApp()
+                                    : const _SessionLoadingApp(),
+                              ),
                             ),
                           ),
-                        ),
                         ),
                       ),
                     ),
@@ -1229,14 +1229,16 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       title: 'DrugTime',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const _LockedScrollBehavior(),
-      builder: (context, child) => _withAppLock(AccountDeletionScope(
-          repository: widget.accountDeletionRepository,
-          statusStore: widget.accountDeletionStatusStore,
-          connectivity: widget.familyConnectivity,
-          recheckNotifier: widget.accountDeletionRecheck,
-          clock: widget.clock,
-          child: AccountDeletionGate(
-              child: CaptureScope(services: _captures, child: child!)))),
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+          maxScaleFactor: maxAppTextScale,
+          child: _withAppLock(AccountDeletionScope(
+              repository: widget.accountDeletionRepository,
+              statusStore: widget.accountDeletionStatusStore,
+              connectivity: widget.familyConnectivity,
+              recheckNotifier: widget.accountDeletionRecheck,
+              clock: widget.clock,
+              child: AccountDeletionGate(
+                  child: CaptureScope(services: _captures, child: child!))))),
       theme: _simpleMode.enabled ? buildSimpleModeTheme() : buildAppTheme(),
       themeAnimationDuration: Duration.zero,
       locale: const Locale('vi'),

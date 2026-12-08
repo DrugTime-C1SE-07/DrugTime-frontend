@@ -177,6 +177,10 @@ abstract final class AppTextStyles {
   );
 }
 
+/// Trần cỡ chữ hệ thống: chữ vẫn to theo máy nhưng không quá ×1.5, để layout
+/// không tràn khi người dùng đặt Font size lớn nhất.
+const maxAppTextScale = 1.5;
+
 ThemeData buildAppTheme() {
   final colorScheme = ColorScheme.fromSeed(
     seedColor: AppColors.brand,

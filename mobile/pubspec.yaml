@@ -65,6 +65,18 @@ flutter:
     - assets/images/health_setup/
 
   fonts:
+    # Theme dùng family 'Inter' (AppTypography); thiếu khai báo này máy thật
+    # rơi về font hệ thống, độ rộng chữ lệch thiết kế.
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
     - family: WelcomeInter
       fonts:
         - asset: assets/fonts/Inter-Regular.ttf
