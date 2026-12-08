@@ -66,7 +66,8 @@ class HomeScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LivingBanner(
-            height: HomeLayout.bannerHeight,
+            height:
+                HomeLayout.bannerHeightFor(MediaQuery.sizeOf(context).height),
             signals:
                 HomePetSignals.from(null, DateTime.now(), empty: emptyHome),
             showPet: !loading,

@@ -273,7 +273,8 @@ void main() {
     final banner = tester.getRect(find.byType(LivingBanner));
     expect(
         banner.height,
-        HomeLayout.bannerHeight +
+        HomeLayout.bannerHeightFor(tester.view.physicalSize.height /
+                tester.view.devicePixelRatio) +
             tester.view.padding.top / tester.view.devicePixelRatio);
     final header = tester.getRect(find.byKey(const Key('home-today-header')));
     final shortcut = tester.getRect(find.text('Dumi AI'));

@@ -415,6 +415,7 @@ class _DoseRowState extends State<_DoseRow>
           DoseIcon(muted: missed, medication: medicationOfDose(context, d)),
           const SizedBox(width: 10),
           Expanded(
+            flex: 2,
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
@@ -432,7 +433,9 @@ class _DoseRowState extends State<_DoseRow>
                       fontSize: 16, fontWeight: FontWeight.w600)),
             ]),
           ),
-          if (_badge(d.status) case final badge?) badge,
+          // nhãn co lại khi chật (màn hẹp, chữ lớn) để giờ và tên thuốc không bị ép xuống dòng
+          if (_badge(d.status) case final badge?)
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: badge)),
         ]),
       ),
     );
