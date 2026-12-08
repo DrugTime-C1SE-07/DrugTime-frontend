@@ -197,6 +197,21 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('đổi sang "Theo dõi tôi" vẫn giữ nguyên vườn cây',
+        (tester) async {
+      await pumpHub(tester, patients: const [
+        LinkedPatient(id: 'mother', name: 'Mẹ Hoa'),
+      ]);
+      expect(find.byKey(const Key('family-garden')), findsOneWidget);
+      await tester.tap(find.textContaining('Theo dõi tôi ·'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('family-garden')), findsOneWidget);
+      await tester.tap(find.textContaining('Tôi theo dõi ·'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('family-garden')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets(
         'R1: mỗi người một card + một chậu cây, thanh chia đoạn đúng (AC3)',
         (tester) async {
