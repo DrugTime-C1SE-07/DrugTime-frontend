@@ -126,6 +126,29 @@ void main() {
     }
   });
 
+  testWidgets('vuốt chậm: mỗi tab chỉ một icon, icon ở ô nhường cho viên',
+      (tester) async {
+    await pump(tester);
+    double slot(int i) => tester
+        .widget<Opacity>(find.byKey(ValueKey('nav-slot-icon-$i')))
+        .opacity;
+    // đang ở Trang chủ: icon ô Trang chủ ẩn dưới viên, icon Thuốc hiện
+    expect(slot(0), 0);
+    expect(slot(1), 1);
+
+    // qua điểm giữa: viên đã mang icon Thuốc, icon ô Thuốc mờ hẳn, ngôi nhà hiện lại
+    swipe.value = .7;
+    await tester.pump();
+    expect(slot(1), 0);
+    expect(slot(0), 1);
+
+    // ngay điểm giữa: hai icon ô cùng đang chuyển
+    swipe.value = .5;
+    await tester.pump();
+    expect(slot(0), closeTo(.5, .01));
+    expect(slot(1), closeTo(.5, .01));
+  });
+
   testWidgets('giảm chuyển động: bấm là viên tới đích ngay', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);

@@ -5,6 +5,7 @@ import 'package:drugtime_mobile/features/medication/data/repositories/in_memory_
 import 'package:drugtime_mobile/features/medication/domain/entities/medication.dart';
 import 'package:drugtime_mobile/features/medication/presentation/state/medication_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAnimatedSize;
 import 'package:flutter_test/flutter_test.dart';
 
 /// 07:50 giờ Việt Nam.
@@ -109,9 +110,17 @@ void main() {
     await t.pump();
     expect(find.text('Tuyệt vời · đúng giờ'), findsOneWidget);
     expect(find.text('Đã uống lúc 07:52'), findsOneWidget);
+    expect(find.byKey(const Key('drawn-check')), findsOneWidget);
     expect(find.text('Liều tiếp theo · Tối nay'), findsNothing);
 
     await t.pump(HomeDoseTimeline.celebrateHold);
+    await t.pump(const Duration(milliseconds: 50));
+    // khung dòng co giãn thật, không nhảy (AnimatedSize không bị ràng buộc chặt)
+    expect(
+        t
+            .renderObjectList<RenderAnimatedSize>(find.byType(AnimatedSize))
+            .any((r) => r.isAnimating),
+        isTrue);
     await t.pumpAndSettle();
     expect(find.text('Tuyệt vời · đúng giờ'), findsNothing);
     expect(find.text('Liều tiếp theo · Tối nay'), findsOneWidget);
@@ -165,7 +174,8 @@ void main() {
           pillColor: color,
         );
 
-    Future<void> pumpIcon(WidgetTester t, List<Medication> seed, int doseMedId) async {
+    Future<void> pumpIcon(
+        WidgetTester t, List<Medication> seed, int doseMedId) async {
       final c = MedicationController(InMemoryMedicationRepository(seed: seed));
       addTearDown(c.dispose);
       await c.load();
@@ -175,12 +185,20 @@ void main() {
               home: Scaffold(
                   body: Builder(
                       builder: (context) => DoseIcon(
-                          medication: medicationOfDose(context,
-                              _dose(doseMedId, 8, HistoryDoseStatus.pending))))))));
+                          medication: medicationOfDose(
+                              context,
+                              _dose(doseMedId, 8,
+                                  HistoryDoseStatus.pending))))))));
     }
 
     testWidgets('thuốc có hình/màu thì vẽ theo lựa chọn', (t) async {
-      await pumpIcon(t, [med('5', '1007', shape: PillShape.roundTablet, color: PillColor.yellow)], 5);
+      await pumpIcon(
+          t,
+          [
+            med('5', '1007',
+                shape: PillShape.roundTablet, color: PillColor.yellow)
+          ],
+          5);
       expect(find.byKey(const Key('dose-icon-appearance')), findsOneWidget);
     });
 
@@ -192,10 +210,13 @@ void main() {
     testWidgets('chưa chọn hoặc nhập nhằng thì dùng icon mặc định', (t) async {
       await pumpIcon(t, [med('5', '1007')], 5);
       expect(find.byKey(const Key('dose-icon-appearance')), findsNothing);
-      await pumpIcon(t, [
-        med('5', '1007', color: PillColor.red),
-        med('6', '1007', color: PillColor.blue),
-      ], 1007);
+      await pumpIcon(
+          t,
+          [
+            med('5', '1007', color: PillColor.red),
+            med('6', '1007', color: PillColor.blue),
+          ],
+          1007);
       expect(find.byKey(const Key('dose-icon-appearance')), findsNothing);
     });
   });

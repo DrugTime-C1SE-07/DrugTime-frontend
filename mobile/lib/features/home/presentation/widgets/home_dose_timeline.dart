@@ -3,11 +3,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/motion/shared_axis.dart';
 import '../../../adherence_history/domain/entities/adherence_history.dart';
 import '../../../adherence_history/presentation/utils/adherence_history_format.dart';
+import '../../../adherence_history/presentation/widgets/dose_timeline_rail.dart'
+    show DrawnCheck, DrawnCheckReplay;
 import '../../../medication/domain/entities/medication.dart';
 import '../../../medication/presentation/state/medication_controller.dart';
 import '../../../medication/presentation/widgets/pill_appearance_icon.dart';
@@ -101,6 +105,8 @@ class _HomeDoseTimelineState extends State<HomeDoseTimeline> {
         : doses.where((d) => _key(d) == _justConfirmed).firstOrNull;
     // trong lúc thẻ vừa uống còn mở, liều kế tiếp chờ tới lượt
     final expanded = celebrating ?? next;
+    final resize = motionDuration(context, const Duration(milliseconds: 200));
+    final fade = motionDuration(context, const Duration(milliseconds: 150));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (controller.message != null)
         Padding(
@@ -108,35 +114,51 @@ class _HomeDoseTimelineState extends State<HomeDoseTimeline> {
           child: Text(controller.message!, semanticsLabel: controller.message),
         ),
       for (final dose in doses)
-        IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(
-                width: 28,
-                child: Stack(alignment: Alignment.topCenter, children: [
-                  Container(width: 2, color: const Color(0xFFE0E5E2)),
-                  Padding(
-                      padding: EdgeInsets.only(top: dose == expanded ? 23 : 15),
-                      child: DoseTimelineMarker(
+        // AnimatedSize phải nằm ngoài IntrinsicHeight: bên trong, ràng buộc chiều cao chặt
+        // làm nó bỏ qua animation. Ở đây nó cũng cắt thẻ cũ đang mờ khi dòng co lại.
+        AnimatedSize(
+          key: ValueKey(_key(dose)),
+          duration: resize,
+          curve: sharedAxisTabCurve,
+          alignment: Alignment.topCenter,
+          child: IntrinsicHeight(
+            child:
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(
+                  width: 28,
+                  child: Stack(alignment: Alignment.topCenter, children: [
+                    Container(width: 2, color: const Color(0xFFE0E5E2)),
+                    // chấm trượt cùng nhịp với khung thẻ co giãn bên phải
+                    AnimatedPadding(
+                        duration: resize,
+                        curve: sharedAxisTabCurve,
+                        padding:
+                            EdgeInsets.only(top: dose == expanded ? 23 : 15),
+                        child: DoseTimelineMarker(
+                            dose: dose,
+                            next: dose == expanded && dose != celebrating)),
+                  ])),
+              Expanded(
+                // thẻ lớn và dòng gọn mờ chéo trong lúc khung co giãn
+                child: AnimatedSwitcher(
+                  duration: fade,
+                  switchInCurve: sharedAxisTabCurve,
+                  switchOutCurve: sharedAxisTabCurve,
+                  layoutBuilder: topAlignedSwitcherLayout,
+                  child: dose == expanded
+                      ? _NextDoseCard(
+                          key: ValueKey(('next', _key(dose))),
                           dose: dose,
-                          next: dose == expanded && dose != celebrating)),
-                ])),
-            Expanded(
-              child: AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: dose == expanded
-                    ? _NextDoseCard(
-                        key: ValueKey(('next', _key(dose))),
-                        dose: dose,
-                        now: now,
-                        controller: controller,
-                        celebrating: dose == celebrating,
-                      )
-                    : _DoseRow(key: ValueKey(('row', _key(dose))), dose: dose),
+                          now: now,
+                          controller: controller,
+                          celebrating: dose == celebrating,
+                        )
+                      : _DoseRow(
+                          key: ValueKey(('row', _key(dose))), dose: dose),
+                ),
               ),
-            ),
-          ]),
+            ]),
+          ),
         ),
     ]);
   }
@@ -175,6 +197,18 @@ class _NextDoseCard extends StatelessWidget {
         !controller.saving &&
         !pending &&
         HomeScheduleController.canConfirm(dose, now);
+    final scheme = Theme.of(context).colorScheme;
+    final swap = motionDuration(context, const Duration(milliseconds: 180));
+    final heading = celebrating
+        ? (late ? 'Đã ghi nhận · uống trễ' : 'Tuyệt vời · đúng giờ')
+        : nextDoseLabel(dose, now);
+    final label = celebrating
+        ? 'Đã uống lúc ${HistoryFormat.time(takenAt)}'
+        : pending
+            ? 'Đang chờ đồng bộ'
+            : controller.saving
+                ? 'Đang ghi nhận…'
+                : 'Đã uống';
     return Card(
       elevation: 0,
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -190,15 +224,17 @@ class _NextDoseCard extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                        celebrating
-                            ? (late
-                                ? 'Đã ghi nhận · uống trễ'
-                                : 'Tuyệt vời · đúng giờ')
-                            : nextDoseLabel(dose, now),
-                        style: const TextStyle(
-                            color: AppColors.brand,
-                            fontWeight: FontWeight.w600)),
+                    AnimatedSwitcher(
+                      duration: swap,
+                      switchInCurve: sharedAxisTabCurve,
+                      switchOutCurve: sharedAxisTabCurve,
+                      layoutBuilder: leftAlignedSwitcherLayout,
+                      child: Text(heading,
+                          key: ValueKey(heading),
+                          style: const TextStyle(
+                              color: AppColors.brand,
+                              fontWeight: FontWeight.w600)),
+                    ),
                     Text(HistoryFormat.time(dose.scheduledAt),
                         style: const TextStyle(
                             fontSize: 28, fontWeight: FontWeight.bold)),
@@ -211,23 +247,36 @@ class _NextDoseCard extends StatelessWidget {
           const SizedBox(height: 12),
           PressScale(
             enabled: enabled,
-            child: FilledButton.icon(
-              style: celebrating
-                  ? FilledButton.styleFrom(
-                      backgroundColor: _green,
-                      disabledBackgroundColor: _green,
-                      disabledForegroundColor: Colors.white,
-                    )
-                  : null,
-              onPressed: enabled ? () => controller.confirm(dose) : null,
-              icon: const Icon(LucideIcons.check),
-              label: Text(celebrating
-                  ? 'Đã uống lúc ${HistoryFormat.time(takenAt)}'
-                  : pending
-                      ? 'Đang chờ đồng bộ'
-                      : controller.saving
-                          ? 'Đang ghi nhận…'
-                          : 'Đã uống'),
+            // nền nút đổi màu mượt: teal, xám khi đang ghi nhận, xanh lá khi đã uống
+            child: TweenAnimationBuilder<Color?>(
+              tween: ColorTween(
+                  end: celebrating
+                      ? _green
+                      : enabled
+                          ? AppColors.brand
+                          : scheme.onSurface.withValues(alpha: .12)),
+              duration:
+                  motionDuration(context, const Duration(milliseconds: 200)),
+              curve: sharedAxisTabCurve,
+              builder: (context, background, _) => FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: background,
+                  disabledBackgroundColor: background,
+                  disabledForegroundColor: celebrating
+                      ? Colors.white
+                      : scheme.onSurface.withValues(alpha: .38),
+                ),
+                onPressed: enabled ? () => controller.confirm(dose) : null,
+                icon: celebrating
+                    ? const _CelebrateCheck()
+                    : const Icon(LucideIcons.check),
+                label: AnimatedSwitcher(
+                  duration: swap,
+                  switchInCurve: sharedAxisTabCurve,
+                  switchOutCurve: sharedAxisTabCurve,
+                  child: Text(label, key: ValueKey(label)),
+                ),
+              ),
             ),
           ),
         ]),
@@ -275,12 +324,40 @@ class _PressScaleState extends State<PressScale> {
         onPointerMove: _onMove,
         onPointerUp: (_) => _set(false),
         onPointerCancel: (_) => _set(false),
+        // nhấn lún nhanh, thả bật về chậm hơn một chút
         child: AnimatedScale(
           scale: _down ? .97 : 1,
-          duration: const Duration(milliseconds: 90),
+          duration: Duration(milliseconds: _down ? 100 : 160),
+          curve: _down ? Curves.easeOut : sharedAxisTabCurve,
           child: widget.child,
         ),
       );
+}
+
+/// Dấu tích tự vẽ khi liều vừa ghi nhận thành công, rung cùng khung bắt đầu vẽ.
+class _CelebrateCheck extends StatefulWidget {
+  const _CelebrateCheck();
+
+  @override
+  State<_CelebrateCheck> createState() => _CelebrateCheckState();
+}
+
+class _CelebrateCheckState extends State<_CelebrateCheck> {
+  final _check = GlobalKey<State<DrawnCheck>>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _check.replay();
+      unawaited(HapticFeedback.mediumImpact());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      DrawnCheck(key: _check, color: Colors.white, size: 18);
 }
 
 class _DoseRow extends StatefulWidget {
@@ -294,14 +371,19 @@ class _DoseRow extends StatefulWidget {
 class _DoseRowState extends State<_DoseRow>
     with SingleTickerProviderStateMixin {
   AnimationController? _pulse;
+  bool _pulseChecked = false;
 
+  // Đọc MediaQuery nên không đặt trong initState; chỉ chạy một lần.
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_pulseChecked) return;
+    _pulseChecked = true;
     final d = widget.dose;
     final key = (d.scheduleId, d.scheduledAt.toUtc());
     if (d.status == HistoryDoseStatus.missed &&
-        HomeDoseTimeline.pulsed.add(key)) {
+        HomeDoseTimeline.pulsed.add(key) &&
+        !MediaQuery.disableAnimationsOf(context)) {
       _pulse = AnimationController(
           vsync: this, duration: const Duration(milliseconds: 900))
         ..forward();

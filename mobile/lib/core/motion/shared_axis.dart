@@ -17,6 +17,26 @@ const sharedAxisTabCurve = Cubic(0.23, 1, 0.32, 1);
 bool _reduceMotion(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
+/// [d], hoặc 0 khi người dùng bật giảm chuyển động.
+Duration motionDuration(BuildContext context, Duration d) =>
+    _reduceMotion(context) ? Duration.zero : d;
+
+/// layoutBuilder cho AnimatedSwitcher nằm trong AnimatedSize: chỉ con mới quyết định
+/// kích thước, con cũ mờ dần căn trên và tràn ra ngoài (AnimatedSize bao ngoài cắt), nên
+/// khung co giãn cùng lúc với mờ chéo.
+Widget topAlignedSwitcherLayout(Widget? current, List<Widget> previous) =>
+    Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
+      for (final p in previous) Positioned(top: 0, left: 0, right: 0, child: p),
+      if (current != null) current,
+    ]);
+
+/// layoutBuilder cho mờ chéo một dòng chữ căn trái.
+Widget leftAlignedSwitcherLayout(Widget? current, List<Widget> previous) =>
+    Stack(alignment: Alignment.centerLeft, children: [
+      ...previous,
+      if (current != null) current,
+    ]);
+
 /// Wraps [child] for a page that is [animation] in, and [secondaryAnimation] out under a
 /// newer page. Forward means "deeper" (push, or a later tab).
 Widget sharedAxisTransition(
@@ -90,6 +110,105 @@ PageRouteBuilder<T> sharedAxisRoute<T>({
       pageBuilder: (context, _, __) => builder(context),
       transitionsBuilder: sharedAxisTransition,
     );
+
+/// Đường đi của một lò xo từ 0 tới 1 trong [duration], dùng làm [Curve] cho route.
+/// Lò xo xuất phát có sẵn vận tốc nên chuyển động bắt đầu ngay, không chậm ở đầu.
+class SpringCurve extends Curve {
+  SpringCurve(SpringDescription spring, this.duration, {double velocity = 0})
+      : _sim = SpringSimulation(spring, 0, 1, velocity);
+  final Duration duration;
+  final SpringSimulation _sim;
+
+  @override
+  double transformInternal(double t) =>
+      _sim.x(t * duration.inMicroseconds / Duration.microsecondsPerSecond);
+}
+
+/// Mở trang chi tiết: lò xo hơi non (damping .8) nảy quá đích ~1.5% rồi về, kiểu Apple
+/// `bounce ≈ .2`. Trang đóng lại không nảy: ease-out mạnh, rời đi ngay.
+const springSlideDuration = Duration(milliseconds: 500);
+final springSlideCurve = SpringCurve(
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 220, ratio: .8),
+    springSlideDuration,
+    velocity: 3);
+final springSlideReverseCurve = sharedAxisTabCurve.flipped;
+
+/// Trang cũ lùi chừng này (theo bề rộng) khi trang mới phủ lên.
+const _springSlideParallax = .3;
+
+/// Route đẩy trang mới trượt hẳn từ mép phải theo lò xo nảy nhẹ, trang cũ lùi sang trái
+/// một phần và tối nhẹ phía sau (qua [delegatedTransition], nên cùng nhịp lò xo).
+/// iOS giữ chuyển cảnh Cupertino để còn vuốt mép quay lại; giảm chuyển động thì không trượt.
+class SpringSlidePageRoute<T> extends MaterialPageRoute<T> {
+  SpringSlidePageRoute({required super.builder, super.settings});
+
+  @override
+  Duration get transitionDuration => springSlideDuration;
+
+  @override
+  Duration get reverseTransitionDuration => sharedAxisDuration;
+
+  static bool _native(BuildContext context) =>
+      Theme.of(context).platform == TargetPlatform.iOS ||
+      _reduceMotion(context);
+
+  static Animation<double> _curved(Animation<double> a) => CurvedAnimation(
+      parent: a,
+      curve: springSlideCurve,
+      reverseCurve: springSlideReverseCurve);
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation,
+      Animation<double> secondaryAnimation, Widget child) {
+    if (Theme.of(context).platform == TargetPlatform.iOS) {
+      return super
+          .buildTransitions(context, animation, secondaryAnimation, child);
+    }
+    if (_reduceMotion(context)) return child;
+    final dir = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
+    final enter = _curved(animation);
+    return AnimatedBuilder(
+      animation: enter,
+      child: DecoratedBox(
+        // bóng mép trái tách trang mới khỏi trang cũ trong lúc trượt
+        decoration: const BoxDecoration(boxShadow: [
+          BoxShadow(
+              color: Color(0x24000000), blurRadius: 24, offset: Offset(-6, 0)),
+        ]),
+        child: child,
+      ),
+      builder: (context, child) => FractionalTranslation(
+          translation: Offset(dir * (1 - enter.value), 0), child: child),
+    );
+  }
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      (context, animation, secondaryAnimation, allowSnapshotting, child) {
+        if (_native(context)) return null;
+        final dir =
+            Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
+        final under = _curved(secondaryAnimation);
+        return AnimatedBuilder(
+          animation: under,
+          child: child,
+          builder: (context, child) {
+            final v = under.value;
+            return FractionalTranslation(
+              translation: Offset(-dir * _springSlideParallax * v, 0),
+              // lớp tối phủ trên (rẻ hơn Opacity cả trang)
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                    color: Colors.black
+                        .withValues(alpha: .08 * v.clamp(0.0, 1.0))),
+                child: child,
+              ),
+            );
+          },
+        );
+      };
+}
 
 /// [IndexedStack] with a shared-axis switch between tabs, plus an optional swipe pager.
 ///

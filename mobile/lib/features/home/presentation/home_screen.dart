@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../core/motion/shared_axis.dart';
 import '../../../core/utils/app_assets.dart';
 import '../../../shared/widgets/stale_data_notice.dart';
 import '../../consent/presentation/state/consent_controller.dart';
@@ -270,31 +271,65 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         children: [
                           if (profile.error != null && !profile.stale)
                             const ProfileNotices(),
-                          if (profile.stale || schedule?.stale == true)
-                            StaleDataNotice(onRetry: _load),
-                          if (loading ||
-                              (schedule?.loading == true &&
-                                  schedule?.day == null &&
-                                  schedule?.failed != true))
-                            Semantics(
-                                label: 'Đang tải trang chủ',
-                                child: const Column(children: [
-                                  SizedBox(height: 12),
-                                  _SkeletonCard(),
-                                  SizedBox(height: 12),
-                                  _SkeletonCard(),
-                                  SizedBox(height: 12),
-                                  _SkeletonCard(tall: true)
-                                ]))
-                          else if (schedule != null)
-                            HomeDoseTimeline(
-                              controller: schedule,
-                              now: now,
-                              onAdd: () =>
-                                  _openMedication(AppRoutes.addMedication),
-                              onScan: () =>
-                                  _openMedication(AppRoutes.scanMedication),
+                          // thông báo dữ liệu cũ mở/thu khung thay vì đẩy danh sách đột ngột
+                          AnimatedSize(
+                            duration: motionDuration(
+                                context, const Duration(milliseconds: 200)),
+                            curve: sharedAxisTabCurve,
+                            alignment: Alignment.topCenter,
+                            child: AnimatedSwitcher(
+                              duration: motionDuration(
+                                  context, const Duration(milliseconds: 150)),
+                              layoutBuilder: topAlignedSwitcherLayout,
+                              child: profile.stale || schedule?.stale == true
+                                  ? StaleDataNotice(
+                                      key: const ValueKey('stale'),
+                                      onRetry: _load)
+                                  : const SizedBox(
+                                      key: ValueKey('fresh'),
+                                      width: double.infinity),
                             ),
+                          ),
+                          // khung xương mờ chéo sang lịch thật; không có AnimatedSize bao ngoài
+                          // nên giữ chiều cao lớn nhất trong lúc mờ, tránh đè lên TodayMenuRow
+                          AnimatedSwitcher(
+                            duration: motionDuration(
+                                context, const Duration(milliseconds: 200)),
+                            layoutBuilder: (current, previous) => Stack(
+                                alignment: Alignment.topCenter,
+                                children: [
+                                  ...previous,
+                                  if (current != null) current
+                                ]),
+                            child: loading ||
+                                    (schedule?.loading == true &&
+                                        schedule?.day == null &&
+                                        schedule?.failed != true)
+                                ? Semantics(
+                                    key: const ValueKey('skeleton'),
+                                    label: 'Đang tải trang chủ',
+                                    child: const Column(children: [
+                                      SizedBox(height: 12),
+                                      _SkeletonCard(),
+                                      SizedBox(height: 12),
+                                      _SkeletonCard(),
+                                      SizedBox(height: 12),
+                                      _SkeletonCard(tall: true)
+                                    ]))
+                                : schedule != null
+                                    ? HomeDoseTimeline(
+                                        key: const ValueKey('timeline'),
+                                        controller: schedule,
+                                        now: now,
+                                        onAdd: () => _openMedication(
+                                            AppRoutes.addMedication),
+                                        onScan: () => _openMedication(
+                                            AppRoutes.scanMedication),
+                                      )
+                                    : const SizedBox(
+                                        key: ValueKey('none'),
+                                        width: double.infinity),
+                          ),
                           // Món đã chọn hôm nay (Dumi AI); ẩn khi chưa chọn món nào.
                           const TodayMenuRow(),
                         ],

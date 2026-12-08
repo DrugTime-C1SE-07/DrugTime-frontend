@@ -53,6 +53,7 @@ import '../features/profile/presentation/screens/physiological_state_screen.dart
 import '../features/profile/presentation/screens/health_profile_intro_screen.dart';
 import '../features/profile/domain/repositories/health_setup_repository.dart';
 import '../features/profile/presentation/screens/health_setup_screen.dart';
+import '../core/motion/shared_axis.dart';
 import '../features/profile/presentation/widgets/health_setup_motion.dart';
 import 'theme/app_theme.dart';
 import '../features/meal_suggestion/presentation/screens/meal_suggestion_screen.dart';
@@ -316,7 +317,8 @@ Route<dynamic>? onGenerateRoute(
             ? const AddMedicationScreen()
             : const ScanMedicationScreen(),
       ),
-    AppRoutes.medicationDetail => MaterialPageRoute<void>(
+    // trượt hẳn từ phải theo lò xo nảy nhẹ (core/motion/shared_axis.dart)
+    AppRoutes.medicationDetail => SpringSlidePageRoute<void>(
         settings: settings,
         builder: (_) {
           final medication = settings.arguments as Medication?;

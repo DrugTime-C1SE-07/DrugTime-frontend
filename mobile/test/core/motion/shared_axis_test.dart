@@ -309,4 +309,54 @@ void main() {
       expect(swipe.value, 0);
     });
   });
+
+  group('SpringSlidePageRoute', () {
+    test('lò xo: đi ngay từ đầu, nảy quá đích chút ít rồi về đúng 1', () {
+      final c = springSlideCurve;
+      expect(c.transform(0), 0);
+      expect(c.transform(1), 1);
+      expect(c.transform(.1), greaterThan(.2), reason: 'không chậm ở đầu');
+      final peak = [for (var i = 1; i < 100; i++) c.transform(i / 100)]
+          .reduce((a, b) => a > b ? a : b);
+      expect(peak, inInclusiveRange(1.005, 1.04), reason: 'nảy nhẹ');
+      expect((c.transform(.99) - 1).abs(), lessThan(.005),
+          reason: 'không giật ở khung cuối');
+    });
+
+    Future<void> push(WidgetTester tester, {bool reduceMotion = false}) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app(
+          Builder(
+              builder: (context) => Scaffold(
+                  body: TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                          SpringSlidePageRoute<void>(
+                              builder: (_) =>
+                                  const Scaffold(body: Text('detail')))),
+                      child: const Text('list')))),
+          reduceMotion: reduceMotion));
+      await tester.tap(find.text('list'));
+      await tester.pump();
+    }
+
+    testWidgets('trang mới trượt từ mép phải, trang cũ lùi sang trái',
+        (tester) async {
+      await push(tester);
+      await tester.pump(const Duration(milliseconds: 60));
+      final detail = tester.getTopLeft(find.text('detail')).dx;
+      final list = tester.getTopLeft(find.text('list')).dx;
+      expect(detail, inExclusiveRange(0, 400));
+      expect(list, lessThan(0), reason: 'trang cũ lùi theo cùng lò xo');
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('detail')).dx, 0);
+    });
+
+    testWidgets('giảm chuyển động: không trượt', (tester) async {
+      await push(tester, reduceMotion: true);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.getTopLeft(find.text('detail')).dx, 0);
+    });
+  });
 }
