@@ -94,9 +94,9 @@ class _FamilyTabScreenState extends State<FamilyTabScreen> {
   @override
   Widget build(BuildContext context) {
     final unread = FamilyAlertScope.maybeOf(context)?.unreadCount;
-    final sharingGranted =
-        ConsentScope.maybeOf(context)?.isGranted(ConsentPurpose.familySharing) ??
-            true;
+    final sharingGranted = ConsentScope.maybeOf(context)
+            ?.isGranted(ConsentPurpose.familySharing) ??
+        true;
     return ListenableBuilder(
         listenable: Listenable.merge([
           if (_monitor != null) ...[_caregivers, _monitor!]
@@ -135,10 +135,9 @@ class _FamilyTabScreenState extends State<FamilyTabScreen> {
                           style: AppTextStyles.caption),
                       const SizedBox(height: 16),
                       if (_monitor != null) ...[
-                        if (_tab == 0) ...[
-                          _garden(context, _monitor!),
-                          const SizedBox(height: 16),
-                        ],
+                        // Vườn cây giữ nguyên khi đổi segment, không mất rồi hiện lại.
+                        _garden(context, _monitor!),
+                        const SizedBox(height: 16),
                         _Segments(
                           selected: _tab,
                           labels: [
