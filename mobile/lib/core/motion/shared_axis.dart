@@ -109,7 +109,8 @@ class SharedAxisTabSwitcher extends StatefulWidget {
       required this.children,
       this.swipeTarget,
       this.onSwiped,
-      this.swipe});
+      this.swipe,
+      this.swipeActive = true});
 
   final int index;
   final List<Widget> children;
@@ -119,6 +120,9 @@ class SharedAxisTabSwitcher extends StatefulWidget {
   final int? Function(int index, int dir)? swipeTarget;
   final ValueChanged<int>? onSwiped;
   final ValueNotifier<double>? swipe;
+
+  /// Tắt vuốt ngang ở tab hiện tại mà không dựng lại cây (giữ state các tab).
+  final bool swipeActive;
 
   @override
   State<SharedAxisTabSwitcher> createState() => _SharedAxisTabSwitcherState();
@@ -316,10 +320,12 @@ class _SharedAxisTabSwitcherState extends State<SharedAxisTabSwitcher>
       return GestureDetector(
         // nhận vuốt cả ở vùng trống của trang (khoảng giữa các widget con)
         behavior: HitTestBehavior.translucent,
-        onHorizontalDragStart: _onDragStart,
-        onHorizontalDragUpdate: (d) => _onDragUpdate(d, width),
-        onHorizontalDragEnd: (d) => _onDragEnd(d, width),
-        onHorizontalDragCancel: _onDragCancel,
+        onHorizontalDragStart: widget.swipeActive ? _onDragStart : null,
+        onHorizontalDragUpdate:
+            widget.swipeActive ? (d) => _onDragUpdate(d, width) : null,
+        onHorizontalDragEnd:
+            widget.swipeActive ? (d) => _onDragEnd(d, width) : null,
+        onHorizontalDragCancel: widget.swipeActive ? _onDragCancel : null,
         child: stack,
       );
     });

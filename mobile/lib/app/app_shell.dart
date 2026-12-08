@@ -206,6 +206,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         swipeTarget: _swipeTarget,
         onSwiped: (child) => _select(AppTab.values[child]),
         swipe: _swipe,
+        // Trang chủ không vuốt ngang sang tab khác (cuộn dọc dễ bị nhận nhầm).
+        swipeActive: _tab != AppTab.home,
         children: [
           if (useExistingHome)
             HomeScreen(
