@@ -79,7 +79,8 @@ class InteractionWarningDialog extends StatelessWidget {
           children: [
             // 1. Header chuẩn Figma S06c kết hợp nhãn mức độ tổng thể
             Container(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs + 2, AppSpacing.sm, AppSpacing.xs + 2),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.sm,
+                  AppSpacing.xs + 2, AppSpacing.sm, AppSpacing.xs + 2),
               color: Colors.white,
               child: Row(
                 children: [
@@ -171,19 +172,22 @@ class InteractionWarningDialog extends StatelessWidget {
                   // Cảnh báo bổ sung nếu có thuốc thiếu dữ liệu hoạt chất
                   if (result.insufficientDataMedications.isNotEmpty) ...[
                     Container(
-                      margin: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.xs),
+                      margin: const EdgeInsets.only(
+                          top: AppSpacing.xs, bottom: AppSpacing.xs),
                       padding: const EdgeInsets.all(AppSpacing.sm),
                       decoration: BoxDecoration(
                         color: AppColors.cautionBg,
                         borderRadius: BorderRadius.circular(AppRadius.field),
-                        border: Border.all(color: AppColors.caution.withValues(alpha: 0.3)),
+                        border: Border.all(
+                            color: AppColors.caution.withValues(alpha: 0.3)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.help_outline, color: AppColors.caution, size: 18),
+                              const Icon(Icons.help_outline,
+                                  color: AppColors.caution, size: 18),
                               const SizedBox(width: AppSpacing.xs),
                               Expanded(
                                 child: Text(
@@ -216,7 +220,9 @@ class InteractionWarningDialog extends StatelessWidget {
                   // Banner NFR03 Disclaimer chuẩn Figma S06c
                   Container(
                     margin: const EdgeInsets.only(top: AppSpacing.xs),
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: AppSpacing.xs + 2),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm + 2,
+                        vertical: AppSpacing.xs + 2),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFEF9C3),
                       borderRadius: BorderRadius.circular(AppRadius.field),
@@ -483,12 +489,17 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
                       ),
                     ),
                   ),
-                  Icon(
-                    _isExpanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: badgeBg,
-                    size: 20,
+                  AnimatedRotation(
+                    turns: _isExpanded ? .5 : 0,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    child: Icon(
+                      Icons.keyboard_arrow_down,
+                      color: badgeBg,
+                      size: 20,
+                    ),
                   ),
                 ],
               ),
@@ -498,167 +509,176 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
           // Khung tên cặp thuốc (Container màu trắng bo góc chuẩn Figma)
           Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFE4E4E1)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.medication_outlined,
-                        size: 18,
-                        color: Color(0xFF4B5563),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '$medA  ↔  $medB',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF211D1D),
-                              ),
-                            ),
-                            Text(
-                              'Hoạt chất: ${finding.ingredientAName} + ${finding.ingredientBName}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF6B7280),
-                              ),
-                            ),
-                            // Dòng legacy badge hỗ trợ test suite
-                            Text(
-                              legacyBadgeText,
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: badgeBg,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Text mô tả cơ chế/nguy cơ (luôn hiển thị tóm tắt, bung mở chi tiết hơn khi expand)
-                if (!_isExpanded && finding.description.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    finding.description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF4B5563),
-                    ),
-                  ),
-                ],
-
-                // Nội dung bung chi tiết (Figma S06c-2: Nguy cơ + Khuyến nghị + Nguồn)
-                if (_isExpanded) ...[
-                  const SizedBox(height: AppSpacing.xs + 2),
-
-                  // Khối Nguy cơ (Màu đỏ)
+            // Khối chi tiết bung/thu: khung đổi chiều cao mượt, chữ không chuyển động.
+            child: AnimatedSize(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   Container(
-                    padding: const EdgeInsets.all(AppSpacing.xs + 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFFFEE2E2)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFE4E4E1)),
+                    ),
+                    child: Row(
                       children: [
-                        const Text(
-                          'Nguy cơ',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF991B1B),
-                          ),
+                        const Icon(
+                          Icons.medication_outlined,
+                          size: 18,
+                          color: Color(0xFF4B5563),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          finding.description.isNotEmpty
-                              ? finding.description
-                              : 'Tăng nguy cơ tác dụng phụ và biến chứng lâm sàng bất lợi khi dùng chung.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            height: 1.35,
-                            color: Color(0xFF374151),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '$medA  ↔  $medB',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF211D1D),
+                                ),
+                              ),
+                              Text(
+                                'Hoạt chất: ${finding.ingredientAName} + ${finding.ingredientBName}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF6B7280),
+                                ),
+                              ),
+                              // Dòng legacy badge hỗ trợ test suite
+                              Text(
+                                legacyBadgeText,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: badgeBg,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
 
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 4),
-                    child: Divider(height: 1, thickness: 1, color: Color(0xFFF0F0EE)),
-                  ),
-
-                  // Khối Khuyến nghị (Màu xanh)
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.xs + 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFFDCFCE7)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Khuyến nghị',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF01554F),
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          finding.warningMessage.isNotEmpty
-                              ? finding.warningMessage
-                              : 'Tham khảo ý kiến bác sĩ/dược sĩ để điều chỉnh liều hoặc lựa chọn thuốc thay thế.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            height: 1.35,
-                            color: Color(0xFF374151),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Nguồn tài liệu y khoa
-                  if (finding.source.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xs),
+                  // Text mô tả cơ chế/nguy cơ (luôn hiển thị tóm tắt, bung mở chi tiết hơn khi expand)
+                  if (!_isExpanded && finding.description.isNotEmpty) ...[
+                    const SizedBox(height: 4),
                     Text(
-                      'Nguồn: ${finding.source}',
+                      finding.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF6B7280),
-                        fontStyle: FontStyle.italic,
+                        fontSize: 11,
+                        color: Color(0xFF4B5563),
                       ),
                     ),
                   ],
+
+                  // Nội dung bung chi tiết (Figma S06c-2: Nguy cơ + Khuyến nghị + Nguồn)
+                  if (_isExpanded) ...[
+                    const SizedBox(height: AppSpacing.xs + 2),
+
+                    // Khối Nguy cơ (Màu đỏ)
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.xs + 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: const Color(0xFFFEE2E2)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Nguy cơ',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF991B1B),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            finding.description.isNotEmpty
+                                ? finding.description
+                                : 'Tăng nguy cơ tác dụng phụ và biến chứng lâm sàng bất lợi khi dùng chung.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              height: 1.35,
+                              color: Color(0xFF374151),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: Divider(
+                          height: 1, thickness: 1, color: Color(0xFFF0F0EE)),
+                    ),
+
+                    // Khối Khuyến nghị (Màu xanh)
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.xs + 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: const Color(0xFFDCFCE7)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Khuyến nghị',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF01554F),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            finding.warningMessage.isNotEmpty
+                                ? finding.warningMessage
+                                : 'Tham khảo ý kiến bác sĩ/dược sĩ để điều chỉnh liều hoặc lựa chọn thuốc thay thế.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              height: 1.35,
+                              color: Color(0xFF374151),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Nguồn tài liệu y khoa
+                    if (finding.source.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Nguồn: ${finding.source}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF6B7280),
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ],
@@ -709,7 +729,8 @@ class InsufficientDataDialog extends StatelessWidget {
               color: AppColors.cautionBg,
               child: Row(
                 children: [
-                  const Icon(Icons.help_outline, color: AppColors.caution, size: 28),
+                  const Icon(Icons.help_outline,
+                      color: AppColors.caution, size: 28),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Text(
@@ -744,14 +765,18 @@ class InsufficientDataDialog extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.medication_outlined, size: 20, color: AppColors.inkMuted),
+                          const Icon(Icons.medication_outlined,
+                              size: 20, color: AppColors.inkMuted),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(item.medicationName, style: AppTextStyles.bodyStrong),
-                                Text(item.reason, style: AppTextStyles.caption.copyWith(color: AppColors.inkMuted)),
+                                Text(item.medicationName,
+                                    style: AppTextStyles.bodyStrong),
+                                Text(item.reason,
+                                    style: AppTextStyles.caption
+                                        .copyWith(color: AppColors.inkMuted)),
                               ],
                             ),
                           ),
@@ -768,7 +793,8 @@ class InsufficientDataDialog extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.info_outline, size: 16, color: AppColors.inkMuted),
+                        const Icon(Icons.info_outline,
+                            size: 16, color: AppColors.inkMuted),
                         const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
@@ -803,7 +829,8 @@ class InsufficientDataDialog extends StatelessWidget {
                   ),
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(true),
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.caution),
+                    style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.caution),
                     child: const Text('Vẫn tiếp tục lưu'),
                   ),
                 ],

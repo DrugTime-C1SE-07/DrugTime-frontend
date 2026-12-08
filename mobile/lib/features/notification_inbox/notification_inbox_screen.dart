@@ -75,8 +75,8 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
                     history.loading
                         ? 'Đang tải thông báo…'
                         : 'Chưa có thông báo trong 7 ngày qua',
-                    style: AppTextStyles.body
-                        .copyWith(color: AppColors.inkMuted),
+                    style:
+                        AppTextStyles.body.copyWith(color: AppColors.inkMuted),
                   ),
                 ),
               ])
@@ -138,63 +138,77 @@ class _InboxCard extends StatelessWidget {
       button: true,
       label: '${read ? 'Đã đọc' : 'Chưa đọc'}, $title, $when',
       child: ExcludeSemantics(
-        child: Material(
-          key: ValueKey('inbox-${item.id}'),
-          color: read ? ReminderPalette.surface : ReminderPalette.header,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: read ? ReminderPalette.outline : ink.withValues(alpha: .35),
+        // Chưa đọc → đã đọc: nền đổi màu mượt 180ms (viền đã được Material tự nội suy).
+        child: TweenAnimationBuilder<Color?>(
+          tween: ColorTween(
+              end: read ? ReminderPalette.surface : ReminderPalette.header),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          builder: (context, color, child) => Material(
+            key: ValueKey('inbox-${item.id}'),
+            color: color,
+            animationDuration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color:
+                    read ? ReminderPalette.outline : ink.withValues(alpha: .35),
+              ),
             ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: background,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: ink),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.bodyStrong.copyWith(
-                          fontWeight: read ? FontWeight.w500 : FontWeight.w700,
-                          color: read ? AppColors.inkMuted : AppColors.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(when,
-                          style: AppTextStyles.caption
-                              .copyWith(color: AppColors.inkMuted)),
-                    ],
-                  ),
-                ),
-                if (!read)
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(children: [
                   Container(
-                    key: const Key('inbox-unread-dot'),
-                    width: 10,
-                    height: 10,
-                    margin: const EdgeInsets.only(left: 8),
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
-                      color: ink,
-                      shape: BoxShape.circle,
+                      color: background,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: ink),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodyStrong.copyWith(
+                            fontWeight:
+                                read ? FontWeight.w500 : FontWeight.w700,
+                            color: read ? AppColors.inkMuted : AppColors.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(when,
+                            style: AppTextStyles.caption
+                                .copyWith(color: AppColors.inkMuted)),
+                      ],
                     ),
                   ),
-              ]),
+                  if (!read)
+                    Container(
+                      key: const Key('inbox-unread-dot'),
+                      width: 10,
+                      height: 10,
+                      margin: const EdgeInsets.only(left: 8),
+                      decoration: BoxDecoration(
+                        color: ink,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ]),
+              ),
             ),
           ),
         ),
@@ -205,7 +219,8 @@ class _InboxCard extends StatelessWidget {
 
 /// Home bell: opens "Thông báo"; a red dot marks unread reminders.
 class InboxBellButton extends StatelessWidget {
-  const InboxBellButton({super.key, required this.icon, required this.onPressed});
+  const InboxBellButton(
+      {super.key, required this.icon, required this.onPressed});
 
   final Widget icon;
   final VoidCallback onPressed;

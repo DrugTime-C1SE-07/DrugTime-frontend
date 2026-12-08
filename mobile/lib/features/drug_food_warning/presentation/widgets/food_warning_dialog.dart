@@ -61,7 +61,8 @@ Future<bool?> showFoodNetworkErrorDialog(BuildContext context) {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Quay lại', style: TextStyle(color: AppColors.inkMuted)),
+          child: const Text('Quay lại',
+              style: TextStyle(color: AppColors.inkMuted)),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
@@ -453,8 +454,9 @@ class _FoodWarningAccordionCardState extends State<FoodWarningAccordionCard> {
     }
 
     final hasCategory = item.foodCategory.trim().isNotEmpty;
-    final severitySubtitle =
-        hasCategory ? '$baseSeverityLabel · ${item.foodCategory}' : baseSeverityLabel;
+    final severitySubtitle = hasCategory
+        ? '$baseSeverityLabel · ${item.foodCategory}'
+        : baseSeverityLabel;
 
     return Container(
       key: Key('food_warning_card_${item.id}'),
@@ -536,12 +538,17 @@ class _FoodWarningAccordionCardState extends State<FoodWarningAccordionCard> {
                   ),
 
                   // Dấu mũi tên tam giác ngược nhỏ khi thu gọn, mũi tên hướng lên khi mở rộng
-                  Icon(
-                    _isExpanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: AppColors.inkMuted,
-                    size: 22,
+                  AnimatedRotation(
+                    turns: _isExpanded ? .5 : 0,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    child: const Icon(
+                      Icons.keyboard_arrow_down,
+                      color: AppColors.inkMuted,
+                      size: 22,
+                    ),
                   ),
                 ],
               ),
@@ -551,172 +558,180 @@ class _FoodWarningAccordionCardState extends State<FoodWarningAccordionCard> {
           // Tóm tắt cặp tương tác (Luôn hiển thị ở cả trạng thái thu gọn lẫn mở rộng)
           Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFE4E4E1)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.restaurant_menu,
-                        size: 18,
-                        color: Color(0xFF01554F),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF211D1D),
-                              fontWeight: FontWeight.w600,
-                            ),
-                            children: [
-                              TextSpan(text: item.medicationName),
-                              const TextSpan(
-                                text: '  ⇄  ',
-                                style: TextStyle(
-                                  color: AppColors.inkMuted,
-                                  fontWeight: FontWeight.bold,
+            // Khối chi tiết bung/thu: khung đổi chiều cao mượt, chữ không chuyển động.
+            child: AnimatedSize(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFE4E4E1)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.restaurant_menu,
+                          size: 18,
+                          color: Color(0xFF01554F),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF211D1D),
+                                fontWeight: FontWeight.w600,
+                              ),
+                              children: [
+                                TextSpan(text: item.medicationName),
+                                const TextSpan(
+                                  text: '  ⇄  ',
+                                  style: TextStyle(
+                                    color: AppColors.inkMuted,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              TextSpan(
-                                text: item.foodName,
-                                style: TextStyle(color: badgeBg),
-                              ),
-                            ],
+                                TextSpan(
+                                  text: item.foodName,
+                                  style: TextStyle(color: badgeBg),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
 
-                // Khi mở rộng: Bung chi tiết (Căn thẳng tắp cột nhãn 92px)
-                if (_isExpanded) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  const Divider(height: 1, color: Color(0xFFF0F0EE)),
-                  const SizedBox(height: AppSpacing.md),
+                  // Khi mở rộng: Bung chi tiết (Căn thẳng tắp cột nhãn 92px)
+                  if (_isExpanded) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    const Divider(height: 1, color: Color(0xFFF0F0EE)),
+                    const SizedBox(height: AppSpacing.md),
 
-                  // Dòng 1: Nguy cơ (Nhãn cố định 92px)
-                  if (item.mechanismAndRisk.trim().isNotEmpty) ...[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(
-                          width: 92,
-                          child: Text(
-                            '• Nguy cơ:',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF991B1B),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            item.mechanismAndRisk,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              height: 1.45,
-                              color: Color(0xFF374151),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-
-                  // Dòng 2: Khuyến nghị (Nhãn cố định 92px, ẩn khi dữ liệu DB rỗng)
-                  if (item.recommendation.trim().isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(
-                          width: 92,
-                          child: Text(
-                            '• Khuyến nghị:',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF01554F),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            item.recommendation,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              height: 1.45,
-                              color: Color(0xFF374151),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-
-                  // Khuyến nghị về thời gian uống (nếu có)
-                  if (item.timingAdvice != null &&
-                      item.timingAdvice!.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
+                    // Dòng 1: Nguy cơ (Nhãn cố định 92px)
+                    if (item.mechanismAndRisk.trim().isNotEmpty) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
-                            Icons.schedule,
-                            size: 16,
-                            color: Color(0xFFD97706),
+                          const SizedBox(
+                            width: 92,
+                            child: Text(
+                              '• Nguy cơ:',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF991B1B),
+                              ),
+                            ),
                           ),
-                          const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              'Phân cách: ${item.timingAdvice!}',
+                              item.mechanismAndRisk,
                               style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFFB45309),
+                                fontSize: 13,
+                                height: 1.45,
+                                color: Color(0xFF374151),
                               ),
                             ),
                           ),
                         ],
                       ),
+                    ],
+
+                    // Dòng 2: Khuyến nghị (Nhãn cố định 92px, ẩn khi dữ liệu DB rỗng)
+                    if (item.recommendation.trim().isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(
+                            width: 92,
+                            child: Text(
+                              '• Khuyến nghị:',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF01554F),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              item.recommendation,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                height: 1.45,
+                                color: Color(0xFF374151),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+
+                    // Khuyến nghị về thời gian uống (nếu có)
+                    if (item.timingAdvice != null &&
+                        item.timingAdvice!.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.schedule,
+                              size: 16,
+                              color: Color(0xFFD97706),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Phân cách: ${item.timingAdvice!}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFFB45309),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: AppSpacing.sm),
+
+                    // Nguồn tham khảo
+                    Text(
+                      'Nguồn tham khảo: ${item.source}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        color: Color(0xFF9CA3AF),
+                      ),
                     ),
                   ],
-
-                  const SizedBox(height: AppSpacing.sm),
-
-                  // Nguồn tham khảo
-                  Text(
-                    'Nguồn tham khảo: ${item.source}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontStyle: FontStyle.italic,
-                      color: Color(0xFF9CA3AF),
-                    ),
-                  ),
                 ],
-              ],
+              ),
             ),
           ),
         ],

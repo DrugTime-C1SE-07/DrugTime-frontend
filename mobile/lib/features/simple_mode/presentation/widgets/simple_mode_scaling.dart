@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/simple_mode_theme.dart';
+import '../../../../core/motion/shared_axis.dart';
 
 /// Font-scaling helpers that respect the system [TextScaler] while preserving
 /// minimum 48dp touch targets and preventing layout overflow.
@@ -77,25 +78,36 @@ class SimpleModeActionButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(14.0),
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: SimpleModeSizes.iconSize, color: foregroundColor),
-              const SizedBox(width: SimpleModeSizes.spacingSm),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                softWrap: true,
-                style: SimpleModeTextStyles.buttonLabel.copyWith(
-                  color: foregroundColor,
+        // Nhãn/icon đổi trạng thái (Đã uống → Đang ghi nhận… → Đã lưu) mờ chéo 180ms để
+        // người dùng thấy máy đã nhận lệnh.
+        child: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          switchInCurve: sharedAxisTabCurve,
+          switchOutCurve: Curves.easeOut,
+          child: Row(
+            key: ValueKey((label, icon)),
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(icon,
+                    size: SimpleModeSizes.iconSize, color: foregroundColor),
+                const SizedBox(width: SimpleModeSizes.spacingSm),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  softWrap: true,
+                  style: SimpleModeTextStyles.buttonLabel.copyWith(
+                    color: foregroundColor,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

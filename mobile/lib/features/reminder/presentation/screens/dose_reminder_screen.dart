@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/motion/shared_axis.dart';
 import '../../../../core/widgets/vector_icons.dart';
 import '../../../family_link/presentation/garden/care_garden.dart';
 import '../../../family_link/presentation/garden/garden_mood.dart';
@@ -198,36 +199,47 @@ class _DoseReminderScreenState extends State<DoseReminderScreen> {
                     ] else ...[
                       const SizedBox(height: AppSpacing.md),
                     ],
-                    if (_group.hasMultipleItems && !_expanded)
-                      _buildStackedCards(_group.items.first, itemCount)
-                    else if (_group.hasMultipleItems && _expanded) ...[
-                      ..._group.items.map(
-                        (item) => Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          child: DoseReminderCard(
-                            item: item,
-                            status: _controller.statusOf(item),
-                            isSelectable: true,
-                            isSelected: _selectedScheduleIds
-                                .contains(item.medicationScheduleId),
-                            onConfirm: _controller.isBusy
-                                ? null
-                                : () => _confirmItem(item),
-                            onToggleSelect: (selected) {
-                              setState(() {
-                                if (selected) {
-                                  _selectedScheduleIds
-                                      .add(item.medicationScheduleId);
-                                } else {
-                                  _selectedScheduleIds
-                                      .remove(item.medicationScheduleId);
-                                }
-                              });
-                            },
-                          ),
-                        ),
-                      ),
-                    ] else ...[
+                    if (_group.hasMultipleItems)
+                      // Bung/gộp nhóm nhiều thuốc: chiều cao đổi mượt thay vì nhảy.
+                      AnimatedSize(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        curve: sharedAxisTabCurve,
+                        alignment: Alignment.topCenter,
+                        child: _expanded
+                            ? Column(children: [
+                                ..._group.items.map(
+                                  (item) => Padding(
+                                    padding: const EdgeInsets.only(
+                                        bottom: AppSpacing.sm),
+                                    child: DoseReminderCard(
+                                      item: item,
+                                      status: _controller.statusOf(item),
+                                      isSelectable: true,
+                                      isSelected: _selectedScheduleIds
+                                          .contains(item.medicationScheduleId),
+                                      onConfirm: _controller.isBusy
+                                          ? null
+                                          : () => _confirmItem(item),
+                                      onToggleSelect: (selected) {
+                                        setState(() {
+                                          if (selected) {
+                                            _selectedScheduleIds
+                                                .add(item.medicationScheduleId);
+                                          } else {
+                                            _selectedScheduleIds.remove(
+                                                item.medicationScheduleId);
+                                          }
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ])
+                            : _buildStackedCards(_group.items.first, itemCount),
+                      )
+                    else ...[
                       ..._group.items.map(
                         (item) => Padding(
                           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
