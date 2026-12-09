@@ -6,6 +6,7 @@ import '../../../consent/domain/entities/consent.dart';
 import '../../../consent/domain/entities/consent_failure.dart';
 import '../../../consent/presentation/state/consent_controller.dart';
 import '../state/meal_plan_controller.dart';
+import 'dietary_pickers.dart';
 import 'dietary_sheet.dart';
 import 'meal_ui.dart';
 
@@ -304,15 +305,12 @@ class _MealSetupSheetState extends State<MealSetupSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Dị ứng thực phẩm',
-                  style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: MealColors.ink)),
-              const SizedBox(height: 8),
-              const Text(
-                  'Dumi cần biết bạn có dị ứng thực phẩm nào không trước khi gợi ý món.',
-                  style: TextStyle(fontSize: 15, color: MealColors.ink)),
+              const DietaryChoiceCard(
+                emoji: '🥜',
+                title: 'Dị ứng thực phẩm',
+                subtitle:
+                    'Dumi cần biết bạn có dị ứng thực phẩm nào không trước khi gợi ý món.',
+              ),
               const SizedBox(height: 18),
               _primary(
                 'Khai dị ứng',
