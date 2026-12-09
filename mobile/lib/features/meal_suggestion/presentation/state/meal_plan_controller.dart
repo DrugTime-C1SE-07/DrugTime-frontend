@@ -53,8 +53,8 @@ class MealPlanController extends ChangeNotifier {
     DietarySession? session,
     DateTime Function()? now,
     this.pollInterval = const Duration(seconds: 2),
-    this.pollWindow = const Duration(seconds: 30),
-    this.imageWaitLimit = const Duration(seconds: 20),
+    this.pollWindow = const Duration(minutes: 2),
+    this.imageWaitLimit = const Duration(seconds: 30),
     this.imagePrefetchConcurrency = 3,
   })  : _repository = repository,
         _allergyRepository = allergyRepository,
@@ -68,11 +68,22 @@ class MealPlanController extends ChangeNotifier {
   final DietarySession _session;
   final DateTime Function() _now;
   final Duration pollInterval;
+
+  /// Hỏi trạng thái ảnh `pending` tối đa chừng này, khớp mốc 2 phút `pending` của backend
+  /// (adhoc-20261209-meal-suggestion-latency, AC1, AC2). Hết hạn mới coi ảnh là `failed`.
   final Duration pollWindow;
 
-  /// Màn chờ giữ tối đa chừng này (tính từ lúc API trả gợi ý) để đợi ảnh của bữa sắp hiển thị
-  /// (adhoc-20261120-meal-image-loading, AC5). Hết giờ thì món chưa có ảnh dùng ảnh mặc định.
+  /// Màn chờ giữ tối đa chừng này để đợi ảnh thẻ đầu (adhoc-20261209-meal-suggestion-latency,
+  /// AC6, Q6). Phân tích lần đầu: tính từ lúc bữa cuối có kết quả, chờ ảnh của cả 3 bữa.
+  /// "Gợi ý khác": tính từ lúc bữa đó có kết quả. Hết giờ thì mở kết quả; ảnh chưa xong vẫn
+  /// hiện khung chờ và tự đổi sang ảnh thật.
   final Duration imageWaitLimit;
+
+  /// Khoảng nghỉ trước mỗi lần tải lại nội dung ảnh bị lỗi (AC3): tối đa 3 lần tải.
+  static const _bytesRetryDelays = [
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+  ];
 
   /// Số ảnh tải nội dung song song tối đa (AC7).
   final int imagePrefetchConcurrency;
@@ -188,7 +199,19 @@ class MealPlanController extends ChangeNotifier {
   }
 
   Future<Uint8List> imageBytes(MealDishImage image) =>
-      _repository.imageBytes(image);
+      _loadBytesWithRetry(image);
+
+  /// Tải nội dung ảnh, lỗi thì thử lại theo [_bytesRetryDelays]; lỗi cả 3 lần thì ném lỗi cuối.
+  Future<Uint8List> _loadBytesWithRetry(MealDishImage image) async {
+    for (var attempt = 0;; attempt++) {
+      try {
+        return await _repository.imageBytes(image);
+      } on Exception {
+        if (attempt >= _bytesRetryDelays.length || _disposed) rethrow;
+        await Future<void>.delayed(_bytesRetryDelays[attempt]);
+      }
+    }
+  }
 
   /// Nội dung ảnh đã tải sẵn, hoặc `null` nếu chưa có.
   Uint8List? cachedImageBytes(MealDishImage image) => _bytes[image.imageId];
@@ -222,6 +245,31 @@ class MealPlanController extends ChangeNotifier {
     final at = _resultAt[type];
     if (at == null) return null;
     final left = imageWaitLimit - _now().difference(at);
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Ảnh thẻ đầu của mọi bữa đã có kết quả đều sẵn sàng (AC4). Bữa lỗi không có món nên
+  /// không phải chờ (AC5).
+  bool allLeadImagesSettled() => MealType.values
+      .where((t) => _tabs[t]!.status == MealTabStatus.data)
+      .every(leadImageSettled);
+
+  /// Đã chờ ảnh đủ [imageWaitLimit] kể từ lúc bữa có kết quả muộn nhất (AC6).
+  bool allImagesWaitExpired() {
+    final left = allImagesWaitRemaining();
+    return left == null || left == Duration.zero;
+  }
+
+  /// Thời gian chờ ảnh còn lại tính từ bữa có kết quả muộn nhất; `null` khi chưa bữa nào có.
+  Duration? allImagesWaitRemaining() {
+    DateTime? latest;
+    for (final t in MealType.values) {
+      if (_tabs[t]!.status != MealTabStatus.data) continue;
+      final at = _resultAt[t];
+      if (at != null && (latest == null || at.isAfter(latest))) latest = at;
+    }
+    if (latest == null) return null;
+    final left = imageWaitLimit - _now().difference(latest);
     return left.isNegative ? Duration.zero : left;
   }
 
@@ -410,8 +458,8 @@ class MealPlanController extends ChangeNotifier {
       return;
     }
     if (_now().difference(started) >= pollWindow) {
-      // Hết 30 giây vẫn pending (Worker không chạy, kho ảnh tắt…): coi như không có ảnh để
-      // hiện ảnh giữ chỗ, không để vòng xoay quay mãi.
+      // Hết [pollWindow] (2 phút) vẫn pending (Worker không chạy, kho ảnh tắt…): coi như không
+      // có ảnh để hiện ảnh mặc định, không để vòng xoay quay mãi.
       _stopPolling();
       for (final id in ids) {
         _images[id] =
@@ -468,9 +516,9 @@ class MealPlanController extends ChangeNotifier {
   Future<void> _fetchBytes(MealDishImage image, int generation) async {
     Uint8List? bytes;
     try {
-      bytes = await _repository.imageBytes(image);
+      bytes = await _loadBytesWithRetry(image);
     } on Exception {
-      bytes = null; // tải lỗi: coi như không có ảnh, hiện ảnh mặc định (AC8)
+      bytes = null; // lỗi cả 3 lần: coi như không có ảnh, hiện ảnh mặc định (AC3)
     }
     if (_disposed || generation != _generation) return;
     _fetching--;

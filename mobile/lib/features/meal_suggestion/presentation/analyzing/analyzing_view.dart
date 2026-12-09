@@ -196,9 +196,13 @@ class _AnalyzingViewState extends State<AnalyzingView>
     final reveal = widget.refreshMeal ??
         AnalysisTimeline.revealMeal(
             statuses, MealType.forVietnamTime(plan.now()));
-    // Chỉ chờ ảnh của bữa sắp hiển thị; các bữa khác tải nền (Q2).
-    final imagesReady =
-        plan.leadImageSettled(reveal) || plan.imageWaitExpired(reveal);
+    // Phân tích lần đầu: chờ ảnh thẻ đầu của cả 3 bữa, tối đa [imageWaitLimit] kể từ bữa có
+    // kết quả muộn nhất (adhoc-20261209-meal-suggestion-latency, Q2, Q6). "Gợi ý khác": chỉ
+    // chờ ảnh của bữa được gợi ý lại.
+    final refresh = widget.refreshMeal != null;
+    final imagesReady = refresh
+        ? plan.leadImageSettled(reveal) || plan.imageWaitExpired(reveal)
+        : plan.allLeadImagesSettled() || plan.allImagesWaitExpired();
     final step = AnalysisTimeline.next(
         statuses: statuses,
         minShowPassed: _minPassed,
@@ -211,7 +215,9 @@ class _AnalyzingViewState extends State<AnalyzingView>
     if (step == AnalysisStep.preparingImages) {
       setState(() => _preparingImages = true);
       // Ảnh xong thì controller báo listener; hẹn thêm lượt kiểm khi hết giờ chờ (AC5).
-      final left = plan.imageWaitRemaining(reveal);
+      final left = refresh
+          ? plan.imageWaitRemaining(reveal)
+          : plan.allImagesWaitRemaining();
       if (left != null && !(_imageTimer?.isActive ?? false)) {
         _imageTimer = Timer(left + const Duration(milliseconds: 50), _check);
       }

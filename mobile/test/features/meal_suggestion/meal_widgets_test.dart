@@ -54,6 +54,32 @@ void main() {
   group('MealImageView', () {
     final repo = FakeMealRepository();
 
+    testWidgets(
+        'tải qua controller: lỗi 2 lần rồi thành công → hiện ảnh, không ảnh mặc định (AC2, AC3)',
+        (tester) async {
+      final flaky = FakeMealRepository()..failBytesTimes[5] = 2;
+      final plan = MealPlanController(
+          repository: flaky,
+          allergyRepository: FakeAllergyRepository(reportedAllergy));
+      addTearDown(plan.dispose);
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: MealImageView(
+                  image: const MealDishImage(
+                      imageId: 5,
+                      status: MealImageStatus.ready,
+                      url: '/meal-images/5',
+                      attribution: attribution),
+                  loadBytes: plan.imageBytes))));
+      expect(find.byKey(const ValueKey('meal-image-pending')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(flaky.bytesCalls, [5, 5, 5]);
+      expect(find.byKey(const ValueKey('meal-image-default')), findsNothing);
+      expect(find.text('Ảnh minh họa'), findsOneWidget);
+    });
+
     testWidgets('pending → giữ chỗ; failed/null → ảnh mặc định có icon SVG',
         (tester) async {
       await tester.pumpWidget(MaterialApp(

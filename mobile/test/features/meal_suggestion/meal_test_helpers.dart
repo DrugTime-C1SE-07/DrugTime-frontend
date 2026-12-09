@@ -113,6 +113,9 @@ class FakeMealRepository implements MealSuggestionRepository {
   /// (adhoc-20261120-meal-image-loading, AC7, AC8).
   final bytesGates = <int, Completer<void>>{};
   final failBytes = <int>{};
+
+  /// Ảnh lỗi khi tải nội dung đúng N lần đầu, sau đó thành công.
+  final failBytesTimes = <int, int>{};
   int bytesInFlight = 0;
   int maxBytesInFlight = 0;
 
@@ -153,6 +156,11 @@ class FakeMealRepository implements MealSuggestionRepository {
       final gate = bytesGates[image.imageId];
       if (gate != null) await gate.future;
       if (failBytes.contains(image.imageId)) {
+        throw const MealSuggestionFailure(MealFailureKind.network);
+      }
+      final left = failBytesTimes[image.imageId] ?? 0;
+      if (left > 0) {
+        failBytesTimes[image.imageId] = left - 1;
         throw const MealSuggestionFailure(MealFailureKind.network);
       }
     } finally {

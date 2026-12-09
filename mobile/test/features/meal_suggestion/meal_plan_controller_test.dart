@@ -233,21 +233,85 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('hỏi ảnh tối đa 30 giây rồi dừng', (tester) async {
+  testWidgets('hỏi ảnh tối đa 2 phút rồi gắn failed và dừng (AC2)',
+      (tester) async {
     final c = await make();
     const pending = MealDishImage(imageId: 7, status: MealImageStatus.pending);
     repo.responses.add(
         result(type: MealType.sang, dishes: [dish('Món A', image: pending)]));
     await c.analyze();
-    for (var i = 0; i < 12; i++) {
+    final d = c.stateOf(MealType.sang).dishes.first;
+    for (var i = 0; i < 39; i++) {
+      clock = clock.add(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 3));
+    }
+    // Giây 117: vẫn hỏi, ảnh vẫn pending (khung chờ, không phải ảnh mặc định).
+    expect(c.isPolling, isTrue);
+    expect(c.imageOf(d)!.status, MealImageStatus.pending);
+    for (var i = 0; i < 2; i++) {
       clock = clock.add(const Duration(seconds: 3));
       await tester.pump(const Duration(seconds: 3));
     }
     expect(c.isPolling, isFalse);
-    expect(repo.imageCalls.length, lessThanOrEqualTo(10));
-    // Hết hạn vẫn pending: ảnh coi như không có → ảnh giữ chỗ, không xoay mãi.
-    final d = c.stateOf(MealType.sang).dishes.first;
+    expect(repo.imageCalls.length, lessThanOrEqualTo(41));
+    // Hết 2 phút vẫn pending: ảnh coi như không có → ảnh mặc định, không xoay mãi.
     expect(c.imageOf(d)!.status, MealImageStatus.failed);
+    c.dispose();
+  });
+
+  // ---- adhoc-20261209-meal-suggestion-latency: không gắn failed sớm ----
+
+  testWidgets(
+      'ảnh pending quá 30 giây vẫn hỏi tiếp và hiện khi ready ở giây 40 (AC1)',
+      (tester) async {
+    final c = await make(pollInterval: const Duration(seconds: 2));
+    const pending = MealDishImage(imageId: 7, status: MealImageStatus.pending);
+    repo.responses.add(
+        result(type: MealType.sang, dishes: [dish('Món A', image: pending)]));
+    await c.analyze();
+    repo.imageAnswer = (_) => const [pending];
+    for (var i = 0; i < 19; i++) {
+      clock = clock.add(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+    }
+    final d = c.stateOf(MealType.sang).dishes.first;
+    expect(c.imageOf(d)!.status, MealImageStatus.pending); // giây 38: chưa failed
+    expect(c.isPolling, isTrue);
+    repo.imageAnswer = (_) => const [
+          MealDishImage(
+              imageId: 7,
+              status: MealImageStatus.ready,
+              url: '/meal-images/7',
+              attribution: attribution)
+        ];
+    clock = clock.add(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2)); // giây 40
+    await tester.pump();
+    expect(c.imageOf(d)!.isReady, isTrue);
+    expect(c.cachedImageBytes(c.imageOf(d)!), isNotNull);
+    c.dispose();
+  });
+
+  testWidgets('tải nội dung ảnh lỗi 2 lần rồi thành công thì có ảnh (AC3)',
+      (tester) async {
+    final c = await make();
+    repo.failBytesTimes[9] = 2;
+    repo.responses.add(result(type: MealType.sang, dishes: [
+      dish('A',
+          image: const MealDishImage(
+              imageId: 9,
+              status: MealImageStatus.ready,
+              url: '/meal-images/9',
+              attribution: attribution))
+    ]));
+    await c.load(MealType.sang);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    final d = c.stateOf(MealType.sang).dishes.first;
+    expect(c.imageOf(d)!.status, MealImageStatus.ready);
+    expect(c.cachedImageBytes(c.imageOf(d)!), isNotNull);
+    expect(repo.bytesCalls.where((id) => id == 9).length, 3);
     c.dispose();
   });
 
@@ -259,12 +323,14 @@ void main() {
       url: '/meal-images/$id',
       attribution: attribution);
 
-  test('mặc định: hỏi ảnh mỗi 2 giây, chờ ảnh 20 giây, tải song song 3', () {
+  test('mặc định: hỏi ảnh mỗi 2 giây trong 2 phút, chờ ảnh 30 giây, tải song song 3',
+      () {
     final c = MealPlanController(
         repository: repo,
         allergyRepository: FakeAllergyRepository(reportedAllergy));
     expect(c.pollInterval, const Duration(seconds: 2));
-    expect(c.imageWaitLimit, const Duration(seconds: 20));
+    expect(c.pollWindow, const Duration(minutes: 2));
+    expect(c.imageWaitLimit, const Duration(seconds: 30));
     expect(c.imagePrefetchConcurrency, 3);
     c.dispose();
   });
@@ -384,7 +450,8 @@ void main() {
     c.dispose();
   });
 
-  test('imageWaitExpired sau 20 giây kể từ lúc có gợi ý (AC5)', () async {
+  test('imageWaitExpired (một bữa, dùng cho "Gợi ý khác") sau 30 giây (AC6)',
+      () async {
     final c = await make();
     expect(c.imageWaitExpired(MealType.sang),
         isTrue); // chưa có kết quả: không chờ
@@ -393,8 +460,8 @@ void main() {
         .add(result(type: MealType.sang, dishes: [dish('A', image: pending)]));
     await c.load(MealType.sang);
     expect(c.imageWaitExpired(MealType.sang), isFalse);
-    expect(c.imageWaitRemaining(MealType.sang), const Duration(seconds: 20));
-    clock = clock.add(const Duration(seconds: 19));
+    expect(c.imageWaitRemaining(MealType.sang), const Duration(seconds: 30));
+    clock = clock.add(const Duration(seconds: 29));
     expect(c.imageWaitExpired(MealType.sang), isFalse);
     expect(c.imageWaitRemaining(MealType.sang), const Duration(seconds: 1));
     clock = clock.add(const Duration(seconds: 1));
@@ -403,18 +470,81 @@ void main() {
     c.dispose();
   });
 
-  test('tải nội dung ảnh lỗi: ảnh thành failed, bữa coi như xong (AC8)',
-      () async {
+  testWidgets(
+      'tải nội dung ảnh lỗi cả 3 lần: ảnh thành failed, bữa coi như xong (AC3)',
+      (tester) async {
     final c = await make();
     repo.failBytes.add(9);
     repo.responses
         .add(result(type: MealType.sang, dishes: [dish('A', image: ready(9))]));
     await c.load(MealType.sang);
-    await Future<void>.delayed(Duration.zero);
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump();
     final d = c.stateOf(MealType.sang).dishes.first;
+    expect(c.imageOf(d)!.status, MealImageStatus.ready); // đang thử lại
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    expect(repo.bytesCalls.where((id) => id == 9).length, 3);
     expect(c.imageOf(d)!.status, MealImageStatus.failed);
     expect(c.leadImageSettled(MealType.sang), isTrue);
+    c.dispose();
+  });
+
+  test('allLeadImagesSettled: đúng khi ảnh thẻ đầu của mọi bữa có kết quả đã tải (AC4)',
+      () async {
+    final c = await make();
+    final gate = Completer<void>();
+    repo.bytesGates[22] = gate;
+    repo.responses.addAll([
+      result(type: MealType.sang, dishes: [dish('A', image: ready(21))]),
+      result(type: MealType.trua, dishes: [dish('B', image: ready(22))]),
+      result(type: MealType.toi, dishes: [dish('C')]), // không có ảnh
+    ]);
+    await c.analyze();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.leadImageSettled(MealType.sang), isTrue);
+    expect(c.allLeadImagesSettled(), isFalse); // ảnh Trưa chưa về
+    gate.complete();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.allLeadImagesSettled(), isTrue);
+    c.dispose();
+  });
+
+  test('allLeadImagesSettled bỏ qua bữa lỗi (AC5)', () async {
+    final c = await make();
+    repo.responses.addAll([
+      result(type: MealType.sang, dishes: [dish('A', image: ready(31))]),
+      const MealSuggestionFailure(MealFailureKind.network),
+      result(type: MealType.toi, dishes: [dish('C', image: ready(33))]),
+    ]);
+    await c.analyze();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.stateOf(MealType.trua).status, MealTabStatus.error);
+    expect(c.allLeadImagesSettled(), isTrue);
+    c.dispose();
+  });
+
+  test('allImagesWaitExpired: 30 giây tính từ bữa có kết quả muộn nhất (AC6)',
+      () async {
+    final c = await make();
+    expect(c.allImagesWaitRemaining(), isNull);
+    expect(c.allImagesWaitExpired(), isTrue); // chưa bữa nào có kết quả
+    const pending = MealDishImage(imageId: 41, status: MealImageStatus.pending);
+    repo.responses
+        .add(result(type: MealType.sang, dishes: [dish('A', image: pending)]));
+    await c.load(MealType.sang);
+    clock = clock.add(const Duration(seconds: 10));
+    repo.responses
+        .add(result(type: MealType.toi, dishes: [dish('C', image: pending)]));
+    await c.load(MealType.toi);
+    clock = clock.add(const Duration(seconds: 25)); // Sáng 35 giây, Tối 25 giây
+    expect(c.allImagesWaitExpired(), isFalse);
+    expect(c.allImagesWaitRemaining(), const Duration(seconds: 5));
+    clock = clock.add(const Duration(seconds: 5));
+    expect(c.allImagesWaitExpired(), isTrue);
+    expect(c.allImagesWaitRemaining(), Duration.zero);
     c.dispose();
   });
 

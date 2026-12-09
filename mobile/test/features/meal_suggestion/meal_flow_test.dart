@@ -600,35 +600,88 @@ void main() {
     });
 
     testWidgets(
-        'quá 20 giây vẫn chưa có ảnh: vẫn mở kết quả; hết hạn hỏi thì ảnh mặc định (AC5)',
+        'hết 30 giây kể từ bữa cuối vẫn chưa có ảnh: mở kết quả, thẻ hiện khung chờ, không ảnh mặc định (AC6)',
         (tester) async {
+      // Mọi món đều có ảnh (món không có ảnh vốn hiện ảnh mặc định, không phải lỗi).
       final h = FlowHarness(repository: FakeMealRepository());
-      lunchWithImage(h);
+      h.repository.responses.addAll([
+        result(id: 1, type: MealType.sang, dishes: [
+          dish('Cháo',
+              image: const MealDishImage(
+                  imageId: 601,
+                  status: MealImageStatus.ready,
+                  url: '/meal-images/601',
+                  attribution: attribution))
+        ]),
+        result(id: 2, type: MealType.trua, dishes: [dish('Canh chua', image: pending501)]),
+        result(id: 3, type: MealType.toi, dishes: [
+          dish('Cá kho',
+              image: const MealDishImage(
+                  imageId: 603,
+                  status: MealImageStatus.ready,
+                  url: '/meal-images/603',
+                  attribution: attribution))
+        ]),
+      ]);
       await h.pump(tester);
       await tester.tap(find.text('Mở Dumi'));
       await tester.pump();
       await advance(tester, 3000);
       expect(find.text('Đang chuẩn bị ảnh món…'), findsOneWidget);
-      for (var i = 0; i < 18; i++) {
+      for (var i = 0; i < 26; i++) {
         h.clock = h.clock.add(const Duration(seconds: 1));
         await tester.pump(const Duration(seconds: 1));
       }
-      expect(find.byType(AnalyzingView), findsOneWidget); // chưa đủ 20 giây
-      for (var i = 0; i < 4; i++) {
+      expect(find.byType(AnalyzingView), findsOneWidget); // chưa đủ 30 giây
+      for (var i = 0; i < 5; i++) {
         h.clock = h.clock.add(const Duration(seconds: 1));
         await tester.pump(const Duration(seconds: 1));
       }
       // Không dùng pumpAndSettle: ảnh còn pending có vòng xoay chạy liên tục.
       await advance(tester, 1500);
       expect(find.byType(AnalyzingView), findsNothing);
-      // Hết cửa sổ hỏi (30 giây): ảnh coi như không có, không xoay mãi.
-      for (var i = 0; i < 12; i++) {
+      expect(find.byKey(const ValueKey('meal-image-pending')), findsWidgets);
+      expect(find.byKey(const ValueKey('meal-image-default')), findsNothing);
+
+      // Ảnh về ở giây 45 (sau mốc 30 giây cũ): tự hiện, không thành ảnh mặc định (AC1).
+      for (var i = 0; i < 10; i++) {
         h.clock = h.clock.add(const Duration(seconds: 1));
         await tester.pump(const Duration(seconds: 1));
       }
       final d = h.plan.stateOf(MealType.trua).dishes.first;
-      expect(h.plan.imageOf(d)!.status, MealImageStatus.failed);
-      expect(h.plan.isPolling, isFalse);
+      expect(h.plan.imageOf(d)!.status, MealImageStatus.pending);
+      h.repository.imageAnswer = (_) => const [ready501];
+      await advance(tester, 2100);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('meal-image-501')), findsWidgets);
+      expect(find.byKey(const ValueKey('meal-image-default')), findsNothing);
+      await FlowHarness.settle(tester);
+    });
+
+    testWidgets(
+        'một bữa lỗi: mở kết quả khi ảnh thẻ đầu 2 bữa kia xong; bữa lỗi có nút thử lại (AC5)',
+        (tester) async {
+      const ready601 = MealDishImage(
+          imageId: 601,
+          status: MealImageStatus.ready,
+          url: '/meal-images/601',
+          attribution: attribution);
+      final h = FlowHarness(repository: FakeMealRepository());
+      h.repository.responses.addAll([
+        result(id: 1, type: MealType.sang, dishes: [dish('Cháo', image: ready601)]),
+        result(id: 2, type: MealType.trua, dishes: [dish('Canh chua', image: ready501)]),
+        const MealSuggestionFailure(MealFailureKind.llmUnavailable),
+      ]);
+      await h.pump(tester);
+      await tester.tap(find.text('Mở Dumi'));
+      await tester.pump();
+      await FlowHarness.settle(tester);
+      expect(find.byType(AnalyzingView), findsNothing);
+      expect(h.plan.stateOf(MealType.toi).status, MealTabStatus.error);
+      expect(h.repository.bytesCalls, containsAll([501, 601]));
+      h.plan.selectTab(MealType.toi);
+      await FlowHarness.settle(tester);
+      expect(find.text('Thử lại'), findsWidgets);
     });
 
     testWidgets(
@@ -686,6 +739,44 @@ void main() {
       await FlowHarness.settle(tester);
       expect(find.byType(AnalyzingView), findsNothing);
       expect(h.repository.imageCalls, isEmpty);
+    });
+
+    testWidgets(
+        'chờ ảnh thẻ đầu của cả 3 bữa: bữa Tối còn pending thì chưa mở kết quả (AC4)',
+        (tester) async {
+      const ready601 = MealDishImage(
+          imageId: 601,
+          status: MealImageStatus.ready,
+          url: '/meal-images/601',
+          attribution: attribution);
+      const pending603 =
+          MealDishImage(imageId: 603, status: MealImageStatus.pending);
+      final h = FlowHarness(repository: FakeMealRepository());
+      h.repository.responses.addAll([
+        result(id: 1, type: MealType.sang, dishes: [dish('Cháo', image: ready601)]),
+        result(id: 2, type: MealType.trua, dishes: [dish('Canh chua', image: ready501)]),
+        result(id: 3, type: MealType.toi, dishes: [dish('Cá kho', image: pending603)]),
+      ]);
+      await h.pump(tester);
+      await tester.tap(find.text('Mở Dumi'));
+      await tester.pump();
+      await advance(tester, 4500);
+      // Trưa (bữa hiển thị) và Sáng đã có ảnh; Tối chưa: vẫn ở màn chờ.
+      expect(find.byType(AnalyzingView), findsOneWidget);
+      expect(find.text('Đang chuẩn bị ảnh món…'), findsOneWidget);
+
+      h.repository.imageAnswer = (_) => const [
+            MealDishImage(
+                imageId: 603,
+                status: MealImageStatus.ready,
+                url: '/meal-images/603',
+                attribution: attribution)
+          ];
+      await advance(tester, 2100);
+      await FlowHarness.settle(tester);
+      expect(find.byType(AnalyzingView), findsNothing);
+      expect(h.plan.tab, MealType.trua);
+      expect(h.repository.bytesCalls, containsAll([501, 601, 603]));
     });
 
     testWidgets('"Gợi ý khác" cũng chờ ảnh của món mới (AC3)', (tester) async {
