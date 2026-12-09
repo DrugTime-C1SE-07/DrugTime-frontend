@@ -9,9 +9,9 @@ import '../../../../app/theme/app_theme.dart';
 /// - Rộng 327px, Cao 73px
 /// - Label: 13px / line-height 19px [AppColors.ink]
 /// - Khung nhập: Cao 48px, viền 1px [AppColors.border], bo góc 8px, nền [AppColors.surface]
-/// - Tiền tố: cờ Việt Nam ([VietnamFlag], 22×15) + '+84' (15px / line-height 22px [AppColors.ink])
+/// - Tiền tố: cờ Việt Nam ([VietnamFlag], 22×15)
 /// - Đường phân cách: 1px x 22px [AppColors.border]
-/// - Placeholder: '090 123 4567'
+/// - Placeholder: '091 234 5678'
 class PhoneInputField extends StatefulWidget {
   const PhoneInputField({
     super.key,
@@ -73,18 +73,8 @@ class _PhoneInputFieldState extends State<PhoneInputField> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // prefix: cờ Việt Nam + mã quốc gia
+                  // prefix: cờ Việt Nam
                   const VietnamFlag(),
-                  const SizedBox(width: 6.0),
-                  const Text(
-                    '+84',
-                    style: TextStyle(
-                      fontSize: 15.0,
-                      fontWeight: FontWeight.w400,
-                      height: 22.0 / 15.0,
-                      color: AppColors.ink,
-                    ),
-                  ),
                   const SizedBox(width: 8.0),
 
                   // divider (1px x 22px)
@@ -115,7 +105,7 @@ class _PhoneInputFieldState extends State<PhoneInputField> {
                       ),
                       decoration: const InputDecoration(
                         filled: false,
-                        hintText: '912 345 678',
+                        hintText: '091 234 5678',
                         hintStyle: TextStyle(
                           fontSize: 15.0,
                           fontWeight: FontWeight.w400,

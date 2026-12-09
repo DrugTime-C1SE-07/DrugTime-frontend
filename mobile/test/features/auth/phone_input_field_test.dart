@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Task adhoc-20261115-pill-mascot-redesign, P16: cờ Việt Nam trước mã +84.
 void main() {
-  testWidgets('cờ Việt Nam đứng trước +84, cùng hàng, có nhãn Việt Nam',
+  testWidgets('hiện cờ Việt Nam, không hiện +84, có nhãn Việt Nam',
       (tester) async {
     final semantics = tester.ensureSemantics();
     final controller = TextEditingController();
@@ -19,16 +19,12 @@ void main() {
     ));
 
     final flag = find.byType(VietnamFlag);
-    final code = find.text('+84');
     expect(flag, findsOneWidget);
-    expect(code, findsOneWidget);
+    expect(find.text('+84'), findsNothing);
     expect(find.bySemanticsLabel('Việt Nam'), findsOneWidget);
 
     final flagRect = tester.getRect(flag);
-    final codeRect = tester.getRect(code);
     expect(flagRect.size, const Size(22, 15));
-    expect(flagRect.right, lessThanOrEqualTo(codeRect.left));
-    expect((flagRect.center.dy - codeRect.center.dy).abs(), lessThan(2));
     semantics.dispose();
   });
 }

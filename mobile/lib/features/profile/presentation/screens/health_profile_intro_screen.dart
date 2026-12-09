@@ -13,8 +13,52 @@ class HealthProfileIntroScreen extends StatefulWidget {
       _HealthProfileIntroScreenState();
 }
 
-class _HealthProfileIntroScreenState extends State<HealthProfileIntroScreen> {
+class _HealthProfileIntroScreenState extends State<HealthProfileIntroScreen>
+    with SingleTickerProviderStateMixin {
   bool _openingSetup = false;
+  late final AnimationController _intro = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (still) {
+      _intro.value = 1;
+    } else if (_intro.value == 0 && !_intro.isAnimating) {
+      _intro.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    super.dispose();
+  }
+
+  Widget _stagger(double start, double end, Widget child,
+      {double offsetY = 18}) {
+    final curve = CurvedAnimation(
+      parent: _intro,
+      curve: Interval(start, end, curve: Curves.easeOutCubic),
+    );
+    return AnimatedBuilder(
+      animation: curve,
+      child: child,
+      builder: (context, child) {
+        final t = curve.value;
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, (1 - t) * offsetY),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
 
   Future<void> _openSetup() async {
     if (_openingSetup) return;
@@ -87,119 +131,147 @@ class _HealthProfileIntroScreenState extends State<HealthProfileIntroScreen> {
                         ),
                         const SizedBox(height: 16),
                         Center(
-                          child: Container(
-                            width: mascotFrame,
-                            height: mascotFrame,
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(
-                              color: Color(0x99FFFFFF),
-                              shape: BoxShape.circle,
+                          child: _stagger(
+                            0.0,
+                            0.55,
+                            Container(
+                              width: mascotFrame,
+                              height: mascotFrame,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                color: Color(0x99FFFFFF),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Image.asset(
+                                AppAssets.mascotProtect,
+                                width: mascotSize,
+                                height: mascotSize,
+                                fit: BoxFit.contain,
+                                excludeFromSemantics: true,
+                              ),
                             ),
-                            child: Image.asset(
-                              AppAssets.mascotProtect,
-                              width: mascotSize,
-                              height: mascotSize,
-                              fit: BoxFit.contain,
-                              excludeFromSemantics: true,
-                            ),
+                            offsetY: 14,
                           ),
                         ),
                         SizedBox(height: compact ? 28 : 78),
-                        Text(
-                          'Thiết lập hồ sơ sức khỏe',
-                          textAlign: TextAlign.center,
-                          style: _textStyle.copyWith(
-                            fontSize: 28,
-                            height: 36 / 28,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Khai báo dị ứng, bệnh nền và tình trạng sinh lý để nhận cảnh báo phù hợp.',
-                          textAlign: TextAlign.center,
-                          style: _textStyle.copyWith(
-                            fontSize: 17,
-                            height: 25 / 17,
-                            color: AppColors.inkMuted,
-                          ),
-                        ),
-                        const SizedBox(height: 26),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: const Color(0x99FFFFFF),
-                            border: Border.all(color: _border),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: const Column(
+                        _stagger(
+                          0.18,
+                          0.72,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _ProfileTopic(
-                                icon: Icons.warning_amber_rounded,
-                                iconColor: Color(0xFFB65C14),
-                                title: 'Dị ứng',
-                                subtitle: 'Thuốc, thực phẩm',
+                              Text(
+                                'Thiết lập hồ sơ sức khỏe',
+                                textAlign: TextAlign.center,
+                                style: _textStyle.copyWith(
+                                  fontSize: 28,
+                                  height: 36 / 28,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                              Divider(
-                                color: _border,
-                                height: 1,
-                                indent: 52,
-                                endIndent: 1,
-                              ),
-                              _ProfileTopic(
-                                icon: Icons.favorite_border_rounded,
-                                iconColor: Color(0xFF704EA3),
-                                title: 'Bệnh nền',
-                                subtitle: 'Bệnh đang điều trị',
-                              ),
-                              Divider(
-                                color: _border,
-                                height: 1,
-                                indent: 52,
-                                endIndent: 1,
-                              ),
-                              _ProfileTopic(
-                                icon: Icons.pregnant_woman,
-                                iconColor: Color(0xFFB4235A),
-                                title: 'Tình trạng sinh lý',
-                                subtitle: 'Mang thai, cho con bú (nếu có)',
+                              const SizedBox(height: 10),
+                              Text(
+                                'Khai báo dị ứng, bệnh nền và tình trạng sinh lý để nhận cảnh báo phù hợp.',
+                                textAlign: TextAlign.center,
+                                style: _textStyle.copyWith(
+                                  fontSize: 17,
+                                  height: 25 / 17,
+                                  color: AppColors.inkMuted,
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Bạn có thể bổ sung hồ sơ sau.',
-                          textAlign: TextAlign.center,
-                          style: _textStyle.copyWith(
-                            fontSize: 14,
-                            height: 20 / 14,
-                            color: AppColors.inkMuted,
+                        const SizedBox(height: 26),
+                        _stagger(
+                          0.32,
+                          0.86,
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: const Color(0x99FFFFFF),
+                              border: Border.all(color: _border),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const Column(
+                              children: [
+                                _ProfileTopic(
+                                  icon: Icons.warning_amber_rounded,
+                                  iconColor: Color(0xFFB65C14),
+                                  title: 'Dị ứng',
+                                  subtitle: 'Thuốc, thực phẩm',
+                                ),
+                                Divider(
+                                  color: _border,
+                                  height: 1,
+                                  indent: 52,
+                                  endIndent: 1,
+                                ),
+                                _ProfileTopic(
+                                  icon: Icons.favorite_border_rounded,
+                                  iconColor: Color(0xFF704EA3),
+                                  title: 'Bệnh nền',
+                                  subtitle: 'Bệnh đang điều trị',
+                                ),
+                                Divider(
+                                  color: _border,
+                                  height: 1,
+                                  indent: 52,
+                                  endIndent: 1,
+                                ),
+                                _ProfileTopic(
+                                  icon: Icons.pregnant_woman,
+                                  iconColor: Color(0xFFB4235A),
+                                  title: 'Tình trạng sinh lý',
+                                  subtitle: 'Mang thai, cho con bú (nếu có)',
+                                ),
+                              ],
+                            ),
                           ),
+                        ),
+                        const SizedBox(height: 16),
+                        _stagger(
+                          0.45,
+                          1.0,
+                          Text(
+                            'Bạn có thể bổ sung hồ sơ sau.',
+                            textAlign: TextAlign.center,
+                            style: _textStyle.copyWith(
+                              fontSize: 14,
+                              height: 20 / 14,
+                              color: AppColors.inkMuted,
+                            ),
+                          ),
+                          offsetY: 10,
                         ),
                         const SizedBox(height: 20),
                         const Spacer(),
-                        FilledButton(
-                          onPressed: _openSetup,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 56),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
+                        _stagger(
+                          0.45,
+                          1.0,
+                          FilledButton(
+                            onPressed: _openSetup,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 56),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              backgroundColor: AppColors.brand,
+                              elevation: 3,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              textStyle: _textStyle.copyWith(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                            backgroundColor: AppColors.brand,
-                            elevation: 3,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            textStyle: _textStyle.copyWith(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                            child: const Text(
+                              'Tiếp tục đến dị ứng',
+                              textAlign: TextAlign.center,
                             ),
                           ),
-                          child: const Text(
-                            'Tiếp tục đến dị ứng',
-                            textAlign: TextAlign.center,
-                          ),
+                          offsetY: 12,
                         ),
                       ],
                     ),

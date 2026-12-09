@@ -2,6 +2,7 @@ import 'package:drugtime_mobile/app/router.dart';
 import 'package:drugtime_mobile/features/auth/data/repositories/in_memory_auth_repository.dart';
 import 'package:drugtime_mobile/features/auth/presentation/screens/login_mobile_screen.dart';
 import 'package:drugtime_mobile/features/auth/presentation/screens/email_otp_screen.dart';
+import 'package:drugtime_mobile/features/auth/presentation/screens/phone_otp_screen.dart';
 import 'package:drugtime_mobile/features/auth/presentation/state/auth_controller.dart';
 import 'package:drugtime_mobile/features/auth/presentation/widgets/email_input_field.dart';
 import 'package:drugtime_mobile/features/auth/presentation/widgets/login_segmented_picker.dart';
@@ -25,8 +26,8 @@ void main() {
     auth = AuthController(repo);
   });
 
-  /// Màn đăng nhập có AuthController, route thật của app (văn bản, OTP).
-  Future<void> pumpLogin(WidgetTester tester) async {
+  /// Màn đăng nhập mặc định (tab Số điện thoại).
+  Future<void> pumpPhoneLogin(WidgetTester tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -39,6 +40,23 @@ void main() {
       home: const LoginMobileScreen(),
     ));
     await tester.pumpAndSettle();
+  }
+
+  /// Chuyển sang tab Email từ màn đăng nhập.
+  Future<void> tapEmailTab(WidgetTester tester) async {
+    final tab = find.descendant(
+      of: find.byType(LoginSegmentedPicker),
+      matching: find.text('Email'),
+    );
+    await tester.ensureVisible(tab);
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+  }
+
+  /// Màn đăng nhập có AuthController, route thật của app, đã chuyển sang tab Email.
+  Future<void> pumpLogin(WidgetTester tester) async {
+    await pumpPhoneLogin(tester);
+    await tapEmailTab(tester);
   }
 
   testWidgets('ẩn thông điệp phụ và giữ điều khoản ở form Email', (tester) async {
@@ -96,15 +114,43 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('T8 AC7: ẩn tab SĐT, mặc định vào thẳng form Email',
+  final phoneField = find.descendant(
+      of: find.byType(PhoneInputField), matching: find.byType(TextField));
+
+  testWidgets('hiện bộ chọn SĐT/Email, mặc định mở tab Số điện thoại',
       (tester) async {
-    await pumpLogin(tester);
-    expect(find.byType(LoginSegmentedPicker), findsNothing);
-    expect(find.byType(PhoneInputField), findsNothing);
-    expect(find.text('Số điện thoại'), findsNothing);
-    expect(find.byIcon(LucideIcons.phone), findsNothing);
+    await pumpPhoneLogin(tester);
+    expect(find.byType(LoginSegmentedPicker), findsOneWidget);
+    expect(find.byType(PhoneInputField), findsOneWidget);
+    expect(find.byIcon(LucideIcons.phone), findsOneWidget);
+    expect(emailField, findsNothing);
+
+    await tapEmailTab(tester);
     expect(emailField, findsOneWidget);
+    expect(find.byType(PhoneInputField), findsNothing);
+  });
+
+  testWidgets('SĐT không hợp lệ không gọi API', (tester) async {
+    await pumpPhoneLogin(tester);
+    await tick(tester);
+    await tester.enterText(phoneField, '12345');
+    await tapSendOtp(tester);
+    expect(
+        find.text('Số điện thoại không hợp lệ (9-11 chữ số)'), findsOneWidget);
     expect(repo.requestedPhoneOtps, isEmpty);
+  });
+
+  testWidgets(
+      'SĐT hợp lệ (0912345678 hoặc 912345678) + tick điều khoản → gửi +84 và sang PhoneOtpScreen',
+      (tester) async {
+    await pumpPhoneLogin(tester);
+    await tester.enterText(phoneField, '912345678');
+    await tick(tester);
+
+    await tapSendOtp(tester);
+
+    expect(repo.requestedPhoneOtps, ['+84912345678']);
+    expect(find.byType(PhoneOtpScreen), findsOneWidget);
   });
 
   testWidgets('AC13: ô nhập Email rộng bằng nút, sheet bo góc và icon Lucide',
@@ -317,6 +363,7 @@ void main() {
             LoginMobileScreen(onSubmitOtp: (id, _) async => submitted.add(id)),
       ));
       await tester.pumpAndSettle();
+      await tapEmailTab(tester);
       await tester.enterText(emailField, 'lan@example.com');
 
       await tapSendOtp(tester);

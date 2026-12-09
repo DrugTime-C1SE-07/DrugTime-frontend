@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import '../features/consent/data/account_deletion_repository.dart';
 import '../features/consent/data/account_deletion_status_store.dart';
 import '../features/consent/presentation/screens/account_deletion_screen.dart';
@@ -1166,9 +1167,34 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
                               choices: _mealChoices,
                               child: SimpleModeScope(
                                 controller: _simpleMode,
-                                child: _sessionLoaded
-                                    ? _buildApp()
-                                    : const _SessionLoadingApp(),
+                                child: AnimatedSwitcher(
+                                  duration: MediaQuery.maybeDisableAnimationsOf(
+                                              context) ??
+                                          false
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 380),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                    opacity: animation,
+                                    child: ScaleTransition(
+                                      scale: Tween<double>(
+                                        begin: 0.985,
+                                        end: 1.0,
+                                      ).animate(animation),
+                                      child: child,
+                                    ),
+                                  ),
+                                  child: _sessionLoaded
+                                      ? KeyedSubtree(
+                                          key: const ValueKey('main-app'),
+                                          child: _buildApp(),
+                                        )
+                                      : const _SessionLoadingApp(
+                                          key: ValueKey('session-loading'),
+                                        ),
+                                ),
                               ),
                             ),
                           ),
@@ -1281,7 +1307,7 @@ class _LockedScrollBehavior extends MaterialScrollBehavior {
 }
 
 class _SessionLoadingApp extends StatelessWidget {
-  const _SessionLoadingApp();
+  const _SessionLoadingApp({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -1291,32 +1317,111 @@ class _SessionLoadingApp extends StatelessWidget {
       );
 }
 
-class _SessionLoadingScreen extends StatelessWidget {
+class _SessionLoadingScreen extends StatefulWidget {
   const _SessionLoadingScreen();
 
   @override
+  State<_SessionLoadingScreen> createState() => _SessionLoadingScreenState();
+}
+
+class _SessionLoadingScreenState extends State<_SessionLoadingScreen>
+    with TickerProviderStateMixin {
+  late final AnimationController _entrance = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+  );
+  late final AnimationController _bob = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (still != _still || (!_still && !_entrance.isAnimating && _entrance.value == 0)) {
+      _still = still;
+      if (_still) {
+        _entrance.value = 1;
+        _bob.stop();
+      } else {
+        _entrance.forward();
+        if (!_bob.isAnimating) {
+          _bob.repeat(reverse: true);
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    _bob.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final fade = CurvedAnimation(parent: _entrance, curve: Curves.easeOutCubic);
+    final slide = Tween<Offset>(
+      begin: const Offset(0, 0.04),
+      end: Offset.zero,
+    ).animate(fade);
+
     return Scaffold(
-      backgroundColor: AppColors.canvas,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.asset(AppAssets.logo, width: 48, height: 48),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFFE6F4F1),
+              AppColors.canvas,
+              AppColors.canvas,
+            ],
+            stops: [0.0, 0.42, 1.0],
+          ),
+        ),
+        child: Center(
+          child: FadeTransition(
+            opacity: fade,
+            child: SlideTransition(
+              position: slide,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(AppAssets.logo, width: 52, height: 52),
+                  ),
+                  const SizedBox(height: 36),
+                  AnimatedBuilder(
+                    animation: _bob,
+                    builder: (context, child) {
+                      final t = _still ? 0.5 : _bob.value;
+                      final dy = _still ? 0.0 : -6.0 * math.sin(t * math.pi);
+                      final scale =
+                          _still ? 1.0 : 0.98 + 0.04 * math.sin(t * math.pi);
+                      return Transform.translate(
+                        offset: Offset(0, dy),
+                        child: Transform.scale(scale: scale, child: child),
+                      );
+                    },
+                    child: Image.asset(AppAssets.mascotRunning,
+                        width: 140, height: 140, fit: BoxFit.contain),
+                  ),
+                  const SizedBox(height: 28),
+                  const SizedBox(
+                      width: 180, child: LinearProgressIndicator(minHeight: 4)),
+                  const SizedBox(height: 28),
+                  Semantics(
+                      liveRegion: true,
+                      child: const Text('Đang khởi động DrugTime…')),
+                ],
+              ),
             ),
-            const SizedBox(height: 42),
-            Image.asset(AppAssets.mascotRunning,
-                width: 140, height: 140, fit: BoxFit.contain),
-            const SizedBox(height: 28),
-            const SizedBox(
-                width: 180, child: LinearProgressIndicator(minHeight: 4)),
-            const SizedBox(height: 28),
-            Semantics(
-                liveRegion: true,
-                child: const Text('Đang khởi động DrugTime…')),
-          ],
+          ),
         ),
       ),
     );
