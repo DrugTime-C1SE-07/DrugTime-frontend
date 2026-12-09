@@ -20,6 +20,10 @@ abstract final class AuthValidator {
     var phone = raw.replaceAll(' ', '').replaceAll('-', '').trim();
     if (phone.startsWith('0') && phone.length > 1) {
       phone = '+84${phone.substring(1)}';
+    } else if (!phone.startsWith('+') &&
+        phone.length >= 9 &&
+        phone.length <= 10) {
+      phone = '+84$phone';
     }
     return phone;
   }

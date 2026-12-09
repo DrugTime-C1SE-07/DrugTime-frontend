@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,12 +7,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/motion/shared_axis.dart';
 import '../../../../shared/widgets/mascot/mascot_controller.dart';
 import '../../../consent/presentation/widgets/terms_agreement_row.dart';
 import '../../domain/entities/login_method.dart';
 import '../state/auth_controller.dart';
 import '../widgets/email_input_field.dart';
 import '../widgets/login_hero.dart';
+import '../widgets/login_segmented_picker.dart';
+import '../widgets/phone_input_field.dart';
 import '../widgets/pill_sky_scene.dart';
 
 class LoginMobileScreen extends StatefulWidget {
@@ -36,15 +40,17 @@ class LoginMobileScreen extends StatefulWidget {
 class _LoginMobileScreenState extends State<LoginMobileScreen>
     with SingleTickerProviderStateMixin {
   final _email = TextEditingController();
+  final _phone = TextEditingController();
   final _mascot = MascotController();
   final _mascotKey = GlobalKey();
   final _fieldKey = GlobalKey();
   late final _intro = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2000));
+      vsync: this, duration: const Duration(milliseconds: 1250));
+  LoginMethod _method = LoginMethod.phone;
   bool _accepted = false;
   bool _showTermsError = false;
-  bool _sending = false;
   String? _emailError;
+  String? _phoneError;
 
   @override
   void initState() {
@@ -64,6 +70,7 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
     _intro.dispose();
     _mascot.dispose();
     _email.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -77,11 +84,12 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
     if (field == null || eyes == null || !field.attached || !eyes.attached) {
       return;
     }
+    final text = (_method.isEmail ? _email : _phone).text;
     final painter = TextPainter(
-      text: TextSpan(text: _email.text, style: const TextStyle(fontSize: 16)),
+      text: TextSpan(text: text, style: const TextStyle(fontSize: 16)),
       textDirection: TextDirection.ltr,
     )..layout();
-    const prefix = 48.0;
+    final prefix = _method.isEmail ? 48.0 : 54.0;
     final caret = field.localToGlobal(Offset(
         math.min(prefix + painter.width, field.size.width - 16),
         field.size.height / 2));
@@ -107,16 +115,63 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
 
   void _useSentCode(AuthController auth) {
     if (!auth.useSentCode()) return;
-    setState(() => _emailError = null);
+    setState(() {
+      _emailError = null;
+      _phoneError = null;
+    });
+    final route = auth.method == LoginMethod.phone
+        ? AppRoutes.otpPhone
+        : AppRoutes.otpEmail;
     Navigator.of(context)
-        .pushNamed(AppRoutes.otpEmail, arguments: auth.lastSentIdentifier);
+        .pushNamed(route, arguments: auth.lastSentIdentifier);
+  }
+
+  void _select(LoginMethod method) {
+    if (_method == method) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _method = method;
+      _emailError = null;
+      _phoneError = null;
+    });
   }
 
   Future<void> _send(AuthController? auth) async {
-    if (_sending || (auth?.isLoading ?? false)) return;
+    if (auth?.isLoading ?? false) return;
     if (!(auth?.termsAccepted ?? _accepted)) {
       setState(() => _showTermsError = true);
       _mascot.play(MascotMood.concerned);
+      return;
+    }
+
+    if (_method.isPhone) {
+      final rawPhone = _phone.text.trim();
+      final clean = AuthValidator.cleanDigits(rawPhone);
+      if (!AuthValidator.isValidPhone(clean)) {
+        setState(
+          () => _phoneError = clean.isEmpty
+              ? 'Vui lòng nhập số điện thoại'
+              : 'Số điện thoại không hợp lệ (9-11 chữ số)',
+        );
+        return;
+      }
+      final normalized = AuthValidator.normalizePhone(clean);
+      FocusScope.of(context).unfocus();
+      setState(() => _phoneError = null);
+      if (auth != null) {
+        auth.setMethod(LoginMethod.phone);
+        unawaited(auth.requestOtp(rawPhone));
+        _celebrate();
+        Navigator.of(context).pushNamed(
+          AppRoutes.otpPhone,
+          arguments: normalized,
+        );
+      } else if (widget.onSubmitOtp case final submit?) {
+        unawaited(submit(normalized, LoginMethod.phone));
+        _mascot.play(MascotMood.celebrate);
+      } else {
+        setState(() => _phoneError = 'Chưa kết nối được dịch vụ đăng nhập');
+      }
       return;
     }
 
@@ -130,42 +185,24 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
       return;
     }
     FocusScope.of(context).unfocus();
-    setState(() {
-      _sending = true;
-      _emailError = null;
-    });
-    try {
-      if (auth != null) {
-        auth.setMethod(LoginMethod.email);
-        final sent = await auth.requestOtp(email);
-        if (!mounted) return;
-        if (!sent) {
-          setState(() => _emailError = auth.errorMessage);
-          return;
-        }
-        _celebrate();
-        Navigator.of(context).pushNamed(AppRoutes.otpEmail, arguments: email);
-      } else if (widget.onSubmitOtp case final submit?) {
-        await submit(email, LoginMethod.email);
-        if (mounted) _mascot.play(MascotMood.celebrate);
-      } else {
-        setState(() => _emailError = 'Chưa kết nối được dịch vụ đăng nhập');
-      }
-    } on Exception {
-      if (mounted) {
-        setState(
-          () => _emailError = 'Không gửi được mã OTP. Vui lòng thử lại.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _sending = false);
+    setState(() => _emailError = null);
+    if (auth != null) {
+      auth.setMethod(LoginMethod.email);
+      unawaited(auth.requestOtp(email));
+      _celebrate();
+      Navigator.of(context).pushNamed(AppRoutes.otpEmail, arguments: email);
+    } else if (widget.onSubmitOtp case final submit?) {
+      unawaited(submit(email, LoginMethod.email));
+      _mascot.play(MascotMood.celebrate);
+    } else {
+      setState(() => _emailError = 'Chưa kết nối được dịch vụ đăng nhập');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = AuthScope.maybeOf(context);
-    final sending = _sending || (auth?.isLoading ?? false);
+    final sending = auth?.isLoading ?? false;
     final content = LayoutBuilder(
       builder: (context, constraints) {
         final heroHeight =
@@ -192,9 +229,9 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
                       // sheet trượt lên khi vào màn; chỉ đổi lúc vẽ, không đổi layout
                       builder: (context, child) {
                         final e = Curves.easeOutCubic.transform(
-                            ((_intro.value - .48) / .4).clamp(0.0, 1.0));
+                            ((_intro.value - .18) / .44).clamp(0.0, 1.0));
                         return Transform.translate(
-                          offset: Offset(0, (1 - e) * 160),
+                          offset: Offset(0, (1 - e) * 140),
                           child: Opacity(
                               opacity: math.min(1.0, e * 1.6), child: child),
                         );
@@ -233,22 +270,55 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.ink)),
                                 const SizedBox(height: 18),
+                                LoginSegmentedPicker(
+                                  selectedMethod: _method,
+                                  onMethodChanged: sending ? null : _select,
+                                ),
+                                const SizedBox(height: 18),
                                 Focus(
                                   key: _fieldKey,
                                   canRequestFocus: false,
                                   skipTraversal: true,
                                   onFocusChange: _onFieldFocus,
-                                  child: AutofillGroup(
-                                    child: EmailInputField(
-                                      controller: _email,
-                                      enabled: !sending,
-                                      errorMessage: _emailError,
-                                      onChanged: (_) {
-                                        setState(() => _emailError = null);
-                                        _lookAtCaret();
-                                      },
-                                      onSubmitted: (_) => _send(auth),
+                                  child: AnimatedSwitcher(
+                                    duration: motionDuration(
+                                        context, sharedAxisTabDuration),
+                                    switchInCurve: sharedAxisTabCurve,
+                                    switchOutCurve: Curves.easeIn,
+                                    layoutBuilder: topAlignedSwitcherLayout,
+                                    transitionBuilder: (child, animation) =>
+                                        FadeTransition(
+                                      opacity: animation,
+                                      child: child,
                                     ),
+                                    child: _method.isPhone
+                                        ? PhoneInputField(
+                                            key: const ValueKey(
+                                                LoginMethod.phone),
+                                            controller: _phone,
+                                            enabled: !sending,
+                                            errorMessage: _phoneError,
+                                            onChanged: (_) {
+                                              setState(
+                                                  () => _phoneError = null);
+                                              _lookAtCaret();
+                                            },
+                                          )
+                                        : AutofillGroup(
+                                            key: const ValueKey(
+                                                LoginMethod.email),
+                                            child: EmailInputField(
+                                              controller: _email,
+                                              enabled: !sending,
+                                              errorMessage: _emailError,
+                                              onChanged: (_) {
+                                                setState(
+                                                    () => _emailError = null);
+                                                _lookAtCaret();
+                                              },
+                                              onSubmitted: (_) => _send(auth),
+                                            ),
+                                          ),
                                   ),
                                 ),
                                 const SizedBox(height: 12),
@@ -300,7 +370,11 @@ class _LoginMobileScreenState extends State<LoginMobileScreen>
                                         borderRadius:
                                             BorderRadius.circular(16)),
                                   ),
-                                  onPressed: sending || _email.text.trim().isEmpty
+                                  onPressed: sending ||
+                                          (_method.isPhone ? _phone : _email)
+                                              .text
+                                              .trim()
+                                              .isEmpty
                                       ? null
                                       : () => _send(auth),
                                   child: sending

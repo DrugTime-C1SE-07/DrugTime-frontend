@@ -19,14 +19,17 @@ class AuthController extends ChangeNotifier {
 
   LoginMethod _method = LoginMethod.phone;
   bool _isLoading = false;
+  bool _isVerifying = false;
   String? _errorMessage;
   String? _infoMessage;
   String? _lastSentIdentifier;
+  String? _activeIdentifier;
   AuthSession? _currentSession;
   bool _termsAccepted = false;
 
   LoginMethod get method => _method;
   bool get isLoading => _isLoading;
+  bool get isVerifying => _isVerifying;
   String? get errorMessage => _errorMessage;
   String? get infoMessage => _infoMessage;
   String? get lastSentIdentifier => _lastSentIdentifier;
@@ -102,7 +105,7 @@ class AuthController extends ChangeNotifier {
       }
 
       final normalized = AuthValidator.normalizePhone(clean);
-      return _executeRequestOtp(phone: normalized, displayTarget: '+84 $clean');
+      return _executeRequestOtp(phone: normalized, displayTarget: clean);
     } else {
       final email = rawIdentifier.trim();
       if (email.isEmpty) {
@@ -122,7 +125,7 @@ class AuthController extends ChangeNotifier {
 
   /// Gửi lại mã tới đúng số/email đã chuẩn hóa ở lần gửi trước.
   Future<bool> resendOtp() async {
-    final target = _lastSentIdentifier;
+    final target = _lastSentIdentifier ?? _pendingIdentifier ?? _activeIdentifier;
     if (target == null) {
       _errorMessage = 'Vui lòng nhập lại số điện thoại hoặc email';
       notifyListeners();
@@ -144,6 +147,7 @@ class AuthController extends ChangeNotifier {
   }) async {
     _isLoading = true;
     _errorMessage = null;
+    _activeIdentifier = phone ?? email;
     notifyListeners();
 
     _pendingIdentifier = null;
@@ -200,24 +204,29 @@ class AuthController extends ChangeNotifier {
     }
 
     _isLoading = true;
+    _isVerifying = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
       final isPhone = _method == LoginMethod.phone;
+      final identifier =
+          _lastSentIdentifier ?? _pendingIdentifier ?? _activeIdentifier;
       final session = await _repository.verifyOtp(
-        phone: isPhone ? _lastSentIdentifier : null,
-        email: !isPhone ? _lastSentIdentifier : null,
+        phone: isPhone ? identifier : null,
+        email: !isPhone ? identifier : null,
         token: token.trim(),
       );
       _currentSession = session;
       _infoMessage = 'Đăng nhập thành công';
       _isLoading = false;
+      _isVerifying = false;
       notifyListeners();
       return true;
     } catch (e) {
       _errorMessage = _messageFor(e, _AuthStep.verifyOtp);
       _isLoading = false;
+      _isVerifying = false;
       notifyListeners();
       return false;
     }

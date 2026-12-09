@@ -41,7 +41,7 @@ class LoginHero extends StatefulWidget {
   final GlobalKey? mascotKey;
 
   /// Mốc của [entrance] để linh vật bắt đầu leo (≈ lúc sheet đã trượt lên).
-  static const climbAt = .75;
+  static const climbAt = .58;
 
   @override
   State<LoginHero> createState() => _LoginHeroState();
@@ -163,7 +163,7 @@ class _LoginHeroState extends State<LoginHero>
             child: AnimatedBuilder(
               animation: widget.entrance,
               builder: (_, child) {
-                final e = _iv(.22, .55);
+                final e = _iv(.08, .42);
                 return Opacity(
                   opacity: e,
                   child: Transform.translate(

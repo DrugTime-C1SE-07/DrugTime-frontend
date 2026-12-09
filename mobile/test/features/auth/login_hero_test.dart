@@ -113,7 +113,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: LoginMobileScreen()));
     final hero = tester.getRect(find.byType(LoginHero));
 
-    await pumpFor(tester, const Duration(milliseconds: 1200));
+    await pumpFor(tester, const Duration(milliseconds: 400));
     // linh vật chưa xuất hiện khi sheet chưa lên xong
     expect(mascot(tester).mood, MascotMood.hidden);
 

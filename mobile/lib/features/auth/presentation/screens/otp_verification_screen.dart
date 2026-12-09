@@ -122,7 +122,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   }
 
   Future<void> _handleVerify(AuthController? controller) async {
-    if (controller?.isLoading ?? false) return;
+    if (controller?.isVerifying ?? false) return;
     final pin = _pinController.text.trim();
     if (!RegExp(r'^[0-9]{6}$').hasMatch(pin)) {
       setState(() {
@@ -187,7 +187,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   }
 
   Future<void> _handleResend(AuthController? controller) async {
-    if (controller?.isLoading ?? false) return;
+    if (controller?.isVerifying ?? false) return;
     setState(() {
       _pinController.clear();
       _localHasError = false;
@@ -235,7 +235,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   @override
   Widget build(BuildContext context) {
     final authController = AuthScope.maybeOf(context);
-    final isLoading = authController?.isLoading ?? false;
+    final isLoading = authController?.isVerifying ?? false;
     final errorMessage = _localErrorMessage;
     final isPhone = widget.method == LoginMethod.phone;
 
