@@ -46,6 +46,25 @@ void main() {
     await tester.pumpWidget(_Host(swipe: swipe));
   }
 
+  testWidgets('viên ở mọi tab không phủ lên icon của ô bên cạnh (màn 375)',
+      (tester) async {
+    await pump(tester);
+    tester.view.physicalSize = const Size(375, 667);
+    await tester.pumpAndSettle();
+    final last = AppNavBar.items.length - 1;
+    for (var i = 0; i <= last; i++) {
+      tester.state<_HostState>(find.byType(_Host)).select(i);
+      await tester.pumpAndSettle();
+      final pill = tester.getRect(_pill());
+      for (final n in [i - 1, i + 1]) {
+        if (n < 0 || n > last) continue;
+        final icon = tester.getRect(find.byKey(ValueKey('nav-slot-icon-$n')));
+        expect(pill.overlaps(icon), isFalse,
+            reason: 'tab $i: viên $pill đè icon ô $n $icon');
+      }
+    }
+  });
+
   testWidgets('bấm: viên trượt qua các tab ở giữa rồi nhãn mới bung ra',
       (tester) async {
     await pump(tester);
