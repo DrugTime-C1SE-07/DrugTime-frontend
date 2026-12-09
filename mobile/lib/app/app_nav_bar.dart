@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -133,7 +135,9 @@ class _AppNavBarState extends State<AppNavBar>
                 animation: _pos,
                 builder: (context, _) => CustomSingleChildLayout(
                   delegate: _PillLayout(
-                      centerX: (_pos.value + .5) * slot, inset: _pillInset),
+                      centerX: (_pos.value + .5) * slot,
+                      slot: slot,
+                      inset: _pillInset),
                   child: _Pill(position: _pos.value, last: _last),
                 ),
               ),
@@ -177,26 +181,42 @@ class _SlotIcon extends StatelessWidget {
 double slotIconOpacity(double distance) =>
     ((distance - (.5 - _iconSwapBand)) / (2 * _iconSwapBand)).clamp(0.0, 1.0);
 
-/// Đặt viên quanh tâm [centerX], kẹp trong thanh để viên ở hai đầu không tràn ra ngoài.
+/// Đặt viên quanh tâm [centerX], kẹp trong thanh để viên ở hai đầu không tràn ra ngoài,
+/// và không phủ lên icon của hai ô bên cạnh: viên ở tab đầu/cuối bị đẩy vào trong nên nếu
+/// không giới hạn, nhãn dài ("Trang chủ") sẽ đè icon ô kế (thiếu chỗ thì [_Pill] tự thu nhỏ).
 class _PillLayout extends SingleChildLayoutDelegate {
-  const _PillLayout({required this.centerX, required this.inset});
-  final double centerX, inset;
+  const _PillLayout(
+      {required this.centerX, required this.slot, required this.inset});
+  final double centerX, slot, inset;
+
+  // nửa icon ô (25/2) cộng khe hở để viên không chạm icon bên cạnh
+  static const _neighbourClearance = 18.0;
+  static const _maxWidth = 150.0;
+
+  (double, double) _range(double width) => (
+        math.max(inset, centerX - slot + _neighbourClearance),
+        math.min(width - inset, centerX + slot - _neighbourClearance),
+      );
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.loose(Size(
-          (constraints.maxWidth - 2 * inset).clamp(0.0, 150.0), _pillHeight));
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final (lo, hi) = _range(constraints.maxWidth);
+    return BoxConstraints.loose(
+        Size((hi - lo).clamp(0.0, _maxWidth), _pillHeight));
+  }
 
   @override
   Offset getPositionForChild(Size size, Size child) {
-    final maxLeft = size.width - inset - child.width;
-    final left = (centerX - child.width / 2).clamp(inset, maxLeft);
+    final (lo, hi) = _range(size.width);
+    final left = (centerX - child.width / 2)
+        .clamp(lo, math.max(lo, hi - child.width))
+        .toDouble();
     return Offset(left, (size.height - child.height) / 2);
   }
 
   @override
   bool shouldRelayout(_PillLayout old) =>
-      old.centerX != centerX || old.inset != inset;
+      old.centerX != centerX || old.slot != slot || old.inset != inset;
 }
 
 class _Pill extends StatelessWidget {
