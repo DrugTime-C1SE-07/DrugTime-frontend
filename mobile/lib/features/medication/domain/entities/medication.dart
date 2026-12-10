@@ -178,6 +178,7 @@ class Medication {
     required this.dosePerIntake,
     required this.frequency,
     required this.timing,
+    this.hasIntakeTiming = true,
     this.times = const [],
     this.schedules = const [],
     this.daysOfWeek = allDaysOfWeek,
@@ -207,6 +208,7 @@ class Medication {
   final double dosePerIntake;
   final DoseFrequency frequency;
   final IntakeTiming timing;
+  final bool hasIntakeTiming;
   final List<DoseTime> times;
   final List<MedicationScheduleEntry> schedules;
   final List<int> daysOfWeek;
@@ -258,6 +260,7 @@ class Medication {
     double? dosePerIntake,
     DoseFrequency? frequency,
     IntakeTiming? timing,
+    bool? hasIntakeTiming,
     List<DoseTime>? times,
     List<MedicationScheduleEntry>? schedules,
     List<int>? daysOfWeek,
@@ -279,6 +282,8 @@ class Medication {
       dosePerIntake: dosePerIntake ?? this.dosePerIntake,
       frequency: frequency ?? this.frequency,
       timing: timing ?? this.timing,
+      hasIntakeTiming:
+          hasIntakeTiming ?? (timing != null || this.hasIntakeTiming),
       times: times ?? this.times,
       schedules: schedules ?? this.schedules,
       daysOfWeek: daysOfWeek ?? this.daysOfWeek,
@@ -305,6 +310,7 @@ class Medication {
         dosePerIntake: dosePerIntake,
         frequency: frequency,
         timing: timing,
+        hasIntakeTiming: hasIntakeTiming,
         times: times,
         schedules: schedules,
         daysOfWeek: daysOfWeek,

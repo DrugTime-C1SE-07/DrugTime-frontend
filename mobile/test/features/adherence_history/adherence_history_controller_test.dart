@@ -4,6 +4,7 @@ import 'package:drugtime_mobile/features/adherence_history/data/models/adherence
 import 'package:drugtime_mobile/features/adherence_history/domain/entities/adherence_history.dart';
 import 'package:drugtime_mobile/features/adherence_history/domain/entities/adherence_history_failure.dart';
 import 'package:drugtime_mobile/features/adherence_history/presentation/state/adherence_history_controller.dart';
+import 'package:drugtime_mobile/features/adherence_history/presentation/utils/adherence_history_format.dart';
 import 'adherence_history_test_helpers.dart';
 
 void main() {
@@ -15,6 +16,85 @@ void main() {
       ..setPatient('one');
   });
   tearDown(() => c.dispose());
+  test('date ranges cross the year boundary using Vietnam calendar dates', () {
+    final midnight = DateTime.utc(2025, 12, 31, 17);
+    final days = HistoryFormat.previousSevenDays(HistoryFormat.today(midnight));
+    expect(days.first, DateTime.utc(2025, 12, 31));
+    expect(days.last, DateTime.utc(2025, 12, 25));
+    expect(HistoryFormat.dayPeriod(midnight), HistoryDayPeriod.morning);
+    expect(HistoryFormat.dayPeriod(DateTime.utc(2026, 1, 1, 4)),
+        HistoryDayPeriod.afternoon);
+    expect(HistoryFormat.dayPeriod(DateTime.utc(2026, 1, 1, 11)),
+        HistoryDayPeriod.evening);
+  });
+
+  test('reads the exact history range without changing the selected day',
+      () async {
+    await c.load();
+    final from = DateTime.utc(2026, 10, 14);
+    final to = DateTime.utc(2026, 10, 20);
+    final history = await c.readDateRange(from: from, to: to);
+    expect(repo.calls.last, (from: from, to: to, mode: HistoryMode.date));
+    expect(history?.dates.single.doses, hasLength(4));
+    expect(c.selectedDay, c.today);
+    expect(c.history?.to, c.today);
+    await expectLater(
+        c.readDateRange(from: from, to: to.add(const Duration(days: 2))),
+        throwsA(isA<HistoryFailure>()
+            .having((e) => e.kind, 'kind', HistoryFailureKind.validation)));
+  });
+
+  test('rejects a mismatched patient, range or grouping from range reads',
+      () async {
+    final from = DateTime.utc(2026, 10, 1);
+    for (final override in [
+      {'patient_id': 'other'},
+      {'from': '2026-10-02'},
+      historyFixture(mode: HistoryMode.medication),
+    ]) {
+      repo.transform = (_) =>
+          AdherenceHistoryApiMapper.parse({...historyFixture(), ...override});
+      await expectLater(
+        c.readDateRange(from: from, to: c.today),
+        throwsA(isA<HistoryFailure>()
+            .having((e) => e.kind, 'kind', HistoryFailureKind.invalidResponse)),
+      );
+    }
+  });
+
+  test('range response cannot restore data after account change or revoke',
+      () async {
+    repo.delayed = true;
+    final from = DateTime.utc(2026, 10, 1);
+    final old = c.readDateRange(from: from, to: c.today);
+    c.setPatient('two');
+    final current = c.readDateRange(from: from, to: c.today);
+    c.revoke();
+    repo.pending[0].complete(AdherenceHistoryApiMapper.parse(historyFixture()));
+    repo.pending[1].complete(
+        AdherenceHistoryApiMapper.parse(historyFixture(patient: 'two')));
+    expect(await old, isNull);
+    expect(await current, isNull);
+    expect(c.history, isNull);
+    expect(c.error?.kind, HistoryFailureKind.consent);
+  });
+
+  for (final (code, kind) in [
+    (401, HistoryFailureKind.unauthorized),
+    (403, HistoryFailureKind.forbidden),
+  ]) {
+    test('range access failure $code also clears active day history', () async {
+      await c.load();
+      final revision = c.accessRevision;
+      repo.failure = ApiException('Denied', statusCode: code);
+      await expectLater(
+          c.readDateRange(from: DateTime.utc(2026, 10, 1), to: c.today),
+          throwsA(isA<HistoryFailure>().having((e) => e.kind, 'kind', kind)));
+      expect(c.accessRevision, greaterThan(revision));
+      expect(c.history, isNull);
+      expect(c.error?.kind, kind);
+    });
+  }
   test('today is selected, same-month day is inline, crossing month reloads',
       () async {
     await c.load();

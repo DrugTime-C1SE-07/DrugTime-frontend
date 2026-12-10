@@ -22,6 +22,10 @@ import 'package:drugtime_mobile/features/consent/data/repositories/in_memory_con
 import 'package:drugtime_mobile/features/family_link/data/sources/invite_link_source.dart';
 import 'package:drugtime_mobile/features/family_link/presentation/screens/enter_link_code_screen.dart';
 import 'package:drugtime_mobile/features/medication/data/repositories/in_memory_medication_repository.dart';
+import 'package:drugtime_mobile/features/family_link/presentation/screens/family_tab_screen.dart';
+import 'package:drugtime_mobile/features/profile/presentation/screens/profile_screen.dart';
+import 'package:drugtime_mobile/features/profile/presentation/screens/personal_profile_screen.dart';
+import 'package:drugtime_mobile/features/profile/presentation/widgets/profile_notices.dart';
 import 'package:drugtime_mobile/features/profile/presentation/screens/profile_settings_screen.dart';
 import 'package:drugtime_mobile/features/reminder/presentation/screens/dose_reminder_screen.dart';
 import 'package:drugtime_mobile/features/reminder/domain/entities/dose_reminder.dart';
@@ -33,6 +37,7 @@ import 'package:drugtime_mobile/features/simple_mode/presentation/widgets/simple
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -341,11 +346,94 @@ void main() {
 
     expect(find.byType(SimpleModeHomeScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
+    final navigation = find.byKey(const Key('simple-mode-navigation'));
+    expect(navigation, findsOneWidget);
+    for (final icon in const [
+      LucideIcons.house,
+      LucideIcons.pill,
+      LucideIcons.calendarClock,
+      LucideIcons.userRound,
+    ]) {
+      expect(find.descendant(of: navigation, matching: find.byIcon(icon)),
+          findsOneWidget);
+    }
+
+    final profileTab =
+        find.descendant(of: navigation, matching: find.text('Hồ sơ'));
+    expect(find.descendant(of: navigation, matching: find.text('Người thân')),
+        findsNothing);
+
+    tester.view.physicalSize = const Size(320, 640);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    for (final label in ['Hôm nay', 'Thuốc', 'Lịch', 'Hồ sơ']) {
+      final text = find.descendant(of: navigation, matching: find.text(label));
+      expect(
+          tester.widget<Text>(text).style?.fontSize, greaterThanOrEqualTo(18));
+      expect(text.hitTestable(), findsOneWidget);
+    }
+
+    await tester.tap(profileTab);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    final profileScreen = find.byType(ProfileScreen);
+    expect(tester.widget<ProfileScreen>(profileScreen).simpleMode, isTrue);
+    expect(
+        tester
+            .widgetList<Scaffold>(
+              find.ancestor(of: profileScreen, matching: find.byType(Scaffold)),
+            )
+            .first
+            .backgroundColor,
+        isNull);
+    final selection = find.ancestor(
+      of: profileTab,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.selected == true,
+      ),
+    );
+    expect(selection, findsOneWidget);
+    final personal = find.byKey(const Key('personal-profile-tile'));
+    await tester.ensureVisible(personal);
+    await tester.pumpAndSettle();
+    await tester.tap(personal);
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonalProfileScreen), findsOneWidget);
+    expect(
+        tester.widget<ProfileNotices>(find.byType(ProfileNotices)).simpleMode,
+        isTrue);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cài đặt'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileSettingsScreen), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    final homeTab =
+        find.descendant(of: navigation, matching: find.text('Hôm nay'));
+    await tester.tap(homeTab);
+    await tester.pumpAndSettle();
+    final familyShortcut = find.descendant(
+      of: find.byType(SimpleModeHomeScreen),
+      matching: find.text('Người thân'),
+    );
+    await tester.ensureVisible(familyShortcut);
+    await tester.tap(familyShortcut);
+    await tester.pumpAndSettle();
+    expect(find.byType(FamilyTabScreen), findsOneWidget);
+    await tester.tap(homeTab);
+    tester.view.physicalSize = const Size(375, 812);
+    await tester.pumpAndSettle();
 
     final theme = Theme.of(tester.element(find.byType(SimpleModeHomeScreen)));
     expect(theme.scaffoldBackgroundColor, SimpleModeColors.canvas);
 
     await tester.tap(find.byKey(const Key('simple-mode-exit-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('simple-mode-exit-confirm')));
     await tester.pumpAndSettle();
 
     expect(simpleMode.enabled, isFalse);
@@ -672,6 +760,8 @@ void main() {
     expect(find.byType(SimpleModeHomeScreen), findsOneWidget);
     expect(find.text('Losartan 50mg'), findsOneWidget);
 
+    await tester
+        .ensureVisible(find.byKey(const Key('simple-mode-confirm-button')));
     await tester.tap(find.byKey(const Key('simple-mode-confirm-button')));
     await tester.pumpAndSettle();
 

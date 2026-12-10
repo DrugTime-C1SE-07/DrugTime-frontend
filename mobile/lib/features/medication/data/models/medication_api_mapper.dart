@@ -57,9 +57,9 @@ abstract final class MedicationApiMapper {
       dosePerIntake: (json['quantity_per_dose'] as num).toDouble(),
       // Thuốc đã ngừng không còn lịch mở: tần suất lấy theo doses_per_day.
       frequency: asNeeded ? DoseFrequency.asNeeded : DoseFrequency.forTimeCount(dosesPerDay),
-      // Server cho phép xoá cách uống (null); app không có lựa chọn "chưa đặt" nên hiển thị
-      // là "Không liên quan bữa ăn".
-      timing: timing == null ? IntakeTiming.anytime : _timingFromApi[timing]!,
+      // Retain the fallback for existing screens and distinguish unset timing in Simple Mode.
+      timing: _timingFromApi[timing] ?? IntakeTiming.anytime,
+      hasIntakeTiming: _timingFromApi.containsKey(timing),
       times: [for (final s in parsedSchedules) s.intakeTime],
       schedules: List.unmodifiable(parsedSchedules),
       daysOfWeek: daysOfWeek,

@@ -9,12 +9,14 @@ class SimpleModeNextDose {
   const SimpleModeNextDose({
     required this.dose,
     required this.dosageText,
+    required this.mealText,
     required this.canConfirm,
     this.isPendingSync = false,
   });
 
   final HistoryDose dose;
   final String dosageText;
+  final String mealText;
   final bool canConfirm;
   final bool isPendingSync;
 }
@@ -44,18 +46,32 @@ abstract final class SimpleModeNextDoseSelector {
     chosen ??= pending.where((d) => d.scheduledAt.isAfter(now)).firstOrNull;
     if (chosen == null) return null;
 
-    final pendingSync = isPendingSync?.call(chosen) ?? false;
-    final canConfirm =
-        HomeScheduleController.canConfirm(chosen, now) && !pendingSync;
-    final dosageText = formatDosageText(
+    return describe(
+      chosen,
+      now: now,
       schedule: scheduleOf?.call(chosen.scheduleId),
       medication: medicationOf?.call(chosen),
+      pendingSync: isPendingSync?.call(chosen) ?? false,
     );
+  }
 
+  static SimpleModeNextDose describe(
+    HistoryDose dose, {
+    required DateTime now,
+    LocalMedicationSchedule? schedule,
+    Medication? medication,
+    required bool pendingSync,
+  }) {
     return SimpleModeNextDose(
-      dose: chosen,
-      dosageText: dosageText,
-      canConfirm: canConfirm,
+      dose: dose,
+      dosageText: formatDosageText(schedule: schedule, medication: medication),
+      mealText: switch (medication) {
+        Medication(hasIntakeTiming: true, timing: IntakeTiming.anytime) =>
+          'Không phụ thuộc bữa ăn',
+        Medication(hasIntakeTiming: true, :final timing) => timing.label,
+        _ => 'Chưa có hướng dẫn bữa ăn',
+      },
+      canConfirm: HomeScheduleController.canConfirm(dose, now) && !pendingSync,
       isPendingSync: pendingSync,
     );
   }
@@ -64,23 +80,15 @@ abstract final class SimpleModeNextDoseSelector {
     LocalMedicationSchedule? schedule,
     Medication? medication,
   }) {
-    if (schedule != null) {
-      final base = '${schedule.quantityPerDose} viên';
-      final strength = schedule.strengthText?.trim();
-      return (strength != null && strength.isNotEmpty)
-          ? '$base · $strength'
-          : base;
-    }
-    if (medication != null) {
-      final qty =
-          medication.dosePerIntake == medication.dosePerIntake.roundToDouble()
-              ? medication.dosePerIntake.toInt().toString()
-              : medication.dosePerIntake.toString();
-      final base = '$qty ${medication.unit}';
-      final strength = medication.strength.trim();
-      return strength.isNotEmpty ? '$base · $strength' : base;
-    }
-    return '1 liều';
+    final amount = schedule?.quantityPerDose.trim();
+    final quantity = amount != null && amount.isNotEmpty
+        ? amount
+        : medication?.dosePerIntake
+            .toString()
+            .replaceFirst(RegExp(r'\.0$'), '');
+    if (quantity == null) return 'Chưa có liều lượng';
+    final unit = medication?.unit.trim();
+    return unit == null || unit.isEmpty ? quantity : '$quantity $unit';
   }
 }
 

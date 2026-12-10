@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../simple_mode/presentation/state/simple_mode_controller.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
+import '../../../simple_mode/presentation/screens/simple_interaction_warning_screen.dart';
+import '../../../interaction_check/domain/entities/interaction_check_result.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/notification/notification_preferences.dart';
 import '../../../../core/notification/reminder_scheduler.dart';
@@ -183,9 +188,158 @@ class _MedicationDetailScreenState extends State<MedicationDetailScreen> {
     Navigator.of(context).pop();
   }
 
+  Widget _buildSimpleDetail(Medication med) => Scaffold(
+        backgroundColor: SimpleModeColors.surfaceMuted,
+        appBar: AppBar(
+          backgroundColor: SimpleModeColors.surfaceMuted,
+          leadingWidth: 72,
+          leading: Center(
+              child: IconButton.filledTonal(
+            tooltip: 'Quay lại',
+            onPressed: () => Navigator.maybePop(context),
+            icon: const Icon(LucideIcons.chevronLeft),
+          )),
+          titleSpacing: 0,
+          title: Text(med.name,
+              style: SimpleModeTextStyles.title.copyWith(fontSize: 30)),
+        ),
+        body: SimpleInteractionLookup(
+          builder: (context, snapshot, retry) {
+            final findings = med.isActive
+                ? simpleMedicationFindings(snapshot.data, med)
+                : <InteractionFinding>[];
+            final missing =
+                med.isActive && snapshot.data?.isInsufficientData == true;
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  elevation: 2,
+                  color: SimpleModeColors.surface,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            MedicationAppearanceTile(medication: med, size: 64),
+                            const SizedBox(width: 16),
+                            Expanded(
+                                child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                    simpleMedicationSummary(med,
+                                        includeSchedule: false),
+                                    style: SimpleModeTextStyles.title),
+                                if (med.frequency.isAsNeeded ||
+                                    med.times.isNotEmpty)
+                                  Text(
+                                      med.frequency.isAsNeeded
+                                          ? 'Uống khi cần'
+                                          : 'Giờ uống: ${med.times.map((time) => time.format()).join(', ')}',
+                                      style: SimpleModeTextStyles.body),
+                              ],
+                            )),
+                          ]),
+                          if (med.stockRemaining != null) ...[
+                            const SizedBox(height: 12),
+                            Text('Còn ${med.stockRemaining} ${med.unit}',
+                                style: SimpleModeTextStyles.body),
+                          ],
+                        ]),
+                  ),
+                ),
+                if (findings.isNotEmpty)
+                  Card(
+                    color: SimpleModeColors.cautionBg,
+                    margin: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Row(children: [
+                              Icon(LucideIcons.triangleAlert,
+                                  color: SimpleModeColors.caution),
+                              SizedBox(width: 8),
+                              Expanded(
+                                  child: Text('Cảnh báo tương tác',
+                                      style: SimpleModeTextStyles.heading)),
+                            ]),
+                            const SizedBox(height: 10),
+                            for (final finding in findings)
+                              Text(simpleFindingPair(finding),
+                                  style: SimpleModeTextStyles.body),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: SimpleModeColors.surface,
+                                foregroundColor: SimpleModeColors.brand,
+                                shape: const StadiumBorder(),
+                              ),
+                              onPressed: () => Navigator.of(context)
+                                  .push(MaterialPageRoute<void>(
+                                builder: (_) => SimpleInteractionWarningScreen(
+                                    findings: findings,
+                                    disclaimer: snapshot.data!.disclaimer),
+                              )),
+                              child: const Text('Xem cảnh báo'),
+                            ),
+                          ]),
+                    ),
+                  )
+                else if (med.isActive && snapshot.hasError)
+                  TextButton(
+                      onPressed: retry,
+                      child: const Text('Không tải được tương tác · Thử lại'))
+                else if (missing)
+                  const Text('Chưa đủ dữ liệu để kiểm tra tương tác.',
+                      style: SimpleModeTextStyles.body),
+                const SizedBox(height: 16),
+                FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: SimpleModeColors.brandTint,
+                      foregroundColor: SimpleModeColors.brand,
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: _busy ? null : _openEditScreen,
+                    child: const Text('Sửa thuốc')),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _busy ? null : _toggleStatus,
+                  style: med.isActive
+                      ? ButtonStyle(
+                          shape: const WidgetStatePropertyAll(StadiumBorder()),
+                          backgroundColor: WidgetStateProperty.resolveWith(
+                              (states) => states.contains(WidgetState.pressed)
+                                  ? SimpleModeColors.danger
+                                  : SimpleModeColors.dangerBg),
+                          foregroundColor: WidgetStateProperty.resolveWith(
+                              (states) => states.contains(WidgetState.pressed)
+                                  ? Colors.white
+                                  : SimpleModeColors.danger),
+                        )
+                      : null,
+                  child: Text(med.isActive ? 'Ngừng thuốc' : 'Dùng lại'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final med = _medication;
+    if (SimpleModeScope.maybeOf(context)?.enabled == true) {
+      return _buildSimpleDetail(med);
+    }
     final active = med.isActive;
     final dosageFormText = _dosageForm ?? 'Chưa có thông tin';
     final showLowStockPrefs = NotificationPreferencesScope.maybeOf(context)

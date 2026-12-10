@@ -10,6 +10,7 @@ import 'package:drugtime_mobile/features/profile/presentation/state/email_change
 import 'package:drugtime_mobile/features/profile/presentation/state/profile_controller.dart';
 import 'package:drugtime_mobile/features/profile/domain/entities/profile_failure.dart';
 import 'package:drugtime_mobile/features/profile/presentation/widgets/profile_notices.dart';
+import 'package:drugtime_mobile/features/simple_mode/presentation/state/simple_mode_controller.dart';
 import 'package:drugtime_mobile/features/consent/data/repositories/in_memory_consent_repository.dart';
 import 'package:drugtime_mobile/features/consent/presentation/state/consent_controller.dart';
 import 'package:drugtime_mobile/features/family_link/data/repositories/in_memory_caregiver_repository.dart';
@@ -22,6 +23,92 @@ import 'profile_test_helpers.dart';
 import 'profile_widget_helpers.dart';
 
 void main() {
+  testWidgets('simple personal profile keeps fields and picker text at 18',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final profile = ProfileController(FakeProfileRepository());
+    final mode = SimpleModeController();
+    final emailChange = EmailChangeController(_NoopEmailChangeRepository());
+    await mode.setEnabled(true);
+    addTearDown(profile.dispose);
+    addTearDown(mode.dispose);
+    addTearDown(emailChange.dispose);
+    await tester.pumpWidget(SimpleModeScope(
+      controller: mode,
+      child: EmailChangeScope(
+        controller: emailChange,
+        child: profileApp(profile, const PersonalProfileScreen(), textScale: 2),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    for (final label in [
+      'Họ và tên',
+      'Ngày sinh',
+      'Giới tính',
+      'Số điện thoại',
+      'Email'
+    ]) {
+      expect(tester.widget<Text>(find.text(label)).style!.fontSize,
+          greaterThanOrEqualTo(18));
+    }
+    expect(tester.widget<Text>(find.text('Lưu thay đổi')).style!.fontSize, 18);
+    expect(
+        tester
+            .widget<EditableText>(find.descendant(
+                of: find.byKey(const Key('profile-name')),
+                matching: find.byType(EditableText)))
+            .style
+            .fontSize,
+        18);
+    final dob = find.descendant(
+      of: find.byType(FormField<DateTime>),
+      matching: find.byType(InkWell),
+    );
+    final gender = find.byType(DropdownButton<String>);
+    final dobField =
+        find.descendant(of: dob, matching: find.byType(InputDecorator));
+    final genderField =
+        find.descendant(of: gender, matching: find.byType(InputDecorator));
+    expect(tester.getTopLeft(find.text('Ngày sinh')).dy,
+        tester.getTopLeft(find.text('Giới tính')).dy);
+    expect(tester.getTopLeft(dobField).dy, tester.getTopLeft(genderField).dy);
+    final email = find.byKey(const Key('profile-email'));
+    final emailAction = find.byKey(const Key('change-email-button'));
+    expect(tester.widget(emailAction), isA<OutlinedButton>());
+    expect(tester.getTopRight(emailAction).dy,
+        greaterThan(tester.getBottomRight(email).dy));
+    expect(tester.getTopRight(emailAction).dx, tester.getBottomRight(email).dx);
+    await tester.ensureVisible(dob);
+    await tester.pumpAndSettle();
+    await tester.tap(dob);
+    await tester.pumpAndSettle();
+    final picker = find.byType(DatePickerDialog);
+    expect(picker, findsOneWidget);
+    final pickerTheme = Theme.of(tester.element(picker)).datePickerTheme;
+    expect(pickerTheme.dayStyle!.fontSize, 18);
+    expect(pickerTheme.yearStyle!.fontSize, 18);
+    Navigator.of(tester.element(picker)).pop();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(gender);
+    await tester.pumpAndSettle();
+    await tester.tap(gender);
+    await tester.pumpAndSettle();
+    final other = find.text('Khác').hitTestable();
+    expect(tester.widget<Text>(other).style!.fontSize, 18);
+    await tester.tap(other);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Đổi ảnh đại diện'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đổi ảnh đại diện'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text('Chọn ảnh đại diện')).style!.fontSize,
+        greaterThanOrEqualTo(18));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
       'form validates name, keeps draft on error and shows success only after ACK',
       (tester) async {
@@ -252,20 +339,22 @@ void main() {
 
 class _NoopEmailChangeRepository implements EmailChangeRepository {
   @override
-  Future<EmailChangeChallenge> start(String newEmail) =>
-      Future.error(const EmailChangeFailure(EmailChangeFailureKind.unsupported));
+  Future<EmailChangeChallenge> start(String newEmail) => Future.error(
+      const EmailChangeFailure(EmailChangeFailureKind.unsupported));
 
   @override
   Future<EmailChangeChallenge> verifyCurrent({
     required String challengeId,
     required String otp,
   }) =>
-      Future.error(const EmailChangeFailure(EmailChangeFailureKind.unsupported));
+      Future.error(
+          const EmailChangeFailure(EmailChangeFailureKind.unsupported));
 
   @override
   Future<void> confirm({
     required String challengeId,
     required String otp,
   }) =>
-      Future.error(const EmailChangeFailure(EmailChangeFailureKind.unsupported));
+      Future.error(
+          const EmailChangeFailure(EmailChangeFailureKind.unsupported));
 }

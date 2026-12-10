@@ -227,7 +227,7 @@ void main() {
       expect(next, isNotNull);
       expect(next!.dose.scheduleId, 2);
       expect(next.canConfirm, isTrue);
-      expect(next.dosageText, '2 viên · 500mg');
+      expect(next.dosageText, '2');
 
       const med = Medication(
         id: '3',
@@ -242,9 +242,31 @@ void main() {
       );
       expect(
         SimpleModeNextDoseSelector.formatDosageText(medication: med),
-        '0.5 viên · 50mg',
+        '0.5 viên',
       );
-      expect(SimpleModeNextDoseSelector.formatDosageText(), '1 liều');
+      expect(
+          SimpleModeNextDoseSelector.formatDosageText(), 'Chưa có liều lượng');
+      for (final (timing, expected) in [
+        (IntakeTiming.beforeMeal, 'Trước ăn'),
+        (IntakeTiming.afterMeal, 'Sau ăn'),
+        (IntakeTiming.anytime, 'Không phụ thuộc bữa ăn'),
+      ]) {
+        final card = SimpleModeNextDoseSelector.describe(
+          next.dose,
+          now: now,
+          medication: med.copyWith(timing: timing),
+          pendingSync: true,
+        );
+        expect(card.mealText, expected);
+        expect(card.canConfirm, isFalse);
+      }
+      final unspecified = SimpleModeNextDoseSelector.describe(
+        next.dose,
+        now: now,
+        medication: med.copyWith(hasIntakeTiming: false),
+        pendingSync: false,
+      );
+      expect(unspecified.mealText, 'Chưa có hướng dẫn bữa ăn');
     });
 
     test('TC-SM-06: offline loader projects active schedules excluding logged',
