@@ -144,4 +144,65 @@ void main() {
           _authError(AuthErrorKind.network));
     });
   });
+
+  group('phiên mobile (adhoc-20261209-jwt-session-revocation)', () {
+    test('verifyMobileOtp gửi device_id khi có', () async {
+      late http.Request sent;
+      final service = _service((request) async {
+        sent = request;
+        return _json({'user_id': 'u-1'}, 200);
+      });
+
+      await service.verifyMobileOtp(
+          email: 'lan@example.com', token: '123456', deviceId: 'dev-1');
+
+      expect(jsonDecode(sent.body),
+          {'email': 'lan@example.com', 'token': '123456', 'device_id': 'dev-1'});
+    });
+
+    test('refreshMobileSession gửi refresh_token, không có bearer', () async {
+      late http.Request sent;
+      final service = _service((request) async {
+        sent = request;
+        return _json({'user_id': 'u-1', 'session': {}}, 200);
+      });
+
+      final body = await service.refreshMobileSession('sid.secret');
+
+      expect(sent.url.path, '/auth/mobile/session/refresh');
+      expect(jsonDecode(sent.body), {'refresh_token': 'sid.secret'});
+      expect(sent.headers.containsKey('Authorization'), isFalse);
+      expect(body['user_id'], 'u-1');
+    });
+
+    test('refreshMobileSession 401 → invalidCredentials; 503 → unavailable',
+        () async {
+      await expectLater(
+          _service((_) async => _json({'detail': 'x'}, 401))
+              .refreshMobileSession('t'),
+          _authError(AuthErrorKind.invalidCredentials, code: 'x'));
+      await expectLater(
+          _service((_) async => _json({'detail': 'x'}, 503))
+              .refreshMobileSession('t'),
+          _authError(AuthErrorKind.unavailable, code: 'x'));
+    });
+
+    for (final (path, call) in [
+      ('/auth/logout', (AuthApiService s) => s.logout('app-token')),
+      ('/auth/logout-all', (AuthApiService s) => s.logoutAll('app-token')),
+    ]) {
+      test('$path gửi bearer, không body, nhận 204', () async {
+        late http.Request sent;
+        await call(_service((request) async {
+          sent = request;
+          return http.Response('', 204);
+        }));
+
+        expect(sent.url.path, path);
+        expect(sent.headers['Authorization'], 'Bearer app-token');
+        expect(sent.headers.containsKey('Content-Type'), isFalse);
+        expect(sent.body, isEmpty);
+      });
+    }
+  });
 }

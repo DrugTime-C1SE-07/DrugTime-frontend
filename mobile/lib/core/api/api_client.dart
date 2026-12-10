@@ -14,6 +14,11 @@ typedef UnauthorizedHandler = Future<void> Function();
 /// Gọi khi API trả 403 với `detail == "account_pending_deletion"`: kích hoạt gate kiểm tra lại.
 typedef AccountPendingDeletionHandler = void Function();
 
+/// Lấy access token mới sau khi [failedAccessToken] bị 401; `null` khi phiên đã chết.
+/// Lỗi mạng/5xx: ném lỗi (thành [ApiException] tạm thời), không đăng xuất.
+typedef SessionRefreshHandler = Future<String?> Function(
+    String failedAccessToken);
+
 class ApiClient {
   ApiClient({
     required Uri baseUrl,
@@ -21,18 +26,21 @@ class ApiClient {
     AuthTokenProvider? authTokenProvider,
     UnauthorizedHandler? onUnauthorized,
     AccountPendingDeletionHandler? onAccountPendingDeletion,
+    SessionRefreshHandler? sessionRefresher,
     this.timeout = const Duration(seconds: 20),
   })  : _baseUrl = baseUrl,
         _httpClient = httpClient ?? http.Client(),
         _authTokenProvider = authTokenProvider,
         _onUnauthorized = onUnauthorized,
-        _onAccountPendingDeletion = onAccountPendingDeletion;
+        _onAccountPendingDeletion = onAccountPendingDeletion,
+        _sessionRefresher = sessionRefresher;
 
   final Uri _baseUrl;
   final http.Client _httpClient;
   final AuthTokenProvider? _authTokenProvider;
   final UnauthorizedHandler? _onUnauthorized;
   final AccountPendingDeletionHandler? _onAccountPendingDeletion;
+  final SessionRefreshHandler? _sessionRefresher;
   final Duration timeout;
 
   Future<Object?> getJson(String path, {Map<String, String>? query}) =>
@@ -110,19 +118,21 @@ class ApiClient {
       uri = uri.replace(queryParameters: {...uri.queryParameters, ...query});
     }
 
-    final request = http.Request(method, uri);
     try {
-      final token = sessionToken ?? await _authTokenProvider?.call();
-      if (token != null && token.isNotEmpty) {
-        request.headers['Authorization'] = 'Bearer $token';
+      var token = sessionToken ?? await _authTokenProvider?.call();
+      var response = await _sendOnce(method, uri, token, body, hasBody);
+      // Token truyền tay (sessionToken) không được refresh: nó thuộc về phiên đã chụp.
+      if (response.statusCode == 401 &&
+          sessionToken == null &&
+          _sessionRefresher != null &&
+          token != null &&
+          token.isNotEmpty) {
+        final fresh = await _refresh(token);
+        if (fresh != null) {
+          token = fresh;
+          response = await _sendOnce(method, uri, token, body, hasBody);
+        }
       }
-      if (hasBody) {
-        request.headers['Content-Type'] = 'application/json';
-        request.body = jsonEncode(body);
-      }
-      final response = await http.Response.fromStream(
-        await _httpClient.send(request).timeout(timeout),
-      ).timeout(timeout);
 
       if (response.statusCode == 401) {
         // A response for an old session must not sign out the new account.
@@ -168,6 +178,32 @@ class ApiClient {
           isTransient: true);
     } on http.ClientException catch (error) {
       throw ApiException(error.message, isTransient: true);
+    }
+  }
+
+  Future<http.Response> _sendOnce(String method, Uri uri, String? token,
+      Object? body, bool hasBody) async {
+    // http.Request chỉ gửi được một lần; lần gửi lại cần request mới.
+    final request = http.Request(method, uri);
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    if (hasBody) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    return http.Response.fromStream(
+      await _httpClient.send(request).timeout(timeout),
+    ).timeout(timeout);
+  }
+
+  Future<String?> _refresh(String failedToken) async {
+    try {
+      return await _sessionRefresher!(failedToken);
+    } on ApiException {
+      rethrow;
+    } on Exception {
+      throw const ApiException('Session refresh failed', isTransient: true);
     }
   }
 

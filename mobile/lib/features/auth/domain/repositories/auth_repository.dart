@@ -7,6 +7,7 @@ abstract interface class AuthRepository {
   Future<void> requestOtp({String? phone, String? email});
 
   /// Xác thực mã OTP, lưu và trả về phiên đăng nhập [AuthSession].
+  /// Máy còn dữ liệu chưa đồng bộ của tài khoản khác: ném [WrongAccountException], không lưu phiên.
   Future<AuthSession> verifyOtp({
     String? phone,
     String? email,
@@ -20,9 +21,22 @@ abstract interface class AuthRepository {
     required String gender,
   });
 
-  /// Phiên đang lưu nếu còn hạn; phiên hết hạn bị xóa và trả về null.
+  /// Phiên đang lưu nếu chưa hết hạn refresh; phiên hết hạn bị xóa và trả về null.
   Future<AuthSession?> getCurrentSession();
 
-  /// Đăng xuất và xóa phiên đã lưu.
+  /// Lấy access token mới sau khi [failedAccessToken] bị 401. `null`: phiên đã chết.
+  /// Lỗi mạng/5xx: ném lỗi, phiên giữ nguyên.
+  Future<AuthSession?> refreshSession(String? failedAccessToken);
+
+  /// Đăng xuất: thu hồi phiên trên server (lỗi mạng/5xx bỏ qua) rồi xóa phiên đã lưu.
   Future<void> signOut();
+
+  /// Phiên đã chết: chỉ xóa phiên cục bộ, không gọi server. [pendingOwnerUserId] khác null:
+  /// máy còn liều chưa đồng bộ, chỉ tài khoản này được đăng nhập lại (QD-06).
+  Future<void> clearExpiredSession({String? pendingOwnerUserId});
+}
+
+/// Đăng nhập tài khoản khác trong khi máy còn liều chưa đồng bộ của tài khoản trước.
+class WrongAccountException implements Exception {
+  const WrongAccountException();
 }

@@ -53,6 +53,38 @@ AuthSession tokenSession(String user) => AuthSession(
     profileComplete: true);
 
 void main() {
+  test('does not skip when only access token expired (refresh still valid)',
+      () async {
+    final messaging = Messaging(), store = TokenStore();
+    final bearers = <String?>[];
+    final c = DeviceTokenCoordinator(
+        messaging: messaging,
+        store: store,
+        clearHealth: () {},
+        clearNotifications: () async {},
+        clientForSession: (session) => ApiClient(
+            baseUrl: Uri.parse('http://localhost'),
+            authTokenProvider: () async => session.accessToken,
+            sessionRefresher: (_) async => 'fresh-bearer',
+            httpClient: MockClient((r) async {
+              bearers.add(r.headers['Authorization']);
+              return r.headers['Authorization'] == 'Bearer fresh-bearer'
+                  ? http.Response('', 204)
+                  : http.Response('{"detail":"x"}', 401);
+            })));
+    await c.activate(AuthSession(
+        userId: 'A',
+        accessToken: 'expired-bearer',
+        expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
+        refreshToken: 'r',
+        refreshExpiresAt: DateTime.now().add(const Duration(days: 14)),
+        profileComplete: true));
+    expect(bearers, ['Bearer expired-bearer', 'Bearer fresh-bearer']);
+    expect(store.record?.owner, 'A');
+    expect(store.record?.cleanup, isFalse);
+    await c.dispose();
+    await messaging.refresh.close();
+  });
   test(
       'refresh sends previous token atomically; late old-installation event cannot register for B',
       () async {

@@ -69,8 +69,14 @@ class _PreviewAuthRepository implements AuthRepository {
           required String gender}) async =>
       _session ??= _newSession();
   @override
+  Future<AuthSession?> refreshSession(String? failedAccessToken) async =>
+      _session;
+  @override
   Future<void> signOut() async {
     _session = null;
     onLogout?.call();
   }
+
+  @override
+  Future<void> clearExpiredSession({String? pendingOwnerUserId}) => signOut();
 }

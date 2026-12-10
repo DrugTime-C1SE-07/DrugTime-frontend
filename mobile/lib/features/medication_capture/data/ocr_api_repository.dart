@@ -7,17 +7,11 @@ class RemoteOcrMatchingRepository implements OcrMatchingRepository {
   const RemoteOcrMatchingRepository(this._api);
   final ApiClient _api;
   @override
-  Future<OcrMatchResult> match(String text,
-      {required String sessionToken, int limit = 5}) async {
+  Future<OcrMatchResult> match(String text, {int limit = 5}) async {
     validateOcrText(text, limit);
-    if (sessionToken.isEmpty) {
-      throw const OcrFailure(OcrFailureKind.unauthorized);
-    }
     try {
       final value = await _api.postJson('/catalog/medications/match',
-          body: {'text': text, 'limit': limit},
-          sessionToken: sessionToken,
-          expectedStatus: 200);
+          body: {'text': text, 'limit': limit}, expectedStatus: 200);
       return OcrMatchResult.fromJson(value, limit: limit);
     } on OcrFailure {
       rethrow;
@@ -39,7 +33,6 @@ class RemoteOcrMatchingRepository implements OcrMatchingRepository {
 class UnavailableOcrMatchingRepository implements OcrMatchingRepository {
   const UnavailableOcrMatchingRepository();
   @override
-  Future<OcrMatchResult> match(String text,
-          {required String sessionToken, int limit = 5}) async =>
+  Future<OcrMatchResult> match(String text, {int limit = 5}) async =>
       throw const OcrFailure(OcrFailureKind.unavailable);
 }

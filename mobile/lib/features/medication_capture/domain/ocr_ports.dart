@@ -8,6 +8,6 @@ abstract interface class OcrTextReader {
 }
 
 abstract interface class OcrMatchingRepository {
-  Future<OcrMatchResult> match(String text,
-      {required String sessionToken, int limit = 5});
+  /// Gửi bằng phiên đang đăng nhập (token lấy và refresh ở [ApiClient]).
+  Future<OcrMatchResult> match(String text, {int limit = 5});
 }

@@ -3,6 +3,7 @@ import 'package:drugtime_mobile/core/storage/local_db/local_medication_store.dar
 import 'package:drugtime_mobile/core/storage/local_db/local_models.dart';
 import 'package:drugtime_mobile/core/sync/background_sync.dart';
 import 'package:drugtime_mobile/core/sync/sync_engine.dart';
+import 'package:drugtime_mobile/features/auth/data/sources/auth_api_exception.dart';
 import 'package:drugtime_mobile/features/auth/data/sources/auth_session_store.dart';
 import 'package:drugtime_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,11 @@ AuthSession _session({DateTime? expiresAt}) => AuthSession(
       userId: 'patient-1',
       accessToken: 'token-1',
       expiresAt: expiresAt ?? _now.add(const Duration(days: 1)),
+      refreshToken: 'refresh-1',
+      // SessionRefresher đọc giờ thật: hạn refresh phải còn so với DateTime.now().
+      refreshExpiresAt:
+          expiresAt ?? DateTime.now().add(const Duration(days: 14)),
+      sessionKey: 'key-1',
     );
 
 void main() {
@@ -71,6 +77,47 @@ void main() {
     expect(harness.disposed, isTrue);
   });
 
+  test('401 → refresh qua store, gửi lại bằng token mới, lưu phiên mới', () async {
+    final harness = _Harness(status: 401)..refreshStatus = 200;
+    final store = MemoryAuthSessionStore(_session());
+
+    final drained = await runBackgroundSync(
+      sessionStore: store,
+      buildClient: harness.client,
+      buildEngine: harness.engine,
+      now: () => _now,
+    );
+
+    expect(drained, isTrue);
+    expect(harness.refreshCalls, ['refresh-1']);
+    expect(harness.requests.map((r) => r.headers['Authorization']),
+        ['Bearer token-1', 'Bearer token-2', 'Bearer token-2']);
+    expect(store.session?.refreshToken, 'refresh-2');
+    expect(store.session?.sessionKey, 'key-1');
+  });
+
+  test('access token expired but refresh still valid → still syncs', () async {
+    var built = 0;
+    final store = MemoryAuthSessionStore(AuthSession(
+      userId: 'patient-1',
+      accessToken: 'token-1',
+      expiresAt: _now.subtract(const Duration(minutes: 1)),
+      refreshToken: 'refresh-1',
+      refreshExpiresAt: _now.add(const Duration(days: 3)),
+    ));
+
+    await runBackgroundSync(
+      sessionStore: store,
+      buildClient: (_) {
+        built++;
+        throw StateError('built');
+      },
+      now: () => _now,
+    ).catchError((Object _) => false);
+
+    expect(built, 1);
+  });
+
   test('401 stops without checkpoint and keeps the session', () async {
     final harness = _Harness(status: 401);
     final store = MemoryAuthSessionStore(_session());
@@ -96,12 +143,37 @@ class _Harness {
   final requests = <http.Request>[];
   bool disposed = false;
 
-  ApiClient client(String token) => ApiClient(
-        baseUrl: Uri.parse('https://api.example.test/'),
-        authTokenProvider: () async => token,
+  /// Lần refresh đã gọi; [refreshStatus] 200 cấp `token-2`.
+  final refreshCalls = <String>[];
+  int refreshStatus = 401;
+
+  ApiClient client(AuthSessionStore store) => backgroundApiClient(
+        store,
+        Uri.parse('https://api.example.test/'),
+        (refreshToken) async {
+          refreshCalls.add(refreshToken);
+          if (refreshStatus != 200) {
+            throw AuthApiException.fromStatus(refreshStatus);
+          }
+          return {
+            'user_id': 'patient-1',
+            'session': {
+              'access_token': 'token-2',
+              'expires_at': _now.add(const Duration(days: 1)).toIso8601String(),
+              'refresh_token': 'refresh-2',
+              'refresh_expires_at': DateTime.now()
+                  .add(const Duration(days: 14))
+                  .toIso8601String(),
+            },
+            'profile_complete': true,
+          };
+        },
         httpClient: MockClient((request) async {
           requests.add(request);
-          if (status != 200) return http.Response('{"detail":"x"}', status);
+          final bearer = request.headers['Authorization'];
+          if (status != 200 && bearer != 'Bearer token-2') {
+            return http.Response('{"detail":"x"}', status);
+          }
           if (request.url.path == '/doses/batch') {
             return http.Response(
               '{"items":[{"client_uuid":"dose-1","result":"synced",'

@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:drugtime_mobile/core/api/api_client.dart';
 import 'package:drugtime_mobile/core/api/api_exception.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   late HttpServer server;
@@ -402,5 +404,98 @@ void main() {
     responseGate!.complete();
     await assertion;
     expect(triggered, 0);
+  });
+
+  group('refresh access token (adhoc-20261209-jwt-session-revocation)', () {
+    late List<String?> bearers;
+    late String token;
+    late int unauthorized;
+    late List<String> refreshed;
+
+    ApiClient client({
+      required Future<String?> Function(String failed) refresh,
+      Set<String> valid = const {'fresh'},
+      int okStatus = 200,
+    }) =>
+        ApiClient(
+          baseUrl: Uri.parse('https://api.test/'),
+          authTokenProvider: () async => token,
+          onUnauthorized: () async => unauthorized++,
+          sessionRefresher: (failed) async {
+            refreshed.add(failed);
+            final next = await refresh(failed);
+            if (next != null) token = next;
+            return next;
+          },
+          httpClient: MockClient((r) async {
+            final bearer = r.headers['Authorization'];
+            bearers.add(bearer);
+            return valid.contains(bearer?.replaceFirst('Bearer ', ''))
+                ? http.Response('{"ok":true}', okStatus)
+                : http.Response('{"detail":"x"}', 401);
+          }),
+        );
+
+    setUp(() {
+      bearers = [];
+      token = 'stale';
+      unauthorized = 0;
+      refreshed = [];
+    });
+
+    test('401 → refresh một lần → gửi lại một lần với token mới', () async {
+      final c = client(refresh: (_) async => 'fresh');
+      expect(await c.postJson('/x', body: {'a': 1}), {'ok': true});
+      expect(bearers, ['Bearer stale', 'Bearer fresh']);
+      expect(refreshed, ['stale']);
+      expect(unauthorized, 0);
+    });
+
+    test('refresh trả null (phiên chết) → onUnauthorized, không gửi lại',
+        () async {
+      final c = client(refresh: (_) async => null);
+      await expectLater(c.getJson('/x'),
+          throwsA(isA<ApiException>().having((e) => e.statusCode, 's', 401)));
+      expect(bearers, ['Bearer stale']);
+      expect(unauthorized, 1);
+    });
+
+    test('request gửi lại vẫn 401 → onUnauthorized, không refresh lần hai',
+        () async {
+      final c = client(refresh: (_) async => 'fresh', valid: const {});
+      await expectLater(c.getJson('/x'), throwsA(isA<ApiException>()));
+      expect(bearers, ['Bearer stale', 'Bearer fresh']);
+      expect(refreshed, hasLength(1));
+      expect(unauthorized, 1);
+    });
+
+    test('lỗi mạng khi refresh → ApiException tạm thời, không đăng xuất',
+        () async {
+      final c = client(refresh: (_) async => throw Exception('offline'));
+      await expectLater(
+          c.getJson('/x'),
+          throwsA(isA<ApiException>()
+              .having((e) => e.isTransient, 'transient', isTrue)));
+      expect(unauthorized, 0);
+    });
+
+    test('token truyền tay (sessionToken) không refresh', () async {
+      final c = client(refresh: (_) async => 'fresh');
+      await expectLater(
+          c.postJson('/x', body: {}, sessionToken: 'pinned'),
+          throwsA(isA<ApiException>()));
+      expect(refreshed, isEmpty);
+      expect(bearers, ['Bearer pinned']);
+    });
+
+    test('phiên đã đổi trong lúc refresh (null) → không đăng xuất phiên mới',
+        () async {
+      final c = client(refresh: (_) async {
+        token = 'other-account';
+        return null;
+      });
+      await expectLater(c.getJson('/x'), throwsA(isA<ApiException>()));
+      expect(unauthorized, 0);
+    });
   });
 }

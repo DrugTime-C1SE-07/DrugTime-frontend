@@ -28,7 +28,6 @@ class FakeMatcher implements OcrMatchingRepository {
   int calls = 0;
   bool fail = false;
   OcrFailureKind? failureKind;
-  String? token;
   Completer<OcrMatchResult>? pending;
   OcrMatchResult result = OcrMatchResult(
       status: OcrMatchStatus.matched,
@@ -46,10 +45,8 @@ class FakeMatcher implements OcrMatchingRepository {
       suggestedQuery: null,
       reasons: []);
   @override
-  Future<OcrMatchResult> match(String text,
-      {required String sessionToken, int limit = 5}) async {
+  Future<OcrMatchResult> match(String text, {int limit = 5}) async {
     calls++;
-    token = sessionToken;
     if (failureKind != null) throw OcrFailure(failureKind!);
     if (fail) throw const OcrFailure(OcrFailureKind.network);
     return pending == null ? result : await pending!.future;
@@ -78,7 +75,7 @@ PreparedMedicationImage testLease(
         release: release ?? () async {});
 
 void main() {
-  test('one run, original OCR reused for matching retry, pinned token',
+  test('one run, original OCR reused for matching retry, same session',
       () async {
     final reader = FakeReader(), matcher = FakeMatcher()..fail = true;
     final services = testServices(reader: reader, matcher: matcher);
@@ -90,7 +87,21 @@ void main() {
     await controller.start();
     expect(reader.calls, 1);
     expect(matcher.calls, 2);
-    expect(matcher.token, 'A');
+    expect(controller.stage, OcrStage.result);
+    await controller.close();
+    controller.dispose();
+    services.dispose();
+  });
+  test('refresh does not invalidate ocr session', () async {
+    final reader = FakeReader(), matcher = FakeMatcher();
+    final services = testServices(reader: reader, matcher: matcher);
+    await services.bindSession('key-1');
+    final controller = OcrController(image: testLease(), services: services);
+    await controller.start();
+    final epoch = services.epoch;
+    // Access token refresh giữ sessionKey → bind lại cùng khóa.
+    await services.bindSession('key-1');
+    expect(services.epoch, epoch);
     expect(controller.stage, OcrStage.result);
     await controller.close();
     controller.dispose();
