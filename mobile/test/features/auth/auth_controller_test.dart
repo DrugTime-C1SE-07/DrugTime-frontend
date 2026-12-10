@@ -2,6 +2,7 @@ import 'package:drugtime_mobile/features/auth/data/repositories/in_memory_auth_r
 import 'package:drugtime_mobile/features/auth/data/sources/auth_api_exception.dart';
 import 'package:drugtime_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:drugtime_mobile/features/auth/domain/entities/login_method.dart';
+import 'package:drugtime_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:drugtime_mobile/features/auth/presentation/state/auth_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -335,4 +336,158 @@ void main() {
       expect(controller.termsAccepted, isFalse);
     });
   });
+
+  group('phiên refresh (adhoc-20261209-jwt-session-revocation)', () {
+    AuthSession keyed(String access, {String key = 'key-1', Duration? left}) =>
+        AuthSession(
+          userId: 'u-1',
+          accessToken: access,
+          expiresAt: DateTime.now().add(const Duration(minutes: 15)),
+          refreshToken: 'r',
+          refreshExpiresAt: DateTime.now().add(left ?? const Duration(days: 14)),
+          sessionKey: key,
+          profileComplete: true,
+        );
+
+    Future<(AuthController, _RefreshingRepository)> signedIn(
+        {AuthSession? fresh}) async {
+      final repo = _RefreshingRepository(keyed('a-1'), fresh);
+      final c = AuthController(repo);
+      await c.initSession();
+      return (c, repo);
+    }
+
+    test('QD-05: còn liều chưa đồng bộ → signOut ném UnsyncedDataException, giữ phiên',
+        () async {
+      final (c, repo) = await signedIn();
+      c.hasUnsyncedDoses = () async => true;
+      var cleaned = 0;
+      c.beforeSignOut = (_) async => cleaned++;
+
+      await expectLater(c.signOut(), throwsA(isA<UnsyncedDataException>()));
+
+      expect(c.isAuthenticated, isTrue);
+      expect(repo.signOutCalls, 0);
+      expect(cleaned, 0);
+      expect(c.isSigningOut, isFalse);
+    });
+
+    test('không còn liều chờ → signOut gọi repository (thu hồi server)', () async {
+      final (c, repo) = await signedIn();
+      c.hasUnsyncedDoses = () async => false;
+
+      await c.signOut();
+
+      expect(c.isAuthenticated, isFalse);
+      expect(repo.signOutCalls, 1);
+    });
+
+    test('QD-06: phiên chết khi còn liều → ghi chủ dữ liệu, không gọi signOut server',
+        () async {
+      final (c, repo) = await signedIn();
+      c.hasUnsyncedDoses = () async => true;
+
+      await c.handleUnauthorized();
+
+      expect(c.isAuthenticated, isFalse);
+      expect(repo.pendingOwnerUserId, 'u-1');
+      expect(repo.signOutCalls, 0);
+    });
+
+    test('phiên chết khi không còn liều → không ghi chủ dữ liệu', () async {
+      final (c, repo) = await signedIn();
+      c.hasUnsyncedDoses = () async => false;
+
+      await c.handleUnauthorized();
+
+      expect(repo.pendingOwnerUserId, isNull);
+    });
+
+    test('đăng nhập tài khoản khác khi còn dữ liệu → báo đúng tài khoản', () async {
+      final c = AuthController(
+          _FailingRepository(const WrongAccountException()))
+        ..setMethod(LoginMethod.email);
+
+      final ok = await c.verifyOtp(token: '123456');
+
+      expect(ok, isFalse);
+      expect(c.isAuthenticated, isFalse);
+      expect(c.errorMessage,
+          'Vui lòng đăng nhập đúng tài khoản trước đó để đồng bộ dữ liệu');
+    });
+
+    test('refreshAccessToken cập nhật phiên trong RAM, giữ sessionKey', () async {
+      final (c, _) = await signedIn(fresh: keyed('a-2'));
+
+      expect(await c.refreshAccessToken('a-1'), 'a-2');
+      expect(c.currentSession?.accessToken, 'a-2');
+      expect(c.currentSession?.sessionKey, 'key-1');
+    });
+
+    test('cleanup trong signOut (access hết hạn) vẫn refresh được → đăng xuất xong',
+        () async {
+      final (c, _) = await signedIn(fresh: keyed('a-2'));
+      String? cleanupToken;
+      c.beforeSignOut = (_) async {
+        cleanupToken = await c.refreshAccessToken('a-1');
+      };
+
+      await c.signOut();
+
+      expect(cleanupToken, 'a-2');
+      expect(c.isAuthenticated, isFalse);
+    });
+
+    test('refresh trả phiên khác sessionKey hoặc null → không thay phiên', () async {
+      final (c, _) = await signedIn(fresh: keyed('a-2', key: 'other'));
+      expect(await c.refreshAccessToken('a-1'), isNull);
+      expect(c.currentSession?.accessToken, 'a-1');
+
+      final (dead, _) = await signedIn();
+      expect(await dead.refreshAccessToken('a-1'), isNull);
+      expect(dead.isAuthenticated, isTrue);
+    });
+
+    test('checkSessionExpiry: store còn hạn (đã trượt) → giữ đăng nhập', () async {
+      final (c, repo) = await signedIn();
+      repo.stored = keyed('a-9', left: const Duration(days: 30));
+
+      await c.checkSessionExpiry();
+
+      expect(c.isAuthenticated, isTrue);
+      expect(c.currentSession?.accessToken, 'a-9');
+    });
+
+    test('checkSessionExpiry: store đã hết hạn → đăng xuất', () async {
+      final (c, repo) = await signedIn();
+      repo.stored = null;
+
+      await c.checkSessionExpiry();
+
+      expect(c.isAuthenticated, isFalse);
+    });
+  });
+}
+
+/// Phiên đăng nhập sẵn; [refreshSession] trả [fresh]; [stored] mô phỏng phiên đã lưu.
+class _RefreshingRepository extends InMemoryAuthRepository {
+  _RefreshingRepository(AuthSession initial, this.fresh)
+      : stored = initial,
+        super(initialSession: initial, simulatedDelay: Duration.zero);
+
+  final AuthSession? fresh;
+  AuthSession? stored;
+  bool _loaded = false;
+
+  @override
+  Future<AuthSession?> getCurrentSession() async {
+    if (!_loaded) {
+      _loaded = true;
+      return super.getCurrentSession();
+    }
+    return stored;
+  }
+
+  @override
+  Future<AuthSession?> refreshSession(String? failedAccessToken) async => fresh;
 }

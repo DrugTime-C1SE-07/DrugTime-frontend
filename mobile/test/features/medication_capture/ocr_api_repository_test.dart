@@ -15,21 +15,40 @@ void main() {
     'reasons': []
   };
   test(
-      'sends only original text/limit and pinned bearer; no-match200 is success',
+      'sends only original text/limit with the current session bearer; '
+      'no-match200 is success',
       () async {
     const text = 'PANADOL\r\n500mg\n😀';
     final repo = RemoteOcrMatchingRepository(ApiClient(
         baseUrl: Uri.parse('https://test.invalid'),
-        authTokenProvider: () async => 'new-session',
+        authTokenProvider: () async => 'current-session',
         httpClient: MockClient((r) async {
           expect(r.method, 'POST');
           expect(r.url.path, '/catalog/medications/match');
-          expect(r.headers['Authorization'], 'Bearer old-session');
+          expect(r.headers['Authorization'], 'Bearer current-session');
           expect(jsonDecode(r.body), {'text': text, 'limit': 5});
           return http.Response(jsonEncode(noMatch), 200);
         })));
-    expect((await repo.match(text, sessionToken: 'old-session')).status,
-        OcrMatchStatus.noMatch);
+    expect((await repo.match(text)).status, OcrMatchStatus.noMatch);
+  });
+  test('match sends no explicit session token; 401 goes through refresh',
+      () async {
+    final bearers = <String?>[];
+    var unauthorized = 0;
+    final repo = RemoteOcrMatchingRepository(ApiClient(
+        baseUrl: Uri.parse('https://test.invalid'),
+        authTokenProvider: () async => 'expired',
+        sessionRefresher: (failed) async => failed == 'expired' ? 'fresh' : null,
+        onUnauthorized: () async => unauthorized++,
+        httpClient: MockClient((r) async {
+          bearers.add(r.headers['Authorization']);
+          return r.headers['Authorization'] == 'Bearer fresh'
+              ? http.Response(jsonEncode(noMatch), 200)
+              : http.Response('{"detail":"x"}', 401);
+        })));
+    expect((await repo.match('A')).status, OcrMatchStatus.noMatch);
+    expect(bearers, ['Bearer expired', 'Bearer fresh']);
+    expect(unauthorized, 0);
   });
   test('boundary text/limit; invalid input never reaches HTTP', () async {
     var calls = 0;
@@ -40,14 +59,14 @@ void main() {
           return http.Response(jsonEncode(noMatch), 200);
         })));
     for (final n in [1999, 2000]) {
-      await repo.match('😀' * n, sessionToken: 'x', limit: 10);
+      await repo.match('😀' * n, limit: 10);
     }
     for (final value in [' \r\n', '😀' * 2001]) {
       await expectLater(
-          repo.match(value, sessionToken: 'x'), throwsA(isA<OcrFailure>()));
+          repo.match(value), throwsA(isA<OcrFailure>()));
     }
     for (final n in [0, 11]) {
-      await expectLater(repo.match('A', sessionToken: 'x', limit: n),
+      await expectLater(repo.match('A', limit: n),
           throwsA(isA<OcrFailure>()));
     }
     expect(calls, 2);
@@ -64,7 +83,7 @@ void main() {
           httpClient: MockClient(
               (_) async => http.Response('PRIVATE OCR PAYLOAD', entry.key))));
       await expectLater(
-          repo.match('A', sessionToken: 'x'),
+          repo.match('A'),
           throwsA(isA<OcrFailure>()
               .having((e) => e.kind, 'kind', entry.value)
               .having((e) => e.toString().contains('PRIVATE'), 'safe', false)));
@@ -79,7 +98,7 @@ void main() {
             return http.Response('{', 200);
           })));
       await expectLater(
-          repo.match('A', sessionToken: 'x'), throwsA(isA<OcrFailure>()));
+          repo.match('A'), throwsA(isA<OcrFailure>()));
     }
   });
 }

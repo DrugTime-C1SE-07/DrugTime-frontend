@@ -139,7 +139,8 @@ class _AccountDeletionGateState extends State<AccountDeletionGate>
     _syncListeners(scope);
     final auth = AuthScope.of(context);
     final session = auth.isAuthenticated ? auth.currentSession : null;
-    final token = session?.accessToken;
+    // sessionKey giữ nguyên qua refresh access token; chỉ phiên mới mới tải lại.
+    final token = session?.sessionKey;
     if (token == _token) return;
     _token = token;
     _userId = session?.userId;
@@ -496,6 +497,8 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
           _error = 'Chưa thể hoàn tất. Kiểm tra kết nối và thử lại.';
         }
       });
+    } on UnsyncedDataException {
+      if (mounted) setState(() => _error = UnsyncedDataException.message);
     } catch (_) {
       if (mounted) {
         setState(() => _error = 'Chưa thể hoàn tất. Vui lòng thử lại.');

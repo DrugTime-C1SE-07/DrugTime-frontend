@@ -95,7 +95,24 @@ class InMemoryAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AuthSession?> refreshSession(String? failedAccessToken) async =>
+      getCurrentSession();
+
+  /// Số lần [signOut] (có gọi server); [clearExpiredSession] không tính.
+  int signOutCalls = 0;
+
+  /// Tài khoản được ghi nhận ở lần [clearExpiredSession] gần nhất.
+  String? pendingOwnerUserId;
+
+  @override
   Future<void> signOut() async {
+    signOutCalls++;
+    _currentSession = null;
+  }
+
+  @override
+  Future<void> clearExpiredSession({String? pendingOwnerUserId}) async {
+    this.pendingOwnerUserId = pendingOwnerUserId;
     _currentSession = null;
   }
 }

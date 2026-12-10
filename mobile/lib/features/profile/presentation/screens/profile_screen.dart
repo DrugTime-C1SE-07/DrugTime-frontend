@@ -33,6 +33,11 @@ class _ProfileScreenState extends State<ProfileScreen>
     setState(() => _loggingOut = true);
     try {
       await AuthScope.read(context).signOut();
+    } on UnsyncedDataException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(UnsyncedDataException.message)));
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

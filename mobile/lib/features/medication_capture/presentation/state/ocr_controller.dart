@@ -10,7 +10,7 @@ class OcrController extends ChangeNotifier {
       {required this.image, required this.services, DateTime Function()? clock})
       : _clock = clock ?? DateTime.now,
         _epoch = services.epoch,
-        _token = services.sessionToken {
+        _sessionKey = services.sessionKey {
     services.addListener(_sessionEnded);
     _expiry = Timer(image.expiresAt.difference(_clock()), _expire);
   }
@@ -18,7 +18,7 @@ class OcrController extends ChangeNotifier {
   final CaptureServices services;
   final DateTime Function() _clock;
   final int _epoch;
-  String? _token;
+  String? _sessionKey;
   late final Timer _expiry;
   OcrStage stage = OcrStage.preparing;
   OcrMatchResult? result;
@@ -38,7 +38,7 @@ class OcrController extends ChangeNotifier {
   bool _current(int generation) =>
       !_closed &&
       generation == _generation &&
-      services.sameSession(_epoch, _token) &&
+      services.sameSession(_epoch, _sessionKey) &&
       !image.isReleased &&
       _clock().isBefore(image.expiresAt);
   void _emit() {
@@ -83,7 +83,7 @@ class OcrController extends ChangeNotifier {
     result = null;
     _phase(_text == null ? OcrStage.preparing : OcrStage.matching);
     try {
-      if (_token == null || _token!.isEmpty) {
+      if (_sessionKey == null || _sessionKey!.isEmpty) {
         throw const OcrFailure(OcrFailureKind.unauthorized);
       }
       if (!_current(generation)) {
@@ -135,7 +135,7 @@ class OcrController extends ChangeNotifier {
       if (!_current(generation)) return;
       _phase(OcrStage.matching);
       final matches = await _timed(
-          'http', () => services.matching.match(_text!, sessionToken: _token!));
+          'http', () => services.matching.match(_text!));
       if (!_current(generation)) return;
       result = matches;
       _text = null;
@@ -158,7 +158,7 @@ class OcrController extends ChangeNotifier {
     _generation++;
     _expiry.cancel();
     _text = null;
-    _token = null;
+    _sessionKey = null;
     result = null;
     failure = null;
     services.removeListener(_sessionEnded);

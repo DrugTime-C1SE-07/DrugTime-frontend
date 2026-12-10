@@ -1,10 +1,12 @@
 import 'package:drugtime_mobile/app/app.dart';
 import 'package:drugtime_mobile/app/app_shell.dart';
 import 'package:drugtime_mobile/app/router.dart';
+import 'package:drugtime_mobile/core/notification/device_token_coordinator.dart';
 import 'package:drugtime_mobile/features/adherence_history/presentation/screens/adherence_history_screen.dart';
 import 'package:drugtime_mobile/features/auth/data/repositories/in_memory_auth_repository.dart';
 import 'package:drugtime_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:drugtime_mobile/features/auth/presentation/state/auth_controller.dart';
+import 'package:drugtime_mobile/features/family/presentation/state/family_alert_controller.dart';
 import 'package:drugtime_mobile/features/family_link/data/repositories/in_memory_caregiver_repository.dart';
 import 'package:drugtime_mobile/features/family_link/domain/repositories/caregiver_repository.dart';
 import 'package:drugtime_mobile/features/family_link/presentation/screens/family_tab_screen.dart';
@@ -13,6 +15,12 @@ import 'package:drugtime_mobile/features/profile/presentation/screens/profile_sc
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../core/notification/device_token_coordinator_test.dart'
+    show Messaging, TokenStore;
+import '../features/family/family_alert_controller_test.dart' show AlertRepo;
+import '../features/medication_capture/ocr_controller_test.dart'
+    show testServices;
 
 Future<void> _pumpLoggedIn(WidgetTester tester,
     {CaregiverRepository? caregivers}) async {
@@ -177,4 +185,104 @@ void main() {
   test('AC25: không còn route /dev-catalog', () {
     expect(onGenerateRoute(const RouteSettings(name: '/dev-catalog')), isNull);
   });
+
+  group('phiên refresh (adhoc-20261209-jwt-session-revocation)', () {
+    AuthSession session(String access, {Duration accessLeft = const Duration(minutes: 15)}) =>
+        AuthSession(
+          userId: 'u-1',
+          accessToken: access,
+          expiresAt: DateTime.now().add(accessLeft),
+          refreshToken: 'r',
+          refreshExpiresAt: DateTime.now().add(const Duration(days: 14)),
+          sessionKey: 'key-1',
+          profileComplete: true,
+        );
+
+    testWidgets(
+        'access token refresh keeps captures, family alerts and session',
+        (tester) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final captures = testServices();
+      final alerts = _RecordingAlerts();
+      final tokens = _CountingTokens();
+      final auth = AuthController(
+          _FreshRepository(session('app-token'), session('app-token-2')));
+      await tester.pumpWidget(DrugTimeApp(
+        authController: auth,
+        captureServices: captures,
+        familyAlertController: alerts,
+        deviceTokenCoordinator: tokens,
+        medicationRepository: InMemoryMedicationRepository(),
+      ));
+      await tester.pumpAndSettle();
+      final epoch = captures.epoch;
+
+      expect(await auth.refreshAccessToken('app-token'), 'app-token-2');
+      await tester.pumpAndSettle();
+
+      expect(auth.currentSession?.accessToken, 'app-token-2');
+      expect(find.byType(AppShell), findsOneWidget);
+      expect(captures.epoch, epoch);
+      expect(captures.sessionKey, 'key-1');
+      expect(alerts.sessions.whereType<String>().toSet(), {'key-1'});
+      expect(tokens.activations, 1);
+    });
+
+    testWidgets('expiry timer follows refresh expiry, not access expiry',
+        (tester) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final auth = AuthController(InMemoryAuthRepository(
+        initialSession:
+            session('app-token', accessLeft: const Duration(seconds: -5)),
+        simulatedDelay: Duration.zero,
+      ));
+      await tester.pumpWidget(DrugTimeApp(
+        authController: auth,
+        medicationRepository: InMemoryMedicationRepository(),
+      ));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(minutes: 1));
+
+      expect(auth.isAuthenticated, isTrue);
+      expect(find.byType(AppShell), findsOneWidget);
+    });
+  });
+}
+
+class _FreshRepository extends InMemoryAuthRepository {
+  _FreshRepository(AuthSession initial, this.fresh)
+      : super(initialSession: initial, simulatedDelay: Duration.zero);
+  final AuthSession fresh;
+
+  @override
+  Future<AuthSession?> refreshSession(String? failedAccessToken) async => fresh;
+}
+
+class _RecordingAlerts extends FamilyAlertController {
+  _RecordingAlerts() : super(AlertRepo());
+  final sessions = <String?>[];
+
+  @override
+  void setSession(String? session, {required bool ready}) {
+    sessions.add(session);
+    super.setSession(session, ready: ready);
+  }
+}
+
+class _CountingTokens extends DeviceTokenCoordinator {
+  _CountingTokens()
+      : super(
+            messaging: Messaging(),
+            store: TokenStore(),
+            clearHealth: () {},
+            clearNotifications: () async {},
+            clientForSession: (_) => throw UnimplementedError());
+  int activations = 0;
+
+  @override
+  Future<void> activate(AuthSession session) async => activations++;
 }

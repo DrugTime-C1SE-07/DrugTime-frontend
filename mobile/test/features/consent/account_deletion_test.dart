@@ -24,8 +24,10 @@ class FakeDeletion implements AccountDeletionRepository {
   Object? lookupFailure;
   DateTime? expiresAt;
   Completer<void>? verifyWait, cancelWait;
+  int lookups = 0;
   @override
   Future<PendingAccountDeletion?> current() async {
+    lookups++;
     if (lookupFailure != null) throw lookupFailure!;
     return pending;
   }
@@ -378,6 +380,55 @@ void main() {
     expect(repo.pending, same(saved));
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('QD-05: Vẫn xóa còn liều chưa đồng bộ → giữ phiên, báo đồng bộ',
+      (tester) async {
+    final saved = PendingAccountDeletion(
+        DateTime.utc(2026, 11, 19), DateTime.utc(2026, 12, 19));
+    final repo = FakeDeletion()..pending = saved;
+    final auth = await host(tester, repo, returning: true);
+    auth.hasUnsyncedDoses = () async => true;
+    await tester.tap(find.text('Vẫn xóa'));
+    await tester.pump();
+    await tester.pump();
+    expect(auth.isAuthenticated, isTrue);
+    expect(find.text(UnsyncedDataException.message), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('refresh access token (same sessionKey) does not reload status',
+      (tester) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = FakeDeletion()
+      ..pending = PendingAccountDeletion(
+          DateTime.utc(2026, 11, 19), DateTime.utc(2026, 12, 19));
+    AuthSession keyed(String access) => AuthSession(
+        userId: 'u',
+        accessToken: access,
+        expiresAt: DateTime.now().add(const Duration(minutes: 15)),
+        refreshToken: 'r',
+        refreshExpiresAt: DateTime.now().add(const Duration(days: 14)),
+        sessionKey: 'key-1',
+        profileComplete: true);
+    final auth = AuthController(
+        _FreshAuthRepository(keyed('a-1'), keyed('a-2')));
+    await auth.initSession();
+    await tester.pumpWidget(AuthScope(
+        controller: auth,
+        child: MaterialApp(
+            home: AccountDeletionScope(
+                repository: repo,
+                child: const AccountDeletionGate(child: Text('Ứng dụng'))))));
+    await tester.pump();
+    await tester.pump();
+    final lookups = repo.lookups;
+    expect(await auth.refreshAccessToken('a-1'), 'a-2');
+    await tester.pump();
+    await tester.pump();
+    expect(repo.lookups, lookups);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets(
       'login gate waits for explicit cancellation and fails closed on lookup error',
       (tester) async {
@@ -455,4 +506,13 @@ void main() {
       ctl.dispose();
     }
   });
+}
+
+class _FreshAuthRepository extends InMemoryAuthRepository {
+  _FreshAuthRepository(AuthSession initial, this.fresh)
+      : super(initialSession: initial, simulatedDelay: Duration.zero);
+  final AuthSession fresh;
+
+  @override
+  Future<AuthSession?> refreshSession(String? failedAccessToken) async => fresh;
 }

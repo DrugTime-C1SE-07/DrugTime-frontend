@@ -316,7 +316,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     final ready = _familyReady;
     _familyAdherenceAvailability.value = ready;
     widget.familyAlertController?.setSession(
-        _auth.isAuthenticated ? session?.accessToken : null,
+        _auth.isAuthenticated ? session?.sessionKey : null,
         ready: ready);
     if (_auth.isAuthenticated &&
         !_auth.isSigningOut &&
@@ -324,13 +324,14 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
         _online &&
         widget.deviceTokenCoordinator?.blocksRegistration != true &&
         session != null &&
-        _tokenSession != session.accessToken) {
-      _tokenSession = session.accessToken;
+        _tokenSession != session.sessionKey) {
+      // Khóa theo sessionKey: access token đổi mỗi lần refresh nhưng vẫn là một phiên.
+      _tokenSession = session.sessionKey;
       widget.familyPushService?.allow();
       unawaited(widget.deviceTokenCoordinator
           ?.activate(session)
           .catchError((Object e) {
-        if (_auth.currentSession?.accessToken == session.accessToken) {
+        if (_auth.currentSession?.sessionKey == session.sessionKey) {
           _tokenSession = null;
         }
         if (mounted) {
@@ -340,10 +341,12 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
         }
       }));
       _expiryTimer?.cancel();
-      _expiryTimer = Timer(session.expiresAt.difference(DateTime.now()), () {
+      // Hạn refresh trượt theo lần dùng: tới mốc thì đọc lại phiên đã lưu rồi mới quyết.
+      _expiryTimer = Timer(
+          session.refreshExpiresAt.difference(DateTime.now()), () {
         if (mounted &&
-            _auth.currentSession?.accessToken == session.accessToken) {
-          unawaited(_auth.handleUnauthorized().catchError((Object _) {}));
+            _auth.currentSession?.sessionKey == session.sessionKey) {
+          unawaited(_auth.checkSessionExpiry().catchError((Object _) {}));
         }
       });
     }
@@ -518,7 +521,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     // Xóa nội dung khỏi RAM khi app ra nền; lần mở lại phải đọc quyền từ server.
     if (!_foreground) widget.familyAlertController?.clear();
     if (_foreground && _auth.currentSession?.isExpired == true) {
-      unawaited(_auth.handleUnauthorized().catchError((Object _) {}));
+      unawaited(_auth.checkSessionExpiry().catchError((Object _) {}));
     } else if (_foreground && _auth.isAuthenticated) {
       // Quay lại app: gửi hàng chờ liều và checkpoint (task 3.19).
       unawaited(widget.doseOutboxSyncEngine?.syncNow());
@@ -1001,7 +1004,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     unawaited(_consumeSimpleModeLink());
     _consumePendingNotificationAction();
     unawaited(_captures.bindSession(
-        _auth.isAuthenticated ? _auth.currentSession?.accessToken : null));
+        _auth.isAuthenticated ? _auth.currentSession?.sessionKey : null));
     if (_auth.isAuthenticated) {
       unawaited(_medications.load());
       unawaited(_incomingRequests.load());
@@ -1014,7 +1017,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
     if (!_sessionLoaded) return;
     _updateHomeAccess();
     unawaited(_captures.bindSession(
-        _auth.isAuthenticated ? _auth.currentSession?.accessToken : null));
+        _auth.isAuthenticated ? _auth.currentSession?.sessionKey : null));
     final authenticated = _auth.isAuthenticated;
     final user = authenticated ? _auth.currentSession?.userId : null;
     final switchedUser = user != _profileUser;

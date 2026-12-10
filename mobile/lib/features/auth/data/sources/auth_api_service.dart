@@ -10,6 +10,7 @@ import 'auth_api_exception.dart';
 /// - POST /auth/mobile/otp
 /// - POST /auth/mobile/verify
 /// - POST /auth/profile
+/// - POST /auth/mobile/session/refresh, /auth/logout, /auth/logout-all
 class AuthApiService {
   AuthApiService({
     required this.baseUrl,
@@ -32,13 +33,33 @@ class AuthApiService {
     String? phone,
     String? email,
     required String token,
+    String? deviceId,
   }) async {
     final response = await _post(
       '/auth/mobile/verify',
-      {..._identifier(phone: phone, email: email), 'token': token},
+      {
+        ..._identifier(phone: phone, email: email),
+        'token': token,
+        if (deviceId != null) 'device_id': deviceId,
+      },
     );
     return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
+
+  /// Đổi refresh token lấy phiên mới (token cũ bị xoay). 401: phiên đã chết.
+  Future<Map<String, dynamic>> refreshMobileSession(String refreshToken) async {
+    final response = await _post(
+        '/auth/mobile/session/refresh', {'refresh_token': refreshToken});
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  /// Thu hồi phiên đang dùng trên server.
+  Future<void> logout(String accessToken) =>
+      _post('/auth/logout', null, accessToken: accessToken);
+
+  /// Thu hồi mọi phiên của tài khoản.
+  Future<void> logoutAll(String accessToken) =>
+      _post('/auth/logout-all', null, accessToken: accessToken);
 
   /// Lưu họ tên, ngày sinh, giới tính cho tài khoản đang đăng nhập.
   Future<void> completeProfile({
@@ -62,7 +83,7 @@ class AuthApiService {
 
   Future<http.Response> _post(
     String path,
-    Map<String, dynamic> body, {
+    Map<String, dynamic>? body, {
     String? accessToken,
   }) async {
     final http.Response response;
@@ -71,10 +92,10 @@ class AuthApiService {
           .post(
             Uri.parse('$baseUrl$path'),
             headers: {
-              'Content-Type': 'application/json',
+              if (body != null) 'Content-Type': 'application/json',
               if (accessToken != null) 'Authorization': 'Bearer $accessToken',
             },
-            body: jsonEncode(body),
+            body: body == null ? null : jsonEncode(body),
           )
           .timeout(timeout);
     } on TimeoutException {
