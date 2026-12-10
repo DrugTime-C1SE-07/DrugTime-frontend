@@ -11,6 +11,7 @@ import '../../../../core/notification/reminder_scheduler.dart';
 import '../../domain/entities/medication.dart';
 import '../../domain/entities/medication_failure.dart';
 import '../state/medication_controller.dart';
+import '../widgets/catalog_removal_banner.dart';
 import '../widgets/drug_info_sheet.dart';
 import '../widgets/medication_error_messages.dart';
 import '../widgets/medication_form_fields.dart';
@@ -408,6 +409,10 @@ class _MedicationDetailScreenState extends State<MedicationDetailScreen> {
           AppSpacing.xl,
         ),
         children: [
+          if (CatalogRemovalBanner.visibleFor(med)) ...[
+            CatalogRemovalBanner(medication: med),
+            const SizedBox(height: AppSpacing.md),
+          ],
           // 1. Header Card
           Container(
             padding: const EdgeInsets.all(AppSpacing.lg),

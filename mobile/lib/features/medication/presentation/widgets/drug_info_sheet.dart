@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../domain/entities/medication.dart';
 import '../state/medication_controller.dart';
+import 'catalog_removal_banner.dart';
 import 'dosage_form_icon.dart';
 import 'medication_labels.dart';
 
@@ -41,6 +42,7 @@ Future<void> showMedicationInfoSheet(
         dosageForm: _orNull(medication.dosageForm),
       ),
       load: load,
+      medication: medication,
     );
 
 String? _orNull(String? value) =>
@@ -50,6 +52,7 @@ Future<void> _show(
   BuildContext context,
   DrugCatalogDetail known, {
   Future<DrugCatalogDetail> Function()? load,
+  Medication? medication,
 }) {
   final loader = load ??
       (() {
@@ -64,6 +67,7 @@ Future<void> _show(
     builder: (_) => DrugInfoSheet(
       known: known,
       load: loader,
+      medication: medication,
     ),
   );
 }
@@ -73,9 +77,13 @@ Future<void> _show(
 /// dữ liệu ghi "Chưa có thông tin". Không có công dụng, liều tối đa hay cảnh báo: danh mục
 /// chưa có nguồn được duyệt cho các mục này (Q1 của 01-requirement).
 class DrugInfoSheet extends StatefulWidget {
-  const DrugInfoSheet({super.key, required this.known, required this.load});
+  const DrugInfoSheet(
+      {super.key, required this.known, required this.load, this.medication});
 
   final DrugCatalogDetail known;
+
+  /// Thuốc đang dùng (người bệnh hoặc người thân xem): hiện banner nếu đã bị gỡ khỏi danh mục.
+  final Medication? medication;
   final Future<DrugCatalogDetail> Function() load;
 
   @override
@@ -157,6 +165,11 @@ class _DrugInfoSheetState extends State<DrugInfoSheet> {
                 icon: const Icon(LucideIcons.x),
               ),
             ]),
+            if (widget.medication case final m?
+                when CatalogRemovalBanner.visibleFor(m)) ...[
+              const SizedBox(height: AppSpacing.md),
+              CatalogRemovalBanner(medication: m),
+            ],
             const SizedBox(height: AppSpacing.lg),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),

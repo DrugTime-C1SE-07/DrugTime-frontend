@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../interaction_check/domain/entities/interaction_check_result.dart';
 import '../../../medication/domain/entities/medication.dart';
+import '../../../medication/presentation/widgets/catalog_removal_banner.dart';
 import 'dose_row.dart';
 import 'monitor_palette.dart';
 
@@ -127,6 +128,11 @@ class CabinetView extends StatelessWidget {
                               style: AppTextStyles.caption),
                           const SizedBox(height: 8),
                           StockChip(medication: medication),
+                          if (CatalogRemovalBanner.visibleFor(medication)) ...[
+                            const SizedBox(height: 8),
+                            CatalogRemovalBanner(
+                                medication: medication, compact: true),
+                          ],
                         ]),
                   ),
                   if (onTapMedication != null)

@@ -917,6 +917,17 @@
   color: var(--color-danger);
 }
 
+.status-badge[data-status="cho_duyet"] {
+  --chip-dot: var(--color-warning-icon);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.status-badge[data-status="bi_tu_choi"] {
+  background: var(--color-neutral-badge-soft);
+  color: var(--color-neutral-badge);
+}
+
 /* ================= Thao tác trên dòng ================= */
 
 .catalog-row-actions {

@@ -192,4 +192,39 @@ void main() {
     expect(push.hasPending, false);
     push.dispose();
   });
+
+  test('catalog_removed: app mở thì hiện câu chung, bấm vào không điều hướng',
+      () async {
+    final family = <int>[];
+    final catalog = <(int, String)>[];
+    final push = FamilyPushService(
+      android: true,
+      showForeground: (id, _) async => family.add(id),
+      showCatalogRemovedForeground: (id, body) async => catalog.add((id, body)),
+    );
+    var notified = 0;
+    push.addListener(() => notified++);
+    final data = {'type': 'catalog_removed', 'notification_id': '41'};
+
+    await push.receive(data,
+        foreground: true,
+        body: 'Một thuốc trong danh sách của bạn có cập nhật danh mục quan trọng');
+    await push.receive(data);
+    push.offerData(data);
+
+    expect(catalog, [
+      (41, 'Một thuốc trong danh sách của bạn có cập nhật danh mục quan trọng')
+    ]);
+    expect(family, isEmpty);
+    expect(push.hasPending, isFalse);
+    expect(notified, 0);
+
+    // Chưa nối callback (bản build cũ): bỏ qua, không rơi vào luồng người thân.
+    final bare = FamilyPushService(
+        android: true, showForeground: (id, _) async => family.add(id));
+    await bare.receive(data, foreground: true);
+    expect(family, isEmpty);
+    push.dispose();
+    bare.dispose();
+  });
 }
