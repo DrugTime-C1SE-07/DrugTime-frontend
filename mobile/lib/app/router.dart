@@ -286,12 +286,14 @@ Route<dynamic>? onGenerateRoute(
     AppRoutes.simpleMode => MaterialPageRoute<void>(
         settings: settings,
         builder: (_) => ConsentGate(
-          child: SimpleModeHomeScreen(
+          child: _HomeRouteBody(
+            initialTab: AppTab.home,
+            showWelcome: false,
             localMedicationStore: localMedicationStore,
             doseOutbox: doseOutbox,
             reminderScheduler: reminderScheduler,
             syncEngine: syncEngine,
-            feedback: simpleModeFeedback,
+            simpleModeFeedback: simpleModeFeedback,
             clock: clock,
           ),
         ),
@@ -514,19 +516,19 @@ class _HomeRouteBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final simpleEnabled = SimpleModeScope.maybeOf(context)?.enabled ?? false;
-    if (simpleEnabled) {
-      return SimpleModeHomeScreen(
-        localMedicationStore: localMedicationStore,
-        doseOutbox: doseOutbox,
-        reminderScheduler: reminderScheduler,
-        syncEngine: syncEngine,
-        feedback: simpleModeFeedback,
-        clock: clock,
-      );
-    }
     return AppShell(
       initialTab: initialTab,
       showWelcome: showWelcome,
+      simpleHome: simpleEnabled
+          ? SimpleModeHomeScreen(
+              localMedicationStore: localMedicationStore,
+              doseOutbox: doseOutbox,
+              reminderScheduler: reminderScheduler,
+              syncEngine: syncEngine,
+              feedback: simpleModeFeedback,
+              clock: clock,
+            )
+          : null,
     );
   }
 }

@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../features/family_link/presentation/screens/enter_link_code_screen.dart';
 import '../features/adherence_history/presentation/screens/adherence_history_screen.dart';
+import '../features/simple_mode/presentation/screens/simple_mode_schedule_screen.dart';
 import '../features/family_link/presentation/screens/family_tab_screen.dart';
 import '../features/family_link/presentation/state/family_link_scope.dart';
 import '../features/family_link/presentation/state/incoming_requests_controller.dart';
@@ -20,6 +22,7 @@ import 'app_nav_bar.dart';
 import 'router.dart';
 import '../core/preview/app_preview_scope.dart';
 import 'theme/app_theme.dart';
+import 'theme/simple_mode_theme.dart';
 import '../core/motion/shared_axis.dart';
 
 enum AppTab { home, medications, reminders, family, profile }
@@ -30,10 +33,12 @@ class AppShell extends StatefulWidget {
     super.key,
     this.initialTab = AppTab.home,
     this.showWelcome = false,
+    this.simpleHome,
   });
 
   final AppTab initialTab;
   final bool showWelcome;
+  final Widget? simpleHome;
 
   /// Chuyển sang [tab] từ một màn nằm trong shell. Không có shell phía trên (màn mở bằng route
   /// riêng) thì không làm gì.
@@ -101,6 +106,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _openPendingInvite();
       _refreshPendingRequests();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.simpleHome == null) != (widget.simpleHome == null)) {
+      _tab = AppTab.home;
+      _swipe.value = 0;
+      _reloadHealthSetup();
+    }
   }
 
   @override
@@ -186,9 +201,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             medications.hasLoaded &&
             medications.loadError == null &&
             medications.medications.isNotEmpty);
+    final simple = widget.simpleHome != null;
     return Scaffold(
       backgroundColor:
-          _tab == AppTab.profile ? ProfileScreen.canvasColor : null,
+          _tab == AppTab.profile && !simple ? ProfileScreen.canvasColor : null,
       appBar:
           AppPreviewScope.maybeOf(context) != null && _tab != AppTab.reminders
               ? const PreferredSize(
@@ -203,11 +219,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               : null,
       body: SharedAxisTabSwitcher(
         index: _tab.index,
-        swipeTarget: _swipeTarget,
+        swipeTarget: simple ? null : _swipeTarget,
         onSwiped: (child) => _select(AppTab.values[child]),
         swipe: _swipe,
         children: [
-          if (useExistingHome)
+          if (simple)
+            widget.simpleHome!
+          else if (useExistingHome)
             HomeScreen(
               active: _tab == AppTab.home,
               onFamily: () => _select(AppTab.family),
@@ -220,68 +238,136 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               onMedications: () => _select(AppTab.medications),
             ),
           MyMedicationsScreen(active: _tab == AppTab.medications),
-          AdherenceHistoryScreen(active: _tab == AppTab.reminders),
+          if (simple)
+            SimpleModeScheduleScreen(active: _tab == AppTab.reminders)
+          else
+            AdherenceHistoryScreen(active: _tab == AppTab.reminders),
           FamilyTabScreen(active: _tab == AppTab.family),
-          ProfileScreen(active: _tab == AppTab.profile),
+          ProfileScreen(active: _tab == AppTab.profile, simpleMode: simple),
         ],
       ),
-      bottomNavigationBar: ListenableBuilder(
-        listenable: _incomingRequests ?? _emptyNotifier,
-        builder: (context, _) {
-          final navBar = Container(
-            margin: EdgeInsets.fromLTRB(
-                12, 0, 12, MediaQuery.paddingOf(context).bottom + 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: const [
-                BoxShadow(
-                    color: Color(0x2401554F),
-                    blurRadius: 24,
-                    offset: Offset(0, 8))
-              ],
+      bottomNavigationBar: simple
+          ? _buildSimpleNavigation()
+          : ListenableBuilder(
+              listenable: _incomingRequests ?? _emptyNotifier,
+              builder: (context, _) {
+                final navBar = Container(
+                  margin: EdgeInsets.fromLTRB(
+                      12, 0, 12, MediaQuery.paddingOf(context).bottom + 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Color(0x2401554F),
+                          blurRadius: 24,
+                          offset: Offset(0, 8))
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: NavigationBarTheme(
+                      data: NavigationBarThemeData(
+                        backgroundColor: Colors.white,
+                        indicatorColor: Colors.transparent,
+                        // Viên chỉ báo do AppNavBar tự vẽ; ripple mặc định lệch khỏi viên nên tắt.
+                        overlayColor:
+                            const WidgetStatePropertyAll(Colors.transparent),
+                        labelTextStyle: WidgetStateProperty.resolveWith(
+                            (states) => TextStyle(
+                                  color: states.contains(WidgetState.selected)
+                                      ? const Color(0xFF0B5A8A)
+                                      : AppColors.inkMuted,
+                                  fontSize: 12,
+                                  fontWeight:
+                                      states.contains(WidgetState.selected)
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                )),
+                      ),
+                      // Lề dưới của container đã tính khoảng thanh cử chỉ hệ thống; bỏ phần đệm
+                      // đáy mà NavigationBar tự thêm (SafeArea bên trong), nếu không thanh bị
+                      // cộng hai lần và hở một khoảng dưới icon.
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: true,
+                        child: AppNavBar(
+                          selectedIndex: _navIndex(_tab),
+                          onSelected: (i) => _select(_navTabs[i]),
+                          swipe: _swipe,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+                // The outer margin already accounts for the system inset on S08.
+                return _tab == AppTab.profile
+                    ? MediaQuery.removePadding(
+                        context: context, removeBottom: true, child: navBar)
+                    : navBar;
+              },
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: NavigationBarTheme(
-                data: NavigationBarThemeData(
-                  backgroundColor: Colors.white,
-                  indicatorColor: Colors.transparent,
-                  // Viên chỉ báo do AppNavBar tự vẽ; ripple mặc định lệch khỏi viên nên tắt.
-                  overlayColor:
-                      const WidgetStatePropertyAll(Colors.transparent),
-                  labelTextStyle:
-                      WidgetStateProperty.resolveWith((states) => TextStyle(
-                            color: states.contains(WidgetState.selected)
-                                ? const Color(0xFF0B5A8A)
-                                : AppColors.inkMuted,
-                            fontSize: 12,
-                            fontWeight: states.contains(WidgetState.selected)
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                          )),
-                ),
-                // Lề dưới của container đã tính khoảng thanh cử chỉ hệ thống; bỏ phần đệm
-                // đáy mà NavigationBar tự thêm (SafeArea bên trong), nếu không thanh bị
-                // cộng hai lần và hở một khoảng dưới icon.
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeBottom: true,
-                  child: AppNavBar(
-                    selectedIndex: _navIndex(_tab),
-                    onSelected: (i) => _select(_navTabs[i]),
-                    swipe: _swipe,
+    );
+  }
+
+  Widget _buildSimpleNavigation() {
+    const items = [
+      (AppTab.home, LucideIcons.house, 'Hôm nay'),
+      (AppTab.medications, LucideIcons.pill, 'Thuốc'),
+      (AppTab.reminders, LucideIcons.calendarClock, 'Lịch'),
+      (AppTab.profile, LucideIcons.userRound, 'Hồ sơ'),
+    ];
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      child: Material(
+        key: const Key('simple-mode-navigation'),
+        color: SimpleModeColors.surface,
+        elevation: 3,
+        borderRadius: BorderRadius.circular(28),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (tab, icon, label) in items)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: _tab == tab,
+                    child: Material(
+                      color: _tab == tab
+                          ? SimpleModeColors.brandTint
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(24),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () => _select(tab),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                icon,
+                                color: _tab == tab
+                                    ? SimpleModeColors.brand
+                                    : SimpleModeColors.ink,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(label,
+                                  textAlign: TextAlign.center,
+                                  style: SimpleModeTextStyles.bodyStrong),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          );
-          // The outer margin already accounts for the system inset on S08.
-          return _tab == AppTab.profile
-              ? MediaQuery.removePadding(
-                  context: context, removeBottom: true, child: navBar)
-              : navBar;
-        },
+            ],
+          ),
+        ),
       ),
     );
   }

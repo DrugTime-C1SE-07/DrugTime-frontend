@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -7,7 +6,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../app/router.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/motion/shared_axis.dart';
-import '../../../core/utils/app_assets.dart';
 import '../../../shared/widgets/stale_data_notice.dart';
 import '../../consent/presentation/state/consent_controller.dart';
 import '../../profile/presentation/state/profile_controller.dart';
@@ -19,6 +17,7 @@ import 'scene/greeting_name.dart';
 import 'scene/home_pet_signals.dart';
 import 'scene/living_banner.dart';
 import 'widgets/home_dose_timeline.dart';
+import 'widgets/home_shortcuts.dart';
 import '../../meal_suggestion/presentation/widgets/today_menu_row.dart';
 import '../../notification_inbox/notification_inbox_screen.dart';
 
@@ -207,26 +206,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             maxScaleFactor: HomeLayout.fixedTextScale,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-              child: Row(children: [
-                Expanded(
-                    child: _Shortcut(
-                        label: 'Thêm thuốc',
-                        icon: LucideIcons.pill,
-                        onTap: () => _openMedication(AppRoutes.addMedication))),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: _Shortcut(
-                        label: 'Dumi AI',
-                        image: AppAssets.mascotCooking,
-                        onTap: () => Navigator.pushNamed(
-                            context, AppRoutes.mealSuggestion))),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: _Shortcut(
-                        label: 'Người thân',
-                        icon: LucideIcons.usersRound,
-                        onTap: widget.onFamily)),
-              ]),
+              child: HomeShortcuts(
+                onAdd: () => _openMedication(AppRoutes.addMedication),
+                onMealSuggestion: () =>
+                    Navigator.pushNamed(context, AppRoutes.mealSuggestion),
+                onFamily: widget.onFamily,
+              ),
             )),
         // Lịch hôm nay là một tấm riêng nổi lên, bo góc trên, để danh sách cuộn không
         // trông như chui dưới phần cố định phía trên.
@@ -431,77 +416,6 @@ class _HomeScrollAreaState extends State<HomeScrollArea> {
             ),
           ),
         ]),
-      );
-}
-
-class _Shortcut extends StatelessWidget {
-  const _Shortcut(
-      {required this.label, required this.onTap, this.icon, this.image});
-  final String label;
-  final VoidCallback onTap;
-  final IconData? icon;
-  final String? image;
-  @override
-  Widget build(BuildContext context) => PressScale(
-        child: Material(
-          color: Colors.white,
-          elevation: 2,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(16),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-                child: Column(children: [
-                  Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                          color: const Color(0xFFFFF0DF),
-                          borderRadius: BorderRadius.circular(12)),
-                      child: image == null
-                          ? icon == LucideIcons.pill
-                              ? const _OrangePill()
-                              : Icon(icon, color: AppColors.brand, size: 30)
-                          : Image.asset(image!, fit: BoxFit.contain)),
-                  const SizedBox(height: 4),
-                  Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 15))
-                ]),
-              )),
-        ),
-      );
-}
-
-class _OrangePill extends StatelessWidget {
-  const _OrangePill();
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: SizedBox.square(
-          dimension: 30,
-          child: Stack(alignment: Alignment.center, children: [
-            Transform.rotate(
-              angle: -math.pi / 4,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: const SizedBox(
-                  width: 23,
-                  height: 11,
-                  child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: ColoredBox(color: Color(0xFFFFAC56))),
-                        Expanded(child: ColoredBox(color: Color(0xFFF9FAFA))),
-                      ]),
-                ),
-              ),
-            ),
-            const Icon(LucideIcons.pill, size: 30, color: Color(0xFF17396F)),
-          ]),
-        ),
       );
 }
 

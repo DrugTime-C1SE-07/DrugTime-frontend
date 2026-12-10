@@ -12,7 +12,9 @@ import 'package:drugtime_mobile/features/auth/data/repositories/in_memory_auth_r
 import 'package:drugtime_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:drugtime_mobile/features/auth/presentation/state/auth_controller.dart';
 import 'package:drugtime_mobile/features/home/presentation/home_schedule_controller.dart';
+import 'package:drugtime_mobile/features/home/presentation/scene/living_banner.dart';
 import 'package:drugtime_mobile/features/medication/data/repositories/in_memory_medication_repository.dart';
+import 'package:drugtime_mobile/features/medication/domain/entities/medication.dart';
 import 'package:drugtime_mobile/features/medication/presentation/state/medication_controller.dart';
 import 'package:drugtime_mobile/features/profile/presentation/screens/profile_settings_screen.dart';
 import 'package:drugtime_mobile/features/simple_mode/data/simple_mode_store.dart';
@@ -214,11 +216,12 @@ void main() {
   final now = DateTime.utc(2026, 11, 30, 1, 0); // 08:00 VN
 
   testWidgets(
-      'TC-SM-07: displays only next dose (name, tablet count, time) and ONE confirm button',
+      'TC-SM-07: opens the next dose, then browses the doses with a swipe or arrow',
       (tester) async {
     final simpleMode = await _activeController();
     addTearDown(simpleMode.dispose);
 
+    HistoryDose? confirmed;
     final schedule = HomeScheduleController(
       _FakeHistoryRepo(),
       _FakeScheduleSource([
@@ -231,29 +234,76 @@ void main() {
         _schedule(
             id: 2,
             name: 'Losartan',
-            intakeTime: '20:00:00',
+            intakeTime: '08:15:00',
             quantity: '1',
             strength: '50mg'),
       ]),
-      (_, __) async => HomeConfirmation.synced,
+      (_, dose) async {
+        confirmed = dose;
+        return HomeConfirmation.pending;
+      },
       clock: () => now,
     )..setAccess('p1', true);
     addTearDown(schedule.dispose);
     await schedule.load();
+    const medication = Medication(
+      id: '10',
+      catalogId: '100',
+      name: 'Metformin',
+      activeIngredient: 'Metformin',
+      strength: '500mg',
+      unit: 'viên',
+      dosePerIntake: 1,
+      frequency: DoseFrequency.once,
+      timing: IntakeTiming.afterMeal,
+    );
+    final medications = MedicationController(InMemoryMedicationRepository(
+      seed: [
+        medication,
+        medication.copyWith(id: '100', timing: IntakeTiming.beforeMeal),
+      ],
+    ));
+    addTearDown(medications.dispose);
+    await medications.load();
 
     await tester.pumpWidget(
-      _wrapHome(simpleMode: simpleMode, schedule: schedule, clock: () => now),
+      _wrapHome(
+        simpleMode: simpleMode,
+        schedule: schedule,
+        clock: () => now,
+        medications: medications,
+      ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('08:00'), findsOneWidget);
     expect(find.text('Metformin'), findsOneWidget);
-    expect(find.textContaining('2 viên'), findsOneWidget);
+    expect(find.text('2 viên · Sau ăn'), findsOneWidget);
     expect(find.text('Losartan'), findsNothing);
     expect(find.byKey(const Key('simple-mode-confirm-button')), findsOneWidget);
     expect(find.text('Đã uống'), findsOneWidget);
     expect(find.byKey(const Key('simple-mode-exit-button')), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
+
+    final carousel = find.byKey(const Key('simple-mode-dose-carousel'));
+    await tester.ensureVisible(carousel);
+    await tester.drag(carousel, const Offset(150, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Losartan'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.text('1 · Chưa có hướng dẫn bữa ăn'), findsOneWidget);
+    final confirm = find.byKey(const Key('simple-mode-confirm-button'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(confirmed?.scheduleId, 2);
+    expect(confirmed?.scheduledAt.toUtc(), DateTime.utc(2026, 11, 30, 1, 15));
+    final previous = find.byKey(const Key('simple-mode-previous-dose'));
+    await tester.ensureVisible(previous);
+    await tester.tap(previous);
+    await tester.pumpAndSettle();
+    expect(find.text('Metformin'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
   });
 
   testWidgets(
@@ -295,8 +345,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final confirmBtn = find.byKey(const Key('simple-mode-confirm-button'));
+    await tester.ensureVisible(confirmBtn);
     await tester.tap(confirmBtn);
     await tester.pump();
+    await tester.ensureVisible(confirmBtn);
     await tester.tap(confirmBtn);
     await tester.pump();
 
@@ -338,6 +390,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester
+        .ensureVisible(find.byKey(const Key('simple-mode-confirm-button')));
     await tester.tap(find.byKey(const Key('simple-mode-confirm-button')));
     await tester.pumpAndSettle();
 
@@ -457,9 +511,7 @@ void main() {
     expect(find.byKey(const Key('simple-mode-retry-button')), findsOneWidget);
   });
 
-  testWidgets(
-      'TC-SM-13: exit button sets SimpleModeController.enabled to false',
-      (tester) async {
+  testWidgets('TC-SM-13: exit sheet requires confirmation', (tester) async {
     final simpleMode = await _activeController();
     addTearDown(simpleMode.dispose);
     expect(simpleMode.enabled, isTrue);
@@ -485,6 +537,14 @@ void main() {
     expect(exitSize.height, greaterThanOrEqualTo(48.0));
 
     await tester.tap(exitFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Giữ chế độ đơn giản'));
+    await tester.pumpAndSettle();
+    expect(simpleMode.enabled, isTrue);
+
+    await tester.tap(exitFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('simple-mode-exit-confirm')));
     await tester.pumpAndSettle();
     expect(simpleMode.enabled, isFalse);
   });
@@ -537,9 +597,21 @@ void main() {
         expect(confirmSize.width, greaterThanOrEqualTo(48.0));
         expect(confirmSize.height, greaterThanOrEqualTo(48.0));
 
-        final exitSize = tester.getSize(
-          find.byKey(const Key('simple-mode-exit-button')),
+        final exit = find.byKey(const Key('simple-mode-exit-button'));
+        final banner = tester.getRect(find.byType(LivingBanner));
+        final exitRect = tester.getRect(exit);
+        final progress = tester.getRect(
+          find.byKey(const Key('simple-mode-dose-progress')),
         );
+        final bell = tester.getRect(
+          find.byKey(const Key('home-notification-bell')),
+        );
+        for (final control in [exitRect, progress]) {
+          expect(control.top, greaterThanOrEqualTo(banner.top));
+          expect(control.bottom, lessThanOrEqualTo(banner.bottom));
+          expect(control.overlaps(bell), isFalse);
+        }
+        final exitSize = tester.getSize(exit);
         expect(exitSize.width, greaterThanOrEqualTo(48.0));
         expect(exitSize.height, greaterThanOrEqualTo(48.0));
 
@@ -710,6 +782,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester
+        .ensureVisible(find.byKey(const Key('simple-mode-confirm-button')));
     await tester.tap(find.byKey(const Key('simple-mode-confirm-button')));
     await tester.pumpAndSettle();
     expect(feedback.successCount, 1);
@@ -742,6 +816,8 @@ void main() {
     expect(find.byKey(const Key('simple-mode-retry-button')), findsOneWidget);
 
     shouldFail = false;
+    await tester
+        .ensureVisible(find.byKey(const Key('simple-mode-retry-button')));
     await tester.tap(find.byKey(const Key('simple-mode-retry-button')));
     await tester.pumpAndSettle();
     expect(find.text('Vitamin D'), findsOneWidget);
@@ -797,6 +873,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Losartan Offline'), findsOneWidget);
+    await tester
+        .ensureVisible(find.byKey(const Key('simple-mode-confirm-button')));
     await tester.tap(find.byKey(const Key('simple-mode-confirm-button')));
     await tester.pumpAndSettle();
     expect(feedback.errorCount, 1);

@@ -168,7 +168,7 @@ class _SimpleModeRow extends StatelessWidget {
       'Chế độ đơn giản',
       key: const Key('settings-simple-mode'),
       icon: Icons.accessibility_new,
-      subtitle: 'Chữ lớn, tương phản cao, chỉ hiện liều kế tiếp',
+      subtitle: 'Chữ lớn, tương phản cao, xem từng liều thuốc',
       onTap: canChange ? () => controller.setEnabled(!enabled) : null,
       trailing: Switch(
         key: const Key('settings-simple-mode-switch'),

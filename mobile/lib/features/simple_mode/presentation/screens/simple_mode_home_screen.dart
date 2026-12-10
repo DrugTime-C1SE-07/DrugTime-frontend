@@ -2,6 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../app/app_shell.dart';
+import '../../../../app/router.dart';
+import '../../../home/presentation/scene/greeting_name.dart';
+import '../../../home/presentation/scene/home_pet_signals.dart';
+import '../../../home/presentation/scene/living_banner.dart';
+import '../../../home/presentation/widgets/home_shortcuts.dart';
+import '../../../notification_inbox/notification_inbox_screen.dart';
+import '../../../profile/presentation/state/profile_controller.dart';
+import '../widgets/simple_mode_dose_carousel.dart';
+
 import '../../../../app/theme/simple_mode_theme.dart';
 import '../../../../core/contracts/dose_outbox.dart';
 import '../../../../core/notification/reminder_scheduler.dart';
@@ -12,13 +22,14 @@ import '../../../adherence_history/domain/entities/adherence_history.dart';
 import '../../../adherence_history/presentation/utils/adherence_history_format.dart';
 import '../../../auth/presentation/state/auth_controller.dart';
 import '../../../home/presentation/home_schedule_controller.dart';
-import '../../../home/presentation/widgets/home_dose_timeline.dart';
+import '../../../medication/domain/entities/medication.dart';
+import '../../../medication/presentation/state/medication_controller.dart';
 import '../../domain/simple_mode_next_dose.dart';
 import '../state/simple_mode_controller.dart';
 import '../widgets/simple_mode_feedback.dart';
 import '../widgets/simple_mode_scaling.dart';
 
-/// Simplified home screen showing only the next dose and one large confirm button.
+/// Patient home with large type and one scheduled dose visible at a time.
 class SimpleModeHomeScreen extends StatefulWidget {
   const SimpleModeHomeScreen({
     super.key,
@@ -42,7 +53,35 @@ class SimpleModeHomeScreen extends StatefulWidget {
 }
 
 class _SimpleModeHomeScreenState extends State<SimpleModeHomeScreen> {
+  Timer? _clockTick;
   bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _clockTick = Timer.periodic(const Duration(minutes: 1), (_) {
+      final schedule =
+          context.getInheritedWidgetOfExactType<HomeScheduleScope>()?.notifier;
+      final now = _now(schedule);
+      if (_dayOf(now) != _viewDay) {
+        unawaited(_retry());
+      } else {
+        setState(() {});
+      }
+    });
+  }
+
+  DateTime? _viewDay;
+
+  static DateTime _dayOf(DateTime now) =>
+      DateUtils.dateOnly(HistoryFormat.vietnam(now));
+
+  @override
+  void dispose() {
+    _clockTick?.cancel();
+    super.dispose();
+  }
+
   int? _lastAccessRevision;
   bool _loadingOffline = false;
   bool _offlineSaving = false;
@@ -75,6 +114,8 @@ class _SimpleModeHomeScreenState extends State<SimpleModeHomeScreen> {
     } else if (rev != null && rev != _lastAccessRevision) {
       _lastAccessRevision = rev;
       _offlineDoses = null;
+      _offlinePendingKeys.clear();
+      _feedbackMessage = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _ensureLoaded();
@@ -112,6 +153,7 @@ class _SimpleModeHomeScreenState extends State<SimpleModeHomeScreen> {
     final patientId = auth?.currentSession?.userId;
     if (patientId == null) return;
 
+    final accessRevision = HomeScheduleScope.maybeOf(context)?.accessRevision;
     setState(() => _loadingOffline = true);
     try {
       final schedule = HomeScheduleScope.maybeOf(context);
@@ -122,7 +164,12 @@ class _SimpleModeHomeScreenState extends State<SimpleModeHomeScreen> {
         patientId: patientId,
         now: now,
       );
-      if (!mounted) return;
+      if (!mounted ||
+          auth?.currentSession?.userId != patientId ||
+          HomeScheduleScope.maybeOf(context)?.accessRevision !=
+              accessRevision) {
+        return;
+      }
       setState(() {
         _offlineSchedules = {for (final s in active) s.id: s};
         _offlineDoses = doses;
@@ -152,7 +199,10 @@ class _SimpleModeHomeScreenState extends State<SimpleModeHomeScreen> {
     HomeScheduleController? schedule,
     bool usingOfflineFallback,
   ) async {
-    if (!next.canConfirm) return;
+    if (!next.canConfirm ||
+        !HomeScheduleController.canConfirm(next.dose, _now(schedule))) {
+      return;
+    }
     if (!usingOfflineFallback && schedule != null) {
       if (schedule.saving || schedule.isPending(next.dose)) return;
       final beforeConfirmed = schedule.confirmedSeq;
@@ -240,57 +290,188 @@ class _SimpleModeHomeScreenState extends State<SimpleModeHomeScreen> {
     final schedule = HomeScheduleScope.maybeOf(context);
     final now = _now(schedule);
 
+    _viewDay = _dayOf(now);
     final useOffline = (schedule == null || schedule.failed) &&
         _offlineDoses != null &&
         _offlineDoses!.isNotEmpty;
-    final doses = useOffline
-        ? _offlineDoses!
-        : (schedule?.day?.doses ?? const <HistoryDose>[]);
-
-    final next = SimpleModeNextDoseSelector.selectNext(
-      doses: doses,
-      now: now,
-      scheduleOf: (id) =>
-          useOffline ? _offlineSchedules[id] : schedule?.scheduleOf(id),
-      medicationOf: (dose) => medicationOfDose(context, dose),
-      isPendingSync: (dose) => useOffline
-          ? _offlinePendingKeys
-              .contains((dose.scheduleId, dose.scheduledAt.toUtc()))
-          : (schedule?.isPending(dose) ?? false),
-    );
-
+    final doses = (useOffline
+            ? _offlineDoses!
+            : (schedule?.day?.doses ?? const <HistoryDose>[]))
+        .where((dose) => _dayOf(dose.scheduledAt) == _viewDay)
+        .toList()
+      ..sort((a, b) {
+        final byTime = a.scheduledAt.compareTo(b.scheduledAt);
+        return byTime != 0 ? byTime : a.scheduleId.compareTo(b.scheduleId);
+      });
+    final next = SimpleModeNextDoseSelector.selectNext(doses: doses, now: now);
+    final medications = context
+            .dependOnInheritedWidgetOfExactType<MedicationScope>()
+            ?.notifier
+            ?.medications ??
+        const <Medication>[];
+    final cards = [
+      for (final dose in doses)
+        _describeDose(dose, now, schedule, useOffline, medications),
+    ];
     final isLoading =
-        (schedule?.loading ?? false) || (_loadingOffline && next == null);
-    final hasError = !isLoading &&
-        next == null &&
-        (schedule?.failed ?? false) &&
-        !useOffline &&
-        (_offlineDoses == null || _offlineDoses!.isEmpty);
+        cards.isEmpty && ((schedule?.loading ?? false) || _loadingOffline);
+    final hasError = cards.isEmpty && !isLoading && (schedule?.failed ?? false);
+    final day = schedule?.day;
+    final summary =
+        useOffline || day == null || DateUtils.dateOnly(day.date) != _viewDay
+            ? null
+            : day.summary;
+    final completed = summary == null
+        ? cards
+            .where((card) => switch (card.dose.status) {
+                  HistoryDoseStatus.taken || HistoryDoseStatus.late => true,
+                  _ => false,
+                })
+            .length
+        : summary.taken + summary.late;
+    final profile =
+        context.dependOnInheritedWidgetOfExactType<ProfileScope>()?.notifier;
 
     return Scaffold(
-      backgroundColor: SimpleModeColors.canvas,
+      backgroundColor: SimpleModeColors.surfaceMuted,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(SimpleModeSizes.spacingLg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildHeader(context, simpleMode),
-              const SizedBox(height: SimpleModeSizes.spacingLg),
-              if (_feedbackMessage != null) ...[
-                _buildFeedbackBanner(),
-                const SizedBox(height: SimpleModeSizes.spacingMd),
-              ],
-              if (isLoading)
-                _buildLoadingCard()
-              else if (hasError)
-                _buildErrorCard()
-              else if (next != null)
-                _buildNextDoseCard(context, next, schedule, now, useOffline)
-              else if (doses.isNotEmpty)
-                _buildAllDoneCard()
-              else
-                _buildEmptyCard(),
+              Stack(
+                children: [
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => LivingBanner(
+                        now: now,
+                        height: constraints.maxHeight,
+                        showPet: false,
+                        signals: HomePetSignals.from(schedule, now),
+                        title: (context, ink, at) {
+                          final greeting = homeGreeting(at);
+                          return Text(
+                            greetingLine(
+                                greeting.text, profile?.profile?.fullName),
+                            key: const Key('home-greeting'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                SimpleModeTextStyles.title.copyWith(color: ink),
+                          );
+                        },
+                        trailing: InboxBellButton(
+                          icon: const Icon(Icons.notifications_outlined),
+                          onPressed: () => Navigator.pushNamed(
+                              context, AppRoutes.notificationInbox),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: 64 +
+                            MediaQuery.textScalerOf(context).scale(24) * 2.6,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            Material(
+                              color: SimpleModeColors.surface,
+                              borderRadius: BorderRadius.circular(24),
+                              child: Padding(
+                                key: const Key('simple-mode-dose-progress'),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 8),
+                                child: Text(
+                                  summary == null && useOffline
+                                      ? 'Lịch lưu trên máy'
+                                      : '$completed/${summary?.total ?? cards.length} liều',
+                                  style: SimpleModeTextStyles.bodyStrong,
+                                ),
+                              ),
+                            ),
+                            FilledButton(
+                              key: const Key('simple-mode-exit-button'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: SimpleModeColors.surface,
+                                foregroundColor: SimpleModeColors.ink,
+                                minimumSize: const Size(48, 48),
+                                shape: const StadiumBorder(),
+                              ),
+                              onPressed: () => _requestExit(simpleMode),
+                              child: const Text('Tắt chế độ đơn giản',
+                                  textAlign: TextAlign.center),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    HomeShortcuts(
+                      large: true,
+                      onAdd: _openAddMedication,
+                      onMealSuggestion: () => Navigator.pushNamed(
+                          context, AppRoutes.mealSuggestion),
+                      onFamily: () => AppShell.showTab(context, AppTab.family),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text('Lịch hôm nay',
+                            style: SimpleModeTextStyles.title),
+                        TextButton(
+                          onPressed: () =>
+                              AppShell.showTab(context, AppTab.reminders),
+                          child: const Text('Xem lịch ›'),
+                        ),
+                      ],
+                    ),
+                    if (_feedbackMessage != null) ...[
+                      _buildFeedbackBanner(),
+                      const SizedBox(height: 12),
+                    ],
+                    if (isLoading)
+                      _buildLoadingCard()
+                    else if (hasError)
+                      _buildErrorCard()
+                    else if (cards.isEmpty)
+                      _buildEmptyCard()
+                    else ...[
+                      if (summary != null &&
+                          completed == summary.total &&
+                          completed > 0)
+                        _buildAllDoneCard(),
+                      SimpleModeDoseCarousel(
+                        key: ValueKey(_viewDay),
+                        doses: cards,
+                        nextDose: next?.dose,
+                        saving: useOffline
+                            ? _offlineSaving
+                            : (schedule?.saving ?? false),
+                        onConfirm: (card) =>
+                            _confirmNext(card, schedule, useOffline),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -298,40 +479,75 @@ class _SimpleModeHomeScreenState extends State<SimpleModeHomeScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, SimpleModeController simpleMode) {
-    final minH = SimpleModeScaling.scaledTapTarget(context);
-    return SimpleModeScalableRow(
-      leading: Text(
-        'Chế độ đơn giản',
-        style:
-            SimpleModeTextStyles.heading.copyWith(color: SimpleModeColors.ink),
-      ),
-      trailing: OutlinedButton.icon(
-        key: const Key('simple-mode-exit-button'),
-        onPressed: () => unawaited(simpleMode.setEnabled(false)),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: SimpleModeColors.ink,
-          backgroundColor: SimpleModeColors.surface,
-          minimumSize: Size(SimpleModeSizes.minTapTarget, minH),
-          side: const BorderSide(
-            color: SimpleModeColors.border,
-            width: SimpleModeSizes.borderWidth,
-          ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: SimpleModeSizes.spacingMd,
-            vertical: SimpleModeSizes.spacingSm,
-          ),
-        ),
-        icon: const Icon(Icons.close, size: 22, color: SimpleModeColors.ink),
-        label: Text(
-          'Thoát chế độ đơn giản',
-          softWrap: true,
-          style: SimpleModeTextStyles.bodyStrong.copyWith(
-            color: SimpleModeColors.ink,
+  SimpleModeNextDose _describeDose(
+    HistoryDose dose,
+    DateTime now,
+    HomeScheduleController? controller,
+    bool useOffline,
+    List<Medication> medications,
+  ) {
+    final schedule = useOffline
+        ? _offlineSchedules[dose.scheduleId]
+        : controller?.scheduleOf(dose.scheduleId);
+    // Meal timing belongs to a user's medication plan, not to the catalog drug.
+    final medication = medications.where((medication) {
+      if (schedule != null) {
+        return medication.id == '${schedule.userMedicationId}';
+      }
+      return medication.schedules.any((entry) => entry.id == dose.scheduleId);
+    }).firstOrNull;
+    final pendingSync = useOffline
+        ? _offlinePendingKeys
+            .contains((dose.scheduleId, dose.scheduledAt.toUtc()))
+        : (controller?.isPending(dose) ?? false);
+    return SimpleModeNextDoseSelector.describe(
+      dose,
+      now: now,
+      schedule: schedule,
+      medication: medication,
+      pendingSync: pendingSync,
+    );
+  }
+
+  Future<void> _openAddMedication() async {
+    await Navigator.pushNamed(context, AppRoutes.addMedication);
+    if (mounted) await _retry();
+  }
+
+  Future<void> _requestExit(SimpleModeController controller) async {
+    final exit = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Tắt chế độ đơn giản?',
+                  style: SimpleModeTextStyles.title),
+              const SizedBox(height: 8),
+              const Text('Chữ sẽ nhỏ lại và có nhiều nút hơn.',
+                  style: SimpleModeTextStyles.body),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.pop(sheetContext, false),
+                child: const Text('Giữ chế độ đơn giản'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                key: const Key('simple-mode-exit-confirm'),
+                onPressed: () => Navigator.pop(sheetContext, true),
+                child: const Text('Tắt, dùng giao diện đầy đủ'),
+              ),
+            ],
           ),
         ),
       ),
     );
+    if (mounted && exit == true) await controller.setEnabled(false);
   }
 
   Widget _buildFeedbackBanner() {
@@ -431,106 +647,6 @@ class _SimpleModeHomeScreenState extends State<SimpleModeHomeScreen> {
             label: 'Thử lại',
             icon: Icons.refresh,
             onPressed: _retry,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNextDoseCard(
-    BuildContext context,
-    SimpleModeNextDose next,
-    HomeScheduleController? schedule,
-    DateTime now,
-    bool useOffline,
-  ) {
-    final isSaving = useOffline ? _offlineSaving : (schedule?.saving ?? false);
-    final timeStr = HistoryFormat.time(next.dose.scheduledAt);
-    final label = next.isPendingSync
-        ? 'Đã lưu · Đang chờ đồng bộ'
-        : next.canConfirm
-            ? 'Đến giờ uống thuốc'
-            : nextDoseLabel(next.dose, now);
-
-    final buttonLabel = next.isPendingSync
-        ? 'Đã lưu · Đang chờ đồng bộ'
-        : isSaving
-            ? 'Đang ghi nhận…'
-            : next.canConfirm
-                ? 'Đã uống'
-                : 'Chưa đến giờ uống';
-
-    return SimpleModeContrastCard(
-      backgroundColor: SimpleModeColors.surface,
-      borderColor: SimpleModeColors.border,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: SimpleModeColors.brandTint,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: SimpleModeSizes.spacingMd,
-                vertical: SimpleModeSizes.spacingSm,
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.access_time,
-                    size: SimpleModeSizes.iconSize,
-                    color: SimpleModeColors.brand,
-                  ),
-                  const SizedBox(width: SimpleModeSizes.spacingSm),
-                  Expanded(
-                    child: Text(
-                      label,
-                      softWrap: true,
-                      style: SimpleModeTextStyles.bodyStrong.copyWith(
-                        color: SimpleModeColors.brand,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: SimpleModeSizes.spacingLg),
-          Text(
-            timeStr,
-            style: SimpleModeTextStyles.display.copyWith(
-              fontSize: 40.0,
-              height: 1.2,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: SimpleModeColors.ink,
-            ),
-          ),
-          const SizedBox(height: SimpleModeSizes.spacingSm),
-          Text(
-            next.dose.medicationName,
-            softWrap: true,
-            style: SimpleModeTextStyles.title.copyWith(
-              color: SimpleModeColors.ink,
-            ),
-          ),
-          const SizedBox(height: SimpleModeSizes.spacingSm),
-          Text(
-            'Số lượng: ${next.dosageText}',
-            softWrap: true,
-            style: SimpleModeTextStyles.bodyStrong.copyWith(
-              color: SimpleModeColors.inkMuted,
-            ),
-          ),
-          const SizedBox(height: SimpleModeSizes.spacingXl),
-          SimpleModeActionButton(
-            key: const Key('simple-mode-confirm-button'),
-            label: buttonLabel,
-            icon: next.isPendingSync ? Icons.cloud_done_outlined : Icons.check,
-            onPressed: (!next.canConfirm || isSaving)
-                ? null
-                : () => _confirmNext(next, schedule, useOffline),
           ),
         ],
       ),

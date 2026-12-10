@@ -2,6 +2,8 @@ import '../../domain/entities/adherence_history.dart';
 
 enum HistoryDayMarker { complete, missed, pending }
 
+enum HistoryDayPeriod { morning, afternoon, evening }
+
 abstract final class HistoryFormat {
   static DateTime vietnam(DateTime instant) =>
       instant.toUtc().add(const Duration(hours: 7));
@@ -10,6 +12,16 @@ abstract final class HistoryFormat {
   static DateTime today(DateTime instant) => date(vietnam(instant));
   static DateTime month(DateTime calendar) =>
       DateTime.utc(calendar.year, calendar.month);
+
+  static List<DateTime> previousSevenDays(DateTime today) => List.generate(
+      7, (index) => date(today).subtract(Duration(days: index + 1)));
+
+  static HistoryDayPeriod dayPeriod(DateTime instant) =>
+      switch (vietnam(instant).hour) {
+        < 11 => HistoryDayPeriod.morning,
+        < 18 => HistoryDayPeriod.afternoon,
+        _ => HistoryDayPeriod.evening,
+      };
 
   static List<DateTime> week(DateTime calendar) {
     final first = date(calendar).subtract(Duration(days: calendar.weekday - 1));

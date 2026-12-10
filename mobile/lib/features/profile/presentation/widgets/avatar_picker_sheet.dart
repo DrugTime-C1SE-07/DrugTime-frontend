@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
 import '../../../../core/utils/app_assets.dart';
 import '../../../../shared/widgets/two_column_grid.dart';
 import '../state/profile_controller.dart';
 
-Future<void> showAvatarPicker(BuildContext context) =>
+Future<void> showAvatarPicker(BuildContext context,
+        {bool simpleMode = false}) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -12,11 +14,12 @@ Future<void> showAvatarPicker(BuildContext context) =>
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       useSafeArea: true,
-      builder: (_) => const AvatarPickerSheet(),
+      builder: (_) => AvatarPickerSheet(simpleMode: simpleMode),
     );
 
 class AvatarPickerSheet extends StatelessWidget {
-  const AvatarPickerSheet({super.key});
+  const AvatarPickerSheet({super.key, this.simpleMode = false});
+  final bool simpleMode;
   static const _labels = [
     'Bé trai',
     'Bé gái',
@@ -32,11 +35,17 @@ class AvatarPickerSheet extends StatelessWidget {
         child: Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Chọn ảnh đại diện', style: AppTextStyles.heading),
+        Text('Chọn ảnh đại diện',
+            textAlign: TextAlign.center,
+            style: simpleMode
+                ? SimpleModeTextStyles.heading
+                : AppTextStyles.heading),
         if (c.avatarError != null) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(c.avatarError!,
-              style: AppTextStyles.captionStrong
+              style: (simpleMode
+                      ? SimpleModeTextStyles.bodyStrong
+                      : AppTextStyles.captionStrong)
                   .copyWith(color: AppColors.danger)),
         ],
         const SizedBox(height: AppSpacing.lg),
@@ -60,7 +69,11 @@ class AvatarPickerSheet extends StatelessWidget {
                                 height: 64,
                                 fit: BoxFit.cover,
                                 excludeFromSemantics: true)),
-                        Text(_labels[i]),
+                        Text(_labels[i],
+                            textAlign: TextAlign.center,
+                            style: simpleMode
+                                ? const TextStyle(fontSize: 18)
+                                : null),
                       ])),
                 )),
         ]),
@@ -70,7 +83,8 @@ class AvatarPickerSheet extends StatelessWidget {
                 backgroundColor: AppColors.brandTint,
                 foregroundColor: AppColors.brand),
             onPressed: () => Navigator.pop(context),
-            child: const Text('Đóng')),
+            child: Text('Đóng',
+                style: simpleMode ? const TextStyle(fontSize: 18) : null)),
       ]),
     ));
   }

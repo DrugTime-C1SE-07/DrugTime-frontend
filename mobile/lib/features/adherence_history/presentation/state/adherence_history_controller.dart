@@ -43,7 +43,8 @@ class AdherenceHistoryController extends ChangeNotifier {
   (int, DateTime)? _homeConfirmedOccurrence;
   int? _homeConfirmationAccessRevision;
 
-  DateTime get today => HistoryFormat.today(_clock());
+  DateTime get now => _clock();
+  DateTime get today => HistoryFormat.today(now);
   bool get canGoNext => selectedMonth.isBefore(HistoryFormat.month(today));
   bool get canGoPrevious => selectedMonth.year > 1 || selectedMonth.month > 1;
   bool expanded(int id) => _expanded.contains(id);
@@ -176,6 +177,83 @@ class AdherenceHistoryController extends ChangeNotifier {
   }
 
   Future<void> load() => _read(keep: false);
+
+  Future<void> loadToday() {
+    final day = today;
+    final currentMonth = HistoryFormat.month(day);
+    if (selectedDay == day &&
+        selectedMonth == currentMonth &&
+        mode == HistoryMode.date) {
+      return refresh();
+    }
+    selectedDay = day;
+    selectedMonth = currentMonth;
+    mode = HistoryMode.date;
+    return load();
+  }
+
+  /// Reads historical dates independently of the selected day/month and the
+  /// projected upcoming doses. A null result means the access session ended.
+  Future<AdherenceHistory?> readDateRange({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    if (_disposed) return null;
+    if (_revoked) throw const HistoryFailure(HistoryFailureKind.consent);
+    final patient = _patientId;
+    if (patient == null) {
+      throw const HistoryFailure(HistoryFailureKind.unauthorized);
+    }
+    final repository = _repository;
+    if (repository == null) {
+      throw const HistoryFailure(HistoryFailureKind.unconfigured);
+    }
+    if (from.year < 1 ||
+        from != HistoryFormat.date(from) ||
+        to != HistoryFormat.date(to) ||
+        to.isBefore(from) ||
+        to.isAfter(today) ||
+        to.difference(from).inDays >= 90) {
+      throw const HistoryFailure(HistoryFailureKind.validation);
+    }
+    final revision = _accessRevision;
+    try {
+      final result =
+          await repository.fetch(from: from, to: to, mode: HistoryMode.date);
+      if (_disposed || revision != _accessRevision) return null;
+      if (result.patientId != patient ||
+          result.mode != HistoryMode.date ||
+          result.from != from ||
+          result.to != to) {
+        throw const HistoryFailure(HistoryFailureKind.invalidResponse);
+      }
+      return result;
+    } on HistoryFailure catch (failure) {
+      if (_disposed || revision != _accessRevision) return null;
+      _invalidateRangeAccess(failure);
+      rethrow;
+    } on ApiException catch (exception) {
+      if (_disposed || revision != _accessRevision) return null;
+      final failure = HistoryFailure(switch (exception.statusCode) {
+        401 => HistoryFailureKind.unauthorized,
+        403 => HistoryFailureKind.forbidden,
+        _ => HistoryFailureKind.unavailable,
+      });
+      _invalidateRangeAccess(failure);
+      throw failure;
+    }
+  }
+
+  void _invalidateRangeAccess(HistoryFailure failure) {
+    if (!failure.removesAccess) return;
+    _accessRevision++;
+    _homeConfirmedOccurrence = null;
+    _homeConfirmationAccessRevision = null;
+    _schedulesById = {};
+    _invalidateRead();
+    error = failure;
+    _notify();
+  }
 
   /// Vào lại tab hoặc kéo để tải lại: dữ liệu đang hiện được giữ tới khi có kết quả mới.
   /// Vẫn gọi API (qua PEP) như [load]; chưa có dữ liệu thì giống [load].

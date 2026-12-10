@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../simple_mode/presentation/state/simple_mode_controller.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
+import '../widgets/medication_card.dart' show MedicationAppearanceTile;
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/notification/reminder_scheduler.dart';
 import '../../../auth/presentation/state/auth_controller.dart';
@@ -191,8 +194,9 @@ class _EditMedicationScreenState extends State<EditMedicationScreen> {
                         const SizedBox(width: AppSpacing.sm),
                         FilledButton(
                           onPressed: () {
-                            final raw =
-                                customController.text.trim().replaceAll(',', '.');
+                            final raw = customController.text
+                                .trim()
+                                .replaceAll(',', '.');
                             final parsed = double.tryParse(raw);
                             if (parsed == null || parsed <= 0 || parsed > 10) {
                               setSheetState(() {
@@ -410,8 +414,7 @@ class _EditMedicationScreenState extends State<EditMedicationScreen> {
     final daysValid = _frequency.isAsNeeded || _daysOfWeek.isNotEmpty;
     if (!stockValid || !daysValid) {
       setState(() {
-        _stockError =
-            stockValid ? null : 'Nhập số nguyên từ 0 đến $_maxStock.';
+        _stockError = stockValid ? null : 'Nhập số nguyên từ 0 đến $_maxStock.';
         _daysError = daysValid ? null : 'Chọn ít nhất một ngày uống.';
       });
       _toast(
@@ -436,19 +439,18 @@ class _EditMedicationScreenState extends State<EditMedicationScreen> {
             ? widget.medication.reminderEnabled
             : _reminderEnabled);
 
-    final edited = widget.medication
-        .withAppearance(_pillShape, _pillColor)
-        .copyWith(
-          dosePerIntake: _dose,
-          frequency: _frequency,
-          timing: _timing,
-          times: _frequency.isAsNeeded ? const [] : _times,
-          daysOfWeek: sortedDays,
-          maxDosesPerDay: _frequency.isAsNeeded ? _maxDoses : null,
-          stockRemaining: parsedStock,
-          clearStock: parsedStock == null,
-          reminderEnabled: effectiveReminder,
-        );
+    final edited =
+        widget.medication.withAppearance(_pillShape, _pillColor).copyWith(
+              dosePerIntake: _dose,
+              frequency: _frequency,
+              timing: _timing,
+              times: _frequency.isAsNeeded ? const [] : _times,
+              daysOfWeek: sortedDays,
+              maxDosesPerDay: _frequency.isAsNeeded ? _maxDoses : null,
+              stockRemaining: parsedStock,
+              clearStock: parsedStock == null,
+              reminderEnabled: effectiveReminder,
+            );
 
     final patch = MedicationApiMapper.patchBody(widget.medication, edited);
     final reminderChanged = !_frequency.isAsNeeded &&
@@ -690,8 +692,209 @@ class _EditMedicationScreenState extends State<EditMedicationScreen> {
     if (leave && mounted) Navigator.of(context).pop();
   }
 
+  void _stepSimpleDose(bool increase) {
+    final choices = increase ? _dosePresets : _dosePresets.reversed;
+    final next = choices
+        .where((value) => increase ? value > _dose : value < _dose)
+        .firstOrNull;
+    if (next == null) return;
+    setState(() => _dose = next);
+    _markDirty();
+  }
+
+  Widget _buildSimpleEdit() => PopScope(
+        canPop: !_dirty || _saving,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _leaveIfConfirmed();
+        },
+        child: Scaffold(
+          backgroundColor: SimpleModeColors.surfaceMuted,
+          appBar: AppBar(
+            backgroundColor: SimpleModeColors.surfaceMuted,
+            leadingWidth: 68,
+            leading: Center(
+                child: IconButton.filledTonal(
+              tooltip: 'Quay lại',
+              onPressed: _leaveIfConfirmed,
+              icon: const Icon(Icons.chevron_left),
+            )),
+            titleSpacing: 0,
+            toolbarHeight: 76,
+            title: const Text('Sửa thông tin thuốc',
+                style: SimpleModeTextStyles.title, maxLines: 2),
+          ),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  margin: const EdgeInsets.only(bottom: 20),
+                  color: SimpleModeColors.surface,
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(children: [
+                      MedicationAppearanceTile(
+                          medication: widget.medication, size: 56),
+                      const SizedBox(width: 16),
+                      Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            Text(widget.medication.name,
+                                style: SimpleModeTextStyles.title),
+                            if (widget.medication.strength.isNotEmpty)
+                              Text(widget.medication.strength,
+                                  style: SimpleModeTextStyles.body),
+                            if (_effectiveDosageForm case final form?)
+                              Text(form, style: SimpleModeTextStyles.body),
+                          ])),
+                    ]),
+                  ),
+                ),
+                const Text('Mỗi lần uống', style: SimpleModeTextStyles.heading),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                      color: SimpleModeColors.surface,
+                      borderRadius: BorderRadius.circular(36)),
+                  child: Row(children: [
+                    IconButton.filledTonal(
+                      tooltip: 'Giảm liều',
+                      onPressed:
+                          _saving || !_dosePresets.any((value) => value < _dose)
+                              ? null
+                              : () => _stepSimpleDose(false),
+                      icon: const Icon(Icons.remove),
+                    ),
+                    Expanded(
+                        child: OutlinedButton(
+                      onPressed: _saving ? null : _pickDose,
+                      child: Text(
+                          '${formatQuantity(_dose)} ${widget.medication.unit}'),
+                    )),
+                    IconButton.filledTonal(
+                      tooltip: 'Tăng liều',
+                      onPressed:
+                          _saving || !_dosePresets.any((value) => value > _dose)
+                              ? null
+                              : () => _stepSimpleDose(true),
+                      icon: const Icon(Icons.add),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 16),
+                if (_frequency.isAsNeeded)
+                  OutlinedButton(
+                      onPressed: _saving ? null : _pickFrequency,
+                      child: const Text('Khi cần · Đổi lịch'))
+                else ...[
+                  const Text('Giờ uống', style: SimpleModeTextStyles.heading),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final time in _times)
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide.none,
+                          shape: const StadiumBorder(),
+                          backgroundColor: SimpleModeColors.surface,
+                        ),
+                        onPressed: _saving ? null : () => _editTime(time),
+                        child: Text(time.format()),
+                      ),
+                  ]),
+                  if (_times.length < _maxIntakeTimes) ...[
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      onPressed: _saving ? null : _addTime,
+                      style: FilledButton.styleFrom(
+                        shape: const StadiumBorder(),
+                        backgroundColor: SimpleModeColors.brandTint,
+                        foregroundColor: SimpleModeColors.brand,
+                      ),
+                      child: const Text('+ Thêm giờ'),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text('Ngày uống',
+                            style: SimpleModeTextStyles.heading),
+                        TextButton(
+                            onPressed: _saving ? null : _selectEveryDay,
+                            child: Text(_daysOfWeek.length == 7
+                                ? 'Hằng ngày'
+                                : 'Chọn cả tuần')),
+                      ]),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final (index, label) in const [
+                      'T2',
+                      'T3',
+                      'T4',
+                      'T5',
+                      'T6',
+                      'T7',
+                      'CN'
+                    ].indexed)
+                      FilterChip(
+                        label: Text(label, style: SimpleModeTextStyles.body),
+                        selectedColor: SimpleModeColors.brandTint,
+                        backgroundColor: SimpleModeColors.surface,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                        selected: _daysOfWeek.contains(index + 1),
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        onSelected:
+                            _saving ? null : (_) => _toggleDay(index + 1),
+                      ),
+                  ]),
+                  if (_daysError != null)
+                    Text(_daysError!,
+                        style: SimpleModeTextStyles.body
+                            .copyWith(color: SimpleModeColors.danger)),
+                ],
+                const SizedBox(height: 16),
+                const Text('Uống khi nào', style: SimpleModeTextStyles.heading),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final timing in IntakeTiming.values)
+                    ChoiceChip(
+                      selectedColor: SimpleModeColors.brandTint,
+                      backgroundColor: SimpleModeColors.surface,
+                      shape: const StadiumBorder(),
+                      label: Text(
+                          timing == IntakeTiming.anytime
+                              ? 'Bất kỳ'
+                              : timing.label,
+                          style: SimpleModeTextStyles.body),
+                      selected: _timing == timing,
+                      onSelected: _saving
+                          ? null
+                          : (_) {
+                              setState(() => _timing = timing);
+                              _markDirty();
+                            },
+                    ),
+                ]),
+                const SizedBox(height: 20),
+                FilledButton(
+                    style: FilledButton.styleFrom(shape: const StadiumBorder()),
+                    onPressed: _saving ? null : _saveMedication,
+                    child: Text(_saving ? 'Đang lưu…' : 'Tiếp tục')),
+              ],
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (SimpleModeScope.maybeOf(context)?.enabled == true) {
+      return _buildSimpleEdit();
+    }
     final subtitle = drugSubtitle(
       widget.medication.activeIngredient,
       _effectiveDosageForm,
@@ -979,7 +1182,8 @@ class _EditMedicationScreenState extends State<EditMedicationScreen> {
                   key: const Key('edit_medication_reminder_switch'),
                   title: const Text('Bật nhắc nhở',
                       style: AppTextStyles.bodyStrong),
-                  subtitle: Text(reminderSubtitle, style: AppTextStyles.caption),
+                  subtitle:
+                      Text(reminderSubtitle, style: AppTextStyles.caption),
                   value: _reminderEnabled,
                   activeThumbColor: AppColors.brand,
                   onChanged: (val) {

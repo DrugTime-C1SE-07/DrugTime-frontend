@@ -3,6 +3,8 @@ import '../../../../app/router.dart';
 import '../../../../shared/widgets/profile_flow_widgets.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
+import '../../../simple_mode/presentation/state/simple_mode_controller.dart';
 import '../../domain/entities/health_profile.dart';
 import '../state/email_change_controller.dart';
 import '../state/profile_controller.dart';
@@ -50,6 +52,7 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final c = ProfileScope.of(context);
+    final simpleMode = SimpleModeScope.maybeOf(context)?.enabled ?? false;
     final mediaQuery = MediaQuery.of(context);
     final missingBottomInset =
         (mediaQuery.viewPadding.bottom - mediaQuery.padding.bottom)
@@ -59,7 +62,7 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
       _formGeneration = c.generation;
       _formKey = GlobalKey<_PersonalFormState>();
     }
-    return ScaffoldMessenger(
+    final page = ScaffoldMessenger(
       key: _messengerKey,
       child: Scaffold(
         backgroundColor: AppColors.canvas,
@@ -72,13 +75,15 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const ProfileNotices(hideSuccessNotice: true),
+                      ProfileNotices(
+                          hideSuccessNotice: true, simpleMode: simpleMode),
                       if (c.profile == null && c.loading)
                         const ProfileLoading(),
                       if (c.profile != null && !c.denied)
                         _PersonalForm(
                           key: _formKey,
                           profile: c.profile!,
+                          simpleMode: simpleMode,
                           onEmailChanged: _onEmailChanged,
                         ),
                     ]))),
@@ -104,12 +109,22 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
                           ),
                         ),
                         onPressed: c.saving || c.loading ? null : _saveProfile,
-                        child: Text(c.saving ? 'Đang lưu…' : 'Lưu thay đổi')),
+                        child: Text(c.saving ? 'Đang lưu…' : 'Lưu thay đổi',
+                            style: simpleMode
+                                ? const TextStyle(fontSize: 18)
+                                : null)),
                   ),
                 ),
               )
             : null,
       ),
+    );
+    if (!simpleMode) return page;
+    return TooltipTheme(
+      data: TooltipTheme.of(context).copyWith(
+        textStyle: const TextStyle(fontSize: 18, color: Colors.white),
+      ),
+      child: page,
     );
   }
 
@@ -132,6 +147,11 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
   void _showSuccessSnackBar(String message) {
     final messenger = _messengerKey.currentState;
     if (messenger == null) return;
+    final simpleMode = context
+            .getInheritedWidgetOfExactType<SimpleModeScope>()
+            ?.notifier
+            ?.enabled ??
+        false;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -152,7 +172,10 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
             Expanded(
               child: Text(
                 message,
-                style: AppTextStyles.bodyStrong.copyWith(
+                style: (simpleMode
+                        ? SimpleModeTextStyles.bodyStrong
+                        : AppTextStyles.bodyStrong)
+                    .copyWith(
                   color: AppColors.brand,
                 ),
               ),
@@ -167,9 +190,11 @@ class _PersonalForm extends StatefulWidget {
   const _PersonalForm({
     super.key,
     required this.profile,
+    required this.simpleMode,
     required this.onEmailChanged,
   });
   final HealthProfile profile;
+  final bool simpleMode;
   final Future<void> Function(String newEmail) onEmailChanged;
   @override
   State<_PersonalForm> createState() => _PersonalFormState();
@@ -225,6 +250,7 @@ class _PersonalFormState extends State<_PersonalForm> {
     final today = ProfileDraft.todayInVietnam(DateTime.now());
     final selected = await showDatePicker(
         context: context,
+        builder: widget.simpleMode ? _largeDatePicker : null,
         initialDate: _dob == null || _dob!.isAfter(today) ? today : _dob!,
         firstDate: DateTime(1800),
         lastDate: today);
@@ -236,6 +262,44 @@ class _PersonalFormState extends State<_PersonalForm> {
     field.didChange(selected);
   }
 
+  Widget _largeDatePicker(BuildContext context, Widget? child) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    TextStyle large(TextStyle? style) =>
+        (style ?? const TextStyle()).copyWith(fontSize: 18);
+    final action =
+        TextButton.styleFrom(textStyle: SimpleModeTextStyles.bodyStrong);
+    return Theme(
+      data: theme.copyWith(
+        textTheme: text.copyWith(
+          bodySmall: large(text.bodySmall),
+          bodyMedium: large(text.bodyMedium),
+          titleSmall: large(text.titleSmall),
+          labelSmall: large(text.labelSmall),
+        ),
+        tooltipTheme: theme.tooltipTheme.copyWith(
+          textStyle: const TextStyle(fontSize: 18, color: Colors.white),
+        ),
+        datePickerTheme: theme.datePickerTheme.copyWith(
+          dayStyle: SimpleModeTextStyles.body,
+          weekdayStyle: SimpleModeTextStyles.bodyStrong,
+          yearStyle: SimpleModeTextStyles.body,
+          headerHelpStyle: SimpleModeTextStyles.bodyStrong,
+          headerHeadlineStyle: SimpleModeTextStyles.title,
+          cancelButtonStyle: action,
+          confirmButtonStyle: action,
+          inputDecorationTheme: InputDecorationTheme(
+            labelStyle: large(theme.inputDecorationTheme.labelStyle),
+            hintStyle: large(theme.inputDecorationTheme.hintStyle),
+            errorStyle: large(theme.inputDecorationTheme.errorStyle),
+            errorMaxLines: 3,
+          ),
+        ),
+      ),
+      child: child!,
+    );
+  }
+
   Future<bool> _save() async {
     if (!_formKey.currentState!.validate()) return false;
     final c = ProfileScope.read(context);
@@ -243,9 +307,8 @@ class _PersonalFormState extends State<_PersonalForm> {
       fullName: _name.text,
       dateOfBirth: _dob!,
       gender: _gender!,
-      email: _email.text.trim().isEmpty
-          ? null
-          : _email.text.trim().toLowerCase(),
+      email:
+          _email.text.trim().isEmpty ? null : _email.text.trim().toLowerCase(),
       phone: _phone.text,
     ));
     if (mounted && saved) setState(() => _dirty = false);
@@ -259,6 +322,14 @@ class _PersonalFormState extends State<_PersonalForm> {
   @override
   Widget build(BuildContext context) {
     final c = ProfileScope.of(context);
+    final simpleMode = widget.simpleMode;
+    final valueStyle =
+        simpleMode ? SimpleModeTextStyles.body : profileFieldTextStyle;
+    final actionStyle = simpleMode ? const TextStyle(fontSize: 18) : null;
+    final changeEmail = _useOtpEmailChange(context);
+    const emailActionKey = Key('change-email-button');
+    final onEmailChange = c.saving ? null : _openEmailChange;
+    const emailActionLabel = 'Đổi email';
     const suffixPencil = Center(widthFactor: 1, child: ProfileIcon('p-pencil'));
     return Form(
         key: _formKey,
@@ -267,23 +338,30 @@ class _PersonalFormState extends State<_PersonalForm> {
           ProfileFlowCard(
               color: AppColors.brandTint,
               padding: EdgeInsets.zero,
-              child: _AvatarBlock(onTap: () => showAvatarPicker(context))),
+              child: _AvatarBlock(
+                actionStyle: actionStyle,
+                onTap: () => showAvatarPicker(context, simpleMode: simpleMode),
+              )),
           const SizedBox(height: 16),
           ProfileField(
               label: 'Họ và tên',
+              simpleMode: simpleMode,
               child: TextFormField(
                   key: const Key('profile-name'),
                   controller: _name,
                   enabled: !c.saving,
-                  style: profileFieldTextStyle,
+                  style: valueStyle,
                   onChanged: (_) => _dirty = true,
                   textCapitalization: TextCapitalization.words,
                   validator: (v) => ProfileDraft.validateName(v ?? ''),
                   decoration: profileFieldDecoration(
-                      hintText: 'Nhập họ và tên', suffixIcon: suffixPencil))),
-          ProfileFieldPair(children: [
+                      simpleMode: simpleMode,
+                      hintText: 'Nhập họ và tên',
+                      suffixIcon: suffixPencil))),
+          ProfileFieldPair(simpleMode: simpleMode, children: [
             ProfileField(
                 label: 'Ngày sinh',
+                simpleMode: simpleMode,
                 child: FormField<DateTime>(
                   key: ValueKey('dob-${_dob?.toIso8601String()}'),
                   initialValue: _dob,
@@ -293,35 +371,34 @@ class _PersonalFormState extends State<_PersonalForm> {
                       onTap: c.saving ? null : () => _pickDate(field),
                       child: InputDecorator(
                           decoration: profileFieldDecoration(
+                              simpleMode: simpleMode,
                               errorText: field.errorText,
                               suffixIcon: suffixPencil),
                           child: Text(
                               _dob == null
                                   ? 'Chọn ngày sinh'
                                   : '${_dob!.day.toString().padLeft(2, '0')}/${_dob!.month.toString().padLeft(2, '0')}/${_dob!.year}',
-                              style: profileFieldTextStyle))),
+                              style: valueStyle))),
                 )),
             ProfileField(
                 label: 'Giới tính',
+                simpleMode: simpleMode,
                 child: DropdownButtonFormField<String>(
                   initialValue: _gender,
                   isExpanded: true,
-                  style: profileFieldTextStyle.copyWith(
+                  style: valueStyle.copyWith(
                       fontFamily:
                           Theme.of(context).textTheme.bodyMedium?.fontFamily),
                   icon: const ProfileIcon('p-chevron-down'),
-                  hint: const Text('Chọn giới tính',
-                      style: profileFieldTextStyle),
-                  items: const [
+                  itemHeight: simpleMode ? null : kMinInteractiveDimension,
+                  hint: Text('Chọn giới tính', style: valueStyle),
+                  items: [
                     DropdownMenuItem(
-                        value: 'nam',
-                        child: Text('Nam', style: profileFieldTextStyle)),
+                        value: 'nam', child: Text('Nam', style: valueStyle)),
                     DropdownMenuItem(
-                        value: 'nu',
-                        child: Text('Nữ', style: profileFieldTextStyle)),
+                        value: 'nu', child: Text('Nữ', style: valueStyle)),
                     DropdownMenuItem(
-                        value: 'khac',
-                        child: Text('Khác', style: profileFieldTextStyle))
+                        value: 'khac', child: Text('Khác', style: valueStyle))
                   ],
                   validator: (v) =>
                       v == null ? 'Vui lòng chọn giới tính' : null,
@@ -331,23 +408,27 @@ class _PersonalFormState extends State<_PersonalForm> {
                             _gender = v;
                             _dirty = true;
                           }),
-                  decoration: profileFieldDecoration(),
+                  decoration: profileFieldDecoration(simpleMode: simpleMode),
                 )),
           ]),
           ProfileField(
               label: 'Số điện thoại',
+              simpleMode: simpleMode,
               child: TextFormField(
                   key: const Key('profile-phone'),
                   controller: _phone,
                   enabled: !c.saving,
-                  style: profileFieldTextStyle,
+                  style: valueStyle,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
                   onChanged: (_) => _dirty = true,
                   decoration: profileFieldDecoration(
-                      hintText: 'Nhập số điện thoại', suffixIcon: suffixPencil))),
+                      simpleMode: simpleMode,
+                      hintText: 'Nhập số điện thoại',
+                      suffixIcon: suffixPencil))),
           ProfileField(
               label: 'Email',
+              simpleMode: simpleMode,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -355,8 +436,8 @@ class _PersonalFormState extends State<_PersonalForm> {
                       key: const Key('profile-email'),
                       controller: _email,
                       enabled: !c.saving,
-                      readOnly: _useOtpEmailChange(context),
-                      style: profileFieldTextStyle,
+                      readOnly: changeEmail,
+                      style: valueStyle,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.done,
                       validator: (v) {
@@ -367,23 +448,42 @@ class _PersonalFormState extends State<_PersonalForm> {
                         }
                         return ProfileDraft.validateEmail(value);
                       },
-                      onChanged: _useOtpEmailChange(context)
+                      onChanged: changeEmail
                           ? null
                           : (_) => setState(() => _dirty = true),
                       decoration: profileFieldDecoration(
+                          simpleMode: simpleMode,
                           hintText: 'Nhập email',
                           helperText: _email.text.trim().isEmpty
                               ? null
-                              : _useOtpEmailChange(context)
+                              : changeEmail
                                   ? 'Email đăng nhập hiện tại. Cần xác minh OTP email cũ và mới để đổi.'
                                   : 'Email này dùng để đăng nhập và nhận OTP lần sau.',
-                          suffixIcon: _useOtpEmailChange(context)
-                              ? TextButton(
-                                  key: const Key('change-email-button'),
-                                  onPressed: c.saving ? null : _openEmailChange,
-                                  child: const Text('Đổi email'),
-                                )
+                          suffixIcon: changeEmail
+                              ? (simpleMode
+                                  ? null
+                                  : TextButton(
+                                      key: emailActionKey,
+                                      onPressed: onEmailChange,
+                                      child: const Text(emailActionLabel),
+                                    ))
                               : suffixPencil)),
+                  if (simpleMode && changeEmail)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: OutlinedButton(
+                          key: emailActionKey,
+                          onPressed: onEmailChange,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          child: const Text(emailActionLabel,
+                              style: SimpleModeTextStyles.bodyStrong),
+                        ),
+                      ),
+                    ),
                 ],
               )),
           const SizedBox(height: AppSpacing.xl),
@@ -393,8 +493,9 @@ class _PersonalFormState extends State<_PersonalForm> {
 
 /// Khối ảnh đại diện: avatar 84, badge camera 26 và link đổi ảnh (Figma S08-1).
 class _AvatarBlock extends StatelessWidget {
-  const _AvatarBlock({required this.onTap});
+  const _AvatarBlock({required this.onTap, this.actionStyle});
   final VoidCallback onTap;
+  final TextStyle? actionStyle;
   @override
   Widget build(BuildContext context) => Column(children: [
         Semantics(
@@ -417,6 +518,8 @@ class _AvatarBlock extends StatelessWidget {
                               border: Border.all(color: AppColors.border)),
                           child: const Center(child: ProfileIcon('p-camera')))),
                 ]))),
-        TextButton(onPressed: onTap, child: const Text('Đổi ảnh đại diện')),
+        TextButton(
+            onPressed: onTap,
+            child: Text('Đổi ảnh đại diện', style: actionStyle)),
       ]);
 }

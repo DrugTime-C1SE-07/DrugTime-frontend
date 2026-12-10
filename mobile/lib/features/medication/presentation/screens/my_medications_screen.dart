@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../simple_mode/presentation/state/simple_mode_controller.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
+import '../../../simple_mode/presentation/screens/simple_interaction_warning_screen.dart';
+import '../../../interaction_check/domain/entities/interaction_check_result.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/utils/app_assets.dart';
+import '../../../../core/notification/notification_preferences.dart';
 import '../../../adherence_history/presentation/utils/reminder_palette.dart';
 import '../../../home/presentation/widgets/home_dose_timeline.dart'
     show PressScale;
@@ -117,6 +123,12 @@ class _MyMedicationsScreenState extends State<MyMedicationsScreen>
   Widget build(BuildContext context) {
     final controller = MedicationScope.of(context);
     final all = controller.medications;
+    if (SimpleModeScope.maybeOf(context)?.enabled == true) {
+      return SimpleInteractionLookup(
+        builder: (context, snapshot, retry) =>
+            _buildSimpleList(controller, snapshot, retry),
+      );
+    }
     final matches = _filter(all);
     final active = matches.where((m) => m.isActive).toList();
     final stopped = matches.where((m) => !m.isActive).toList();
@@ -237,6 +249,143 @@ class _MyMedicationsScreenState extends State<MyMedicationsScreen>
       ],
     ];
   }
+
+  Widget _buildSimpleList(
+    MedicationController controller,
+    AsyncSnapshot<InteractionCheckResult> interaction,
+    VoidCallback retry,
+  ) {
+    final medications = controller.medications;
+    final sections = [
+      (
+        'Đang dùng',
+        medications.where((medication) => medication.isActive).toList()
+      ),
+      (
+        'Đã ngừng',
+        medications.where((medication) => !medication.isActive).toList()
+      ),
+    ];
+    return ColoredBox(
+      color: SimpleModeColors.surfaceMuted,
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            Row(children: [
+              Expanded(
+                  child: Text('Thuốc của tôi',
+                      style:
+                          SimpleModeTextStyles.title.copyWith(fontSize: 32))),
+              IconButton.filled(
+                tooltip: 'Thêm thuốc',
+                style: IconButton.styleFrom(minimumSize: const Size.square(56)),
+                onPressed: _openAddMedication,
+                icon: const Icon(LucideIcons.plus),
+              ),
+            ]),
+            const SizedBox(height: 16),
+            if (controller.isLoading && controller.medications.isEmpty)
+              const Center(child: CircularProgressIndicator())
+            else if (controller.loadError != null)
+              TextButton(
+                  onPressed: controller.load,
+                  child: const Text('Không tải được thuốc · Thử lại'))
+            else if (controller.medications.isEmpty)
+              FilledButton(
+                  onPressed: _openAddMedication,
+                  child: const Text('Thêm thuốc')),
+            if (interaction.hasError && controller.medications.isNotEmpty)
+              TextButton(
+                  onPressed: retry,
+                  child: const Text('Không tải được tương tác · Thử lại')),
+            for (final (label, items) in sections)
+              if (items.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 12),
+                  child: Semantics(
+                    header: true,
+                    child: Text(label, style: SimpleModeTextStyles.heading),
+                  ),
+                ),
+                for (final medication in items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Material(
+                      key: ValueKey('simple-medication-${medication.id}'),
+                      color: SimpleModeColors.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      elevation: 2,
+                      shadowColor: Colors.black26,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () => _openMedicationDetail(medication),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(children: [
+                                  MedicationAppearanceTile(
+                                      medication: medication, size: 56),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                      child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(medication.name,
+                                          style: SimpleModeTextStyles.title),
+                                      const SizedBox(height: 4),
+                                      Text(simpleMedicationSummary(medication),
+                                          style: SimpleModeTextStyles.body),
+                                    ],
+                                  )),
+                                  const SizedBox(width: 8),
+                                  const Icon(LucideIcons.chevronRight,
+                                      size: 20),
+                                ]),
+                                if (medication.isActive &&
+                                    medication.isLowStock &&
+                                    (NotificationPreferencesScope.maybeOf(
+                                                context)
+                                            ?.reminders
+                                            .lowStockAlerts ??
+                                        true))
+                                  _simpleWarningLabel(
+                                      'Còn ${medication.stockRemaining} ${medication.unit} — sắp hết'),
+                                if (medication.isActive &&
+                                    simpleMedicationFindings(
+                                            interaction.data, medication)
+                                        .isNotEmpty)
+                                  _simpleWarningLabel('Có cảnh báo tương tác'),
+                              ]),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _simpleWarningLabel(String label) => Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: SimpleModeColors.cautionBg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(LucideIcons.triangleAlert,
+              size: 20, color: SimpleModeColors.caution),
+          const SizedBox(width: 8),
+          Flexible(child: Text(label, style: SimpleModeTextStyles.body)),
+        ]),
+      );
 
   /// Trạng thái dùng/ngừng lần dựng trước của mỗi thuốc, để nhận ra thẻ vừa đổi nhóm.
   final _lastActive = <String, bool>{};
