@@ -1,4 +1,4 @@
-import type { Medication, MedicationInput, MedicationPage } from "../types/medication";
+import type { Medication, MedicationInput, MedicationPage, RemovedCatalogStatus, RemovedMedication } from "../types/medication";
 import { browserRequest, jsonOptions } from "./browser-client";
 
 const endpoint = "/api/session/medications";
@@ -32,3 +32,28 @@ export function patchMedication(original: Medication, input: MedicationInput) {
   return browserRequest<Medication>(`${endpoint}/${original.id}`, jsonOptions("PATCH", payload));
 }
 export const deleteMedication = (id: number) => browserRequest<void>(`${endpoint}/${id}`, { method: "DELETE" });
+
+export const REMOVAL_REASONS: Record<RemovedCatalogStatus, string> = {
+  rut_so_dang_ky: "Bị rút số đăng ký",
+  khong_con_trong_nguon: "Không còn trong nguồn",
+  admin_go: "Admin gỡ",
+};
+
+export const REMOVED_PAGE_SIZE = 20;
+
+export function isRemovalReason(value: unknown): value is RemovedCatalogStatus {
+  return typeof value === "string" && Object.hasOwn(REMOVAL_REASONS, value);
+}
+
+export function removedQuery(reason: string, skip: number, limit = REMOVED_PAGE_SIZE): string {
+  const query = new URLSearchParams({ skip: String(skip), limit: String(limit) });
+  if (isRemovalReason(reason)) query.set("catalog_status", reason);
+  return query.toString();
+}
+
+/** Thuốc bị nguồn rút số đăng ký không được khôi phục (backend trả 409). */
+export const canRestore = (medication: Pick<RemovedMedication, "catalog_status">) =>
+  medication.catalog_status !== "rut_so_dang_ky";
+
+export const restoreMedication = (id: number) =>
+  browserRequest<Medication>(`${endpoint}/${id}/restore`, jsonOptions("POST", {}));

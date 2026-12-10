@@ -7,6 +7,32 @@ export 'pill_appearance.dart';
 
 enum MedicationStatus { active, stopped }
 
+/// Trạng thái thuốc trong danh mục quốc gia (QD-36). Thuốc bị gỡ vẫn dùng được, chỉ cảnh báo.
+enum CatalogStatus {
+  active('active'),
+  withdrawnRegistration('rut_so_dang_ky'),
+  missingFromSource('khong_con_trong_nguon'),
+  removedByAdmin('admin_go'),
+
+  /// Giá trị server mới mà bản app này chưa biết: vẫn coi là bị gỡ.
+  unknown('');
+
+  const CatalogStatus(this.apiValue);
+
+  final String apiValue;
+
+  /// Thiếu field (dữ liệu cũ) thì coi là [active].
+  static CatalogStatus fromApi(Object? value) {
+    if (value == null) return active;
+    for (final s in values) {
+      if (s != unknown && s.apiValue == value) return s;
+    }
+    return unknown;
+  }
+
+  bool get isRemoved => this != active;
+}
+
 enum IntakeTiming {
   beforeMeal('Trước ăn'),
   afterMeal('Sau ăn'),
@@ -189,6 +215,8 @@ class Medication {
     this.reminderEnabled = true,
     this.pillShape,
     this.pillColor,
+    this.catalogStatus = CatalogStatus.active,
+    this.catalogRemovedAt,
   });
 
   /// Còn từ ngần này đơn vị trở xuống thì coi là sắp hết.
@@ -224,6 +252,10 @@ class Medication {
   /// Hình và màu người bệnh chọn (S07-M2b); `null` = chưa chọn, hiển thị icon theo dạng bào chế.
   final PillShape? pillShape;
   final PillColor? pillColor;
+
+  /// Trạng thái trong danh mục; khác [CatalogStatus.active] thì hiện banner cảnh báo.
+  final CatalogStatus catalogStatus;
+  final DateTime? catalogRemovedAt;
 
   bool get isActive => status == MedicationStatus.active;
 
@@ -291,6 +323,8 @@ class Medication {
       reminderEnabled: reminderEnabled ?? this.reminderEnabled,
       pillShape: pillShape,
       pillColor: pillColor,
+      catalogStatus: catalogStatus,
+      catalogRemovedAt: catalogRemovedAt,
     );
   }
 
@@ -316,5 +350,7 @@ class Medication {
         reminderEnabled: reminderEnabled,
         pillShape: shape,
         pillColor: color,
+        catalogStatus: catalogStatus,
+        catalogRemovedAt: catalogRemovedAt,
       );
 }

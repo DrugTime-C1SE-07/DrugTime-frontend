@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/notification/notification_preferences.dart';
 import '../../domain/entities/medication.dart';
+import 'catalog_removal_banner.dart';
 import 'medication_labels.dart';
 import 'pill_appearance_icon.dart';
 
@@ -94,6 +95,11 @@ class MedicationCard extends StatelessWidget {
                                   label:
                                       'Sắp hết · ${med.stockLabel!.toLowerCase()}'),
                             ],
+                            if (CatalogRemovalBanner.visibleFor(med)) ...[
+                              const SizedBox(height: AppSpacing.xs),
+                              CatalogRemovalBanner(
+                                  medication: med, compact: true),
+                            ],
                           ],
                         ),
                       ),
@@ -142,6 +148,9 @@ class MedicationCard extends StatelessWidget {
       parts.add(med.scheduleSummary);
       if (med.times.isNotEmpty) parts.add('Giờ uống ${med.timesLabel}');
       if (showLowStock && med.isLowStock) parts.add('Sắp hết thuốc');
+      if (CatalogRemovalBanner.visibleFor(med)) {
+        parts.add(CatalogRemovalBanner.reasonFor(med.catalogStatus));
+      }
       if (med.stockLabel != null) parts.add(med.stockLabel!);
     }
     return parts.join('. ');

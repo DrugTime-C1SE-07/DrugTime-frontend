@@ -175,6 +175,11 @@ Future<void> main() async {
         await notificationService.showReceivedReminder(id, body);
       }
     },
+    showCatalogRemovedForeground: (id, body) async {
+      if (authController.isAuthenticated && !authController.isSigningOut) {
+        await notificationService.showCatalogRemoved(id, body);
+      }
+    },
   );
 
   DeviceTokenCoordinator? tokens;

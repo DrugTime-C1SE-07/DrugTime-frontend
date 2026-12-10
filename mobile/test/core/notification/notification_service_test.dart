@@ -23,6 +23,15 @@ class FamilyPlatform extends MockNotificationPlatform
   }
 }
 
+class CatalogRemovedPlatform extends FamilyPlatform
+    implements CatalogRemovalNotificationPlatform {
+  final shown = <(int, String)>[];
+  @override
+  Future<void> showCatalogRemoved(int id, String body) async {
+    shown.add((id, body));
+  }
+}
+
 class ReceivedReminderPlatform extends FamilyPlatform
     implements DoseReminderNotificationPlatform {
   final received = <int>[];
@@ -143,6 +152,29 @@ void main() {
         payload: 'family:broken'));
     expect(service.consumeFamilyId(), isNull);
     expect(service.consumeInvalidFamilyPayload(), true);
+  });
+  test('catalog_removed: hiện thông báo chung, bấm vào không điều hướng',
+      () async {
+    final platform = CatalogRemovedPlatform();
+    final service = NotificationService(platform: platform);
+    await service.init();
+    final family = <int?>[];
+    NotificationPayload? reminder;
+    service.onFamilyAction = family.add;
+    service.setNotificationActionHandler((p) => reminder = p);
+
+    await service.showCatalogRemoved(41, 'Cập nhật danh mục');
+    platform.onResponseCallback!(const NotificationResponse(
+        notificationResponseType: NotificationResponseType.selectedNotification,
+        payload: 'catalog_removed:41'));
+
+    expect(platform.shown, [(41, 'Cập nhật danh mục')]);
+    expect(platform.ids, isEmpty);
+    expect(family, isEmpty);
+    expect(reminder, isNull);
+    expect(service.consumeFamilyId(), isNull);
+    expect(service.consumeInvalidFamilyPayload(), isFalse);
+    expect(service.pendingPayload, isNull);
   });
   group('NotificationService.requestNotificationsPermission (M1)', () {
     test('forwards to a platform that can request the permission', () async {
