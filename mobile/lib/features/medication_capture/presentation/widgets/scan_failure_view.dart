@@ -9,10 +9,12 @@ class ScanFailureBody extends StatelessWidget {
     super.key,
     required this.title,
     required this.description,
+    this.simpleMode = false,
   });
 
   final String title;
   final String description;
+  final bool simpleMode;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -41,7 +43,7 @@ class ScanFailureBody extends StatelessWidget {
                   title,
                   textAlign: TextAlign.center,
                   style: AppTextStyles.heading.copyWith(
-                    fontSize: 20,
+                    fontSize: simpleMode ? 24 : 20,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -50,7 +52,7 @@ class ScanFailureBody extends StatelessWidget {
                   description,
                   textAlign: TextAlign.center,
                   style: AppTextStyles.body.copyWith(
-                    fontSize: 17,
+                    fontSize: simpleMode ? 18 : 17,
                     color: AppColors.inkMuted,
                   ),
                 ),
@@ -65,23 +67,25 @@ class ScanFailureBody extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.card),
                     boxShadow: AppShadows.cardElevation,
                   ),
-                  child: const Column(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _FailureTipRow(
-                        badgeKey: Key('tip-badge-light'),
+                        badgeKey: const Key('tip-badge-light'),
                         icon: LucideIcons.sun,
                         iconColor: AppColors.caution,
                         badgeColor: AppColors.cautionBg,
                         text: 'Đủ ánh sáng, không bị loá',
+                        simpleMode: simpleMode,
                       ),
-                      SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: AppSpacing.lg),
                       _FailureTipRow(
-                        badgeKey: Key('tip-badge-frame'),
+                        badgeKey: const Key('tip-badge-frame'),
                         icon: LucideIcons.scanLine,
                         iconColor: AppColors.brand,
                         badgeColor: AppColors.brandTint,
                         text: 'Tên thuốc nằm trong khung',
+                        simpleMode: simpleMode,
                       ),
                     ],
                   ),
@@ -100,6 +104,7 @@ class _FailureTipRow extends StatelessWidget {
     required this.iconColor,
     required this.badgeColor,
     required this.text,
+    required this.simpleMode,
   });
 
   final Key badgeKey;
@@ -107,6 +112,7 @@ class _FailureTipRow extends StatelessWidget {
   final Color iconColor;
   final Color badgeColor;
   final String text;
+  final bool simpleMode;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -126,7 +132,7 @@ class _FailureTipRow extends StatelessWidget {
             child: Text(
               text,
               style: AppTextStyles.body.copyWith(
-                fontSize: 17,
+                fontSize: simpleMode ? 18 : 17,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -151,6 +157,7 @@ class ScanFailureActions extends StatelessWidget {
     required this.onChooseAnother,
     required this.onRetake,
     required this.onExit,
+    this.simpleMode = false,
   });
 
   final bool isLockedFailure;
@@ -162,100 +169,109 @@ class ScanFailureActions extends StatelessWidget {
   final VoidCallback onChooseAnother;
   final VoidCallback onRetake;
   final VoidCallback onExit;
+  final bool simpleMode;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(20, AppSpacing.md, 20, AppSpacing.lg),
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: isLockedFailure
-              ? [
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(AppSizes.primaryButton),
-                    ),
-                    onPressed: busy ? null : onExit,
-                    child: Text(cleanupPending ? 'Thử dọn lại' : 'Đóng'),
+  Widget build(BuildContext context) {
+    final style = simpleMode ? const TextStyle(fontSize: 18) : null;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, AppSpacing.md, 20, AppSpacing.lg),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: isLockedFailure
+            ? [
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(AppSizes.primaryButton),
                   ),
-                ]
-              : canRetry
-                  ? [
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize:
-                              const Size.fromHeight(AppSizes.primaryButton),
-                        ),
-                        onPressed: busy ? null : onRetry,
-                        icon: const Icon(LucideIcons.refreshCw),
-                        label: const Text('Thử lại'),
+                  onPressed: busy ? null : onExit,
+                  child: Text(cleanupPending ? 'Thử dọn lại' : 'Đóng',
+                      style: style),
+                ),
+              ]
+            : canRetry
+                ? [
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize:
+                            const Size.fromHeight(AppSizes.primaryButton),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize:
-                              const Size.fromHeight(AppSizes.primaryButton),
-                        ),
-                        onPressed: busy ? null : onManualEntry,
-                        child: const Text('Tìm thuốc thủ công'),
+                      onPressed: busy ? null : onRetry,
+                      icon: const Icon(LucideIcons.refreshCw),
+                      label: Text('Thử lại', style: style),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize:
+                            const Size.fromHeight(AppSizes.primaryButton),
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextButton(
-                              onPressed: busy ? null : onChooseAnother,
-                              child: const Text(
-                                'Chọn ảnh khác',
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                      onPressed: busy ? null : onManualEntry,
+                      child: Text('Tìm thuốc thủ công', style: style),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            onPressed: busy ? null : onChooseAnother,
+                            child: Text(
+                              'Chọn ảnh khác',
+                              style: style,
+                              textAlign: TextAlign.center,
+                              maxLines: simpleMode ? null : 2,
+                              overflow:
+                                  simpleMode ? null : TextOverflow.ellipsis,
                             ),
                           ),
-                          Expanded(
-                            child: TextButton(
-                              onPressed: busy ? null : onRetake,
-                              child: const Text(
-                                'Chụp lại',
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                        ),
+                        Expanded(
+                          child: TextButton(
+                            onPressed: busy ? null : onRetake,
+                            child: Text(
+                              'Chụp lại',
+                              style: style,
+                              textAlign: TextAlign.center,
+                              maxLines: simpleMode ? null : 2,
+                              overflow:
+                                  simpleMode ? null : TextOverflow.ellipsis,
                             ),
                           ),
-                        ],
-                      ),
-                    ]
-                  : [
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize:
-                              const Size.fromHeight(AppSizes.primaryButton),
                         ),
-                        onPressed: busy ? null : onManualEntry,
-                        child: const Text('Tìm thuốc thủ công'),
+                      ],
+                    ),
+                  ]
+                : [
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize:
+                            const Size.fromHeight(AppSizes.primaryButton),
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      TextButton(
-                        onPressed: busy ? null : onChooseAnother,
-                        child: const Text('Chọn ảnh khác'),
+                      onPressed: busy ? null : onManualEntry,
+                      child: Text('Tìm thuốc thủ công', style: style),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    TextButton(
+                      onPressed: busy ? null : onChooseAnother,
+                      child: Text('Chọn ảnh khác', style: style),
+                    ),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize:
+                            const Size.fromHeight(AppSizes.primaryButton),
                       ),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize:
-                              const Size.fromHeight(AppSizes.primaryButton),
-                        ),
-                        onPressed: busy ? null : onRetake,
-                        icon: const Icon(LucideIcons.scanLine),
-                        label: const Text('Chụp lại'),
-                      ),
-                    ],
-        ),
-      );
+                      onPressed: busy ? null : onRetake,
+                      icon: const Icon(LucideIcons.scanLine),
+                      label: Text('Chụp lại', style: style),
+                    ),
+                  ],
+      ),
+    );
+  }
 }

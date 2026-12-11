@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
+import '../../../simple_mode/presentation/state/simple_mode_controller.dart';
 import '../../../consent/presentation/state/consent_controller.dart';
 import '../../../medication/domain/entities/dose_unit.dart';
 import '../../../medication/domain/entities/medication.dart';
@@ -285,9 +287,8 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
         _cleanupPending = !clean;
         _failureTitle =
             clean ? 'Phiên đăng nhập đã hết hạn' : 'Chưa dọn được ảnh tạm';
-        _failure = clean
-            ? failure!.message
-            : 'Chưa dọn được ảnh tạm. Hãy thử lại.';
+        _failure =
+            clean ? failure!.message : 'Chưa dọn được ảnh tạm. Hãy thử lại.';
         _screen = _Screen.failure;
         _busy = false;
       });
@@ -511,123 +512,137 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
   Widget build(BuildContext context) {
     final camera = _camera;
     final isFailure = _screen == _Screen.failure;
+    final simpleMode = SimpleModeScope.maybeOf(context)?.enabled ?? false;
+    final fullScreenResult = simpleMode && _screen == _Screen.result;
+    final lightSurface = isFailure || fullScreenResult;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_exit());
       },
       child: Scaffold(
-        backgroundColor: isFailure ? AppColors.canvas : AppColors.cameraCanvas,
+        backgroundColor: fullScreenResult
+            ? AppColors.surface
+            : isFailure
+                ? AppColors.canvas
+                : AppColors.cameraCanvas,
         body: SafeArea(
           child: Column(
             children: [
-              _buildHeader(isFailure: isFailure),
+              _buildHeader(
+                  lightSurface: lightSurface,
+                  largeText: simpleMode && lightSurface),
               Expanded(
-                child: isFailure
-                    ? ScanFailureBody(
-                        title: _failureTitle,
-                        description:
-                            _failure ?? 'Hãy quét lại theo gợi ý bên dưới.',
-                      )
-                    : LayoutBuilder(builder: (context, constraints) {
-                        final showingResult = _screen != _Screen.camera;
-                        final viewport = Size(
-                          constraints.maxWidth,
-                          constraints.maxHeight,
-                        );
-                        final frameRect = computeScanFrameRect(viewport);
-                        if (!showingResult) {
-                          _scanCropRect = toCaptureCropRect(frameRect, viewport);
-                        }
-                        final frameHeight =
-                            (constraints.maxHeight * .38).clamp(120.0, 220.0);
-                        return Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Positioned.fill(
-                              child: showingResult
-                                  ? const ColoredBox(
-                                      color: AppColors.cameraSurface,
-                                    )
-                                  : _cameraViewport(camera, frameRect),
-                            ),
-                            if (showingResult)
-                              Positioned(
-                                top: 48,
-                                left: 36,
-                                right: 36,
-                                height: frameHeight,
-                                child: Container(
-                                  key: const Key('scan-preview'),
-                                  color: AppColors.cameraControl,
-                                  child: Center(
-                                    child: _image != null
-                                        ? Image.memory(
-                                            _image!,
-                                            fit: BoxFit.contain,
-                                            excludeFromSemantics: true,
-                                          )
-                                        : const SizedBox.shrink(),
-                                  ),
-                                ),
-                              ),
-                            if (showingResult)
-                              Positioned(
-                                top: 48,
-                                left: 36,
-                                right: 36,
-                                height: frameHeight,
-                                child: const CustomPaint(
-                                  key: Key('scan-frame'),
-                                  painter: ScanCornersPainter(),
-                                ),
-                              ),
-                            if (_screen == _Screen.recognizing)
-                              Positioned.fill(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: _failDuringRecognition,
-                                ),
-                              ),
-                            if (_screen == _Screen.recognizing ||
-                                _screen == _Screen.result)
-                              Align(
-                                alignment: Alignment.bottomCenter,
-                                child: GestureDetector(
-                                  key: _screen == _Screen.recognizing
-                                      ? const Key('scan-recognizing')
-                                      : null,
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: _screen == _Screen.recognizing
-                                      ? _failDuringRecognition
-                                      : null,
-                                  // Below the photo on normal phones; on very
-                                  // short screens it may cover part of the photo
-                                  // so the pinned buttons always fit.
-                                  child: _resultSheet(math.min(
+                child: fullScreenResult
+                    ? _resultPanel(simpleMode: true)
+                    : isFailure
+                        ? ScanFailureBody(
+                            simpleMode: simpleMode,
+                            title: _failureTitle,
+                            description:
+                                _failure ?? 'Hãy quét lại theo gợi ý bên dưới.',
+                          )
+                        : LayoutBuilder(builder: (context, constraints) {
+                            final showingResult = _screen != _Screen.camera;
+                            final viewport = Size(
+                              constraints.maxWidth,
+                              constraints.maxHeight,
+                            );
+                            final frameRect = computeScanFrameRect(viewport);
+                            if (!showingResult) {
+                              _scanCropRect =
+                                  toCaptureCropRect(frameRect, viewport);
+                            }
+                            final frameHeight = (constraints.maxHeight * .38)
+                                .clamp(120.0, 220.0);
+                            final belowFrame = math.max(0.0,
+                                constraints.maxHeight - 48 - frameHeight - 8);
+                            final maxSheetHeight = simpleMode && belowFrame > 0
+                                ? belowFrame
+                                : math.min(
                                     constraints.maxHeight,
                                     math.max(
                                       _minResultSheetHeight,
-                                      math.max(
-                                        constraints.maxHeight * .5,
-                                        constraints.maxHeight -
-                                            48 -
-                                            frameHeight -
-                                            8,
+                                      math.max(constraints.maxHeight * .5,
+                                          belowFrame),
+                                    ),
+                                  );
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Positioned.fill(
+                                  child: showingResult
+                                      ? const ColoredBox(
+                                          color: AppColors.cameraSurface,
+                                        )
+                                      : _cameraViewport(camera, frameRect),
+                                ),
+                                if (showingResult)
+                                  Positioned(
+                                    top: 48,
+                                    left: 36,
+                                    right: 36,
+                                    height: frameHeight,
+                                    child: Container(
+                                      key: const Key('scan-preview'),
+                                      color: AppColors.cameraControl,
+                                      child: Center(
+                                        child: _image != null
+                                            ? Image.memory(
+                                                _image!,
+                                                fit: BoxFit.contain,
+                                                excludeFromSemantics: true,
+                                              )
+                                            : const SizedBox.shrink(),
                                       ),
                                     ),
-                                  )),
-                                ),
-                              ),
-                          ],
-                        );
-                      }),
+                                  ),
+                                if (showingResult)
+                                  Positioned(
+                                    top: 48,
+                                    left: 36,
+                                    right: 36,
+                                    height: frameHeight,
+                                    child: const CustomPaint(
+                                      key: Key('scan-frame'),
+                                      painter: ScanCornersPainter(),
+                                    ),
+                                  ),
+                                if (_screen == _Screen.recognizing)
+                                  Positioned.fill(
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: _failDuringRecognition,
+                                    ),
+                                  ),
+                                if (_screen == _Screen.recognizing ||
+                                    _screen == _Screen.result)
+                                  Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: GestureDetector(
+                                      key: _screen == _Screen.recognizing
+                                          ? const Key('scan-recognizing')
+                                          : null,
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: _screen == _Screen.recognizing
+                                          ? _failDuringRecognition
+                                          : null,
+                                      child: _resultPanel(
+                                        sheetHeight: maxSheetHeight,
+                                        simpleMode: simpleMode,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          }),
               ),
               if (_screen == _Screen.camera) _cameraActions(),
               if (isFailure)
                 ListenableBuilder(
                   listenable: _ocr ?? _empty,
                   builder: (_, __) => ScanFailureActions(
+                    simpleMode: simpleMode,
                     isLockedFailure: _isLockedFailure,
                     cleanupPending: _cleanupPending,
                     canRetry: _ocr?.canRetry ?? false,
@@ -646,16 +661,16 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
     );
   }
 
-  Widget _buildHeader({required bool isFailure}) {
+  Widget _buildHeader({required bool lightSurface, required bool largeText}) {
     final stepLabel = switch (_screen) {
       _Screen.failure => 'Bước 1/3 · Chưa đọc được',
       _Screen.recognizing => 'Bước 1/3 · Đang đọc vỏ hộp',
       _Screen.result => 'Bước 1/3 · Đã nhận diện',
       _Screen.camera => 'Bước 1/3 · Quét vỏ',
     };
-    final activeColor = isFailure ? AppColors.brand : AppColors.cameraAccent;
+    final activeColor = lightSurface ? AppColors.brand : AppColors.cameraAccent;
     final inactiveColor =
-        isFailure ? AppColors.border : AppColors.cameraOutline;
+        lightSurface ? AppColors.border : AppColors.cameraOutline;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, AppSpacing.sm, 20, AppSpacing.md),
       child: Column(
@@ -669,12 +684,12 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
                 child: Text(
                   'Quét vỏ thuốc',
                   textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: largeText ? null : 1,
+                  overflow: largeText ? null : TextOverflow.ellipsis,
                   style: AppTextStyles.heading.copyWith(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: isFailure ? AppColors.ink : AppColors.onCamera,
+                    color: lightSurface ? AppColors.ink : AppColors.onCamera,
                   ),
                 ),
               ),
@@ -695,9 +710,12 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
           Text(
             stepLabel,
             key: const Key('scan-step-label'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.captionStrong.copyWith(color: activeColor),
+            maxLines: largeText ? null : 1,
+            overflow: largeText ? null : TextOverflow.ellipsis,
+            style: (largeText
+                    ? SimpleModeTextStyles.bodyStrong
+                    : AppTextStyles.captionStrong)
+                .copyWith(color: activeColor),
           ),
           const SizedBox(height: AppSpacing.sm),
           Row(
@@ -727,11 +745,10 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
     return ListenableBuilder(
       listenable: camera,
       builder: (_, __) {
-        final showCameraIssue =
-            camera.permissionStatus == CapturePermission.denied ||
-                camera.permissionStatus ==
-                    CapturePermission.permanentlyDenied ||
-                camera.error != null;
+        final showCameraIssue = camera.permissionStatus ==
+                CapturePermission.denied ||
+            camera.permissionStatus == CapturePermission.permanentlyDenied ||
+            camera.error != null;
         if (showCameraIssue) {
           return ColoredBox(
             color: AppColors.cameraCanvas,
@@ -877,10 +894,10 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   IconButton(
-                    onPressed: _camera?.source.ready == true &&
-                            _camera?.busy == false
-                        ? _capture
-                        : null,
+                    onPressed:
+                        _camera?.source.ready == true && _camera?.busy == false
+                            ? _capture
+                            : null,
                     tooltip: 'Chụp ảnh',
                     padding: EdgeInsets.zero,
                     icon: Container(
@@ -950,60 +967,94 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
 
   static final ChangeNotifier _empty = ChangeNotifier();
 
-  /// [maxHeight] keeps the sheet below the photo so the box stays visible
-  /// while the user compares it with the one result. Only the card scrolls: the
-  /// buttons stay pinned at the bottom of the sheet (adhoc-20261120 nhận xét 2).
-  Widget _resultSheet(double maxHeight) => Container(
-        key: const Key('scan-result-sheet'),
-        width: double.infinity,
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        padding: const EdgeInsets.fromLTRB(20, AppSpacing.md, 20, AppSpacing.md),
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: _screen == _Screen.recognizing
-            ? SingleChildScrollView(child: _recognizingContent())
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _sheetHandle(),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Có đúng thuốc trên vỏ hộp không?',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.heading,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      key: const Key('scan-result-scroll'),
-                      child: _candidate == null
-                          ? const SizedBox.shrink()
-                          : OcrSingleResultCard(
-                              candidate: _candidate!,
-                              strengthUnverified: _ocr?.result?.reasons
-                                      .contains('strength_unverified') ??
-                                  false,
-                              checkReminder: _checkReminder,
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  if (_candidate != null)
-                    OcrResultActions(
-                      onConfirm: _confirm,
-                      onNotThis: _manualEntry,
-                      onRetake: _retake,
-                    )
-                  else
-                    TextButton(
-                      onPressed: _retake,
-                      child: const Text('Chụp lại'),
-                    ),
-                ],
-              ),
+  /// A null [sheetHeight] uses the entire result screen in Simple Mode.
+  Widget _resultPanel({double? sheetHeight, required bool simpleMode}) {
+    final title = Text(
+      'Có đúng thuốc trên vỏ hộp không?',
+      textAlign: TextAlign.center,
+      style: simpleMode ? SimpleModeTextStyles.title : AppTextStyles.heading,
+    );
+    final card = _candidate == null
+        ? const SizedBox.shrink()
+        : OcrSingleResultCard(
+            candidate: _candidate!,
+            strengthUnverified:
+                _ocr?.result?.reasons.contains('strength_unverified') ?? false,
+            checkReminder: _checkReminder,
+            simpleMode: simpleMode,
+          );
+    final actions = _candidate != null
+        ? OcrResultActions(
+            onConfirm: _confirm,
+            onNotThis: _manualEntry,
+            onRetake: _retake,
+            simpleMode: simpleMode,
+          )
+        : TextButton(
+            onPressed: _retake,
+            child: Text('Chụp lại',
+                style: simpleMode ? SimpleModeTextStyles.bodyStrong : null),
+          );
+    if (sheetHeight == null) {
+      final photo = _image;
+      return ListView(
+        key: const Key('scan-full-screen-result'),
+        padding: const EdgeInsets.fromLTRB(20, AppSpacing.md, 20, 24),
+        children: [
+          Semantics(header: true, child: title),
+          const SizedBox(height: 16),
+          card,
+          if (photo != null) ...[
+            const SizedBox(height: 12),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Xem ảnh đã quét',
+                  style: SimpleModeTextStyles.bodyStrong),
+              children: [
+                Image.memory(
+                  photo,
+                  height: 200,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Ảnh vỏ thuốc đã quét',
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
+          actions,
+        ],
       );
+    }
+    return Container(
+      key: const Key('scan-result-sheet'),
+      width: double.infinity,
+      constraints: BoxConstraints(maxHeight: sheetHeight),
+      padding: const EdgeInsets.fromLTRB(20, AppSpacing.md, 20, AppSpacing.md),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: _screen == _Screen.recognizing
+          ? SingleChildScrollView(child: _recognizingContent(simpleMode))
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _sheetHandle(),
+                const SizedBox(height: 14),
+                title,
+                const SizedBox(height: AppSpacing.md),
+                Flexible(
+                  child: SingleChildScrollView(
+                    key: const Key('scan-result-scroll'),
+                    child: card,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                actions,
+              ],
+            ),
+    );
+  }
 
   /// Title + the three pinned buttons + a little of the card.
   static const double _minResultSheetHeight = 340;
@@ -1020,7 +1071,7 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
       );
 
   /// Steps share one style and the bar follows the real OCR stage (nhận xét 1).
-  Widget _recognizingContent() => ListenableBuilder(
+  Widget _recognizingContent(bool simpleMode) => ListenableBuilder(
         listenable: _ocr ?? _empty,
         builder: (_, __) {
           final stage = _ocr?.stage ?? OcrStage.recognizing;
@@ -1038,7 +1089,7 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
                     child: Text(
                       'Đang nhận diện thuốc...',
                       style: AppTextStyles.title.copyWith(
-                        fontSize: 22,
+                        fontSize: simpleMode ? 26 : 22,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1056,14 +1107,14 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
                   builder: (_, value, __) => LinearProgressIndicator(
                     key: const Key('scan-progress'),
                     value: value,
-                    minHeight: 7,
+                    minHeight: simpleMode ? 10 : 7,
                     color: AppColors.brand,
                     backgroundColor: AppColors.brandTint,
                   ),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              RecognitionSteps(stage: stage),
+              RecognitionSteps(stage: stage, simpleMode: simpleMode),
               const SizedBox(height: AppSpacing.xs),
               Container(
                 key: const Key('scan-privacy-banner'),
@@ -1085,7 +1136,10 @@ class _ScanMedicationScreenState extends State<ScanMedicationScreen>
                     Expanded(
                       child: Text(
                         'Ảnh chỉ xử lý trên máy, không gửi đi',
-                        style: AppTextStyles.caption.copyWith(
+                        style: (simpleMode
+                                ? SimpleModeTextStyles.body
+                                : AppTextStyles.caption)
+                            .copyWith(
                           color: AppColors.ink,
                           fontWeight: FontWeight.w500,
                         ),

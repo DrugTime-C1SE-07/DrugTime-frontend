@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
+import '../../../simple_mode/presentation/widgets/simple_mode_warning_page.dart';
 import '../../domain/entities/drug_food_interaction.dart';
 
 /// Hiển thị hộp thoại cảnh báo tương tác thuốc & thức ăn/đồ uống (Task 4.06, Figma Frames S06d-1 & S06d-2).
@@ -8,8 +11,47 @@ import '../../domain/entities/drug_food_interaction.dart';
 /// Trả về `true` nếu người dùng quyết định tiếp tục lưu, hoặc `false`/`null` nếu quay lại chỉnh sửa.
 Future<bool?> showFoodWarningDialog(
   BuildContext context,
-  DrugFoodInteractionResult result,
-) {
+  DrugFoodInteractionResult result, {
+  bool fullScreen = false,
+}) {
+  if (fullScreen) {
+    final highRisk = result.highestSeverityLevel >= 3;
+    return SimpleModeWarningPage(
+      key: const Key('ocr-food-warning-screen'),
+      title: 'Tương tác thức ăn',
+      summary: 'Phát hiện ${result.warnings.length} tương tác '
+          '${highRisk ? 'nguy cơ cao' : 'với thức ăn'}',
+      disclaimer: result.disclaimer,
+      proceedLabel: 'Tôi đã hiểu và tiếp tục',
+      color: highRisk ? SimpleModeColors.danger : SimpleModeColors.caution,
+      tint: highRisk ? SimpleModeColors.dangerBg : SimpleModeColors.cautionBg,
+      children: [
+        for (final warning in result.warnings)
+          SimpleModeWarningCard(
+            title: '${warning.medicationName} và ${warning.foodName}',
+            status: '${warning.severity.tag} · ${warning.severity.label}',
+            statusColor: warning.severityLevel >= 3
+                ? SimpleModeColors.danger
+                : SimpleModeColors.caution,
+            description: warning.activeIngredient.trim().isEmpty
+                ? null
+                : 'Hoạt chất: ${warning.activeIngredient}',
+            details: [
+              ('Nhóm thực phẩm', warning.foodCategory),
+              ('Nguy cơ', warning.mechanismAndRisk),
+              ('Hướng xử lý', warning.recommendation),
+              ('Thời điểm dùng', warning.timingAdvice ?? ''),
+              ('Nguồn', warning.source),
+            ],
+          ),
+        if (result.insufficientDataMedications.isNotEmpty) ...[
+          const Text('Thuốc chưa đủ dữ liệu đối soát thức ăn',
+              style: SimpleModeTextStyles.heading),
+          ..._foodInsufficientMedicationCards(result),
+        ],
+      ],
+    ).show(context);
+  }
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -77,8 +119,27 @@ Future<bool?> showFoodNetworkErrorDialog(BuildContext context) {
 /// Hộp thoại thông báo khi thuốc chưa đủ dữ liệu hoạt chất để kiểm tra tương tác thức ăn (Q1, QD-37).
 Future<bool?> showFoodInsufficientDataDialog(
   BuildContext context,
-  DrugFoodInteractionResult result,
-) {
+  DrugFoodInteractionResult result, {
+  bool fullScreen = false,
+}) {
+  if (fullScreen) {
+    return SimpleModeWarningPage(
+      key: const Key('ocr-food-insufficient-screen'),
+      title: 'Thiếu dữ liệu đối soát',
+      summary: 'Chưa đủ dữ liệu kiểm tra tương tác thức ăn',
+      icon: LucideIcons.circleHelp,
+      disclaimer: result.disclaimer,
+      proceedLabel: 'Vẫn tiếp tục lưu',
+      proceedColor: SimpleModeColors.caution,
+      children: [
+        const Text(
+          'Chưa có đủ thông tin hoạt chất trong danh mục dược thư để đối soát tương tác với thức ăn và đồ uống.',
+          style: SimpleModeTextStyles.body,
+        ),
+        ..._foodInsufficientMedicationCards(result),
+      ],
+    ).show(context);
+  }
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -142,6 +203,11 @@ Future<bool?> showFoodInsufficientDataDialog(
     ),
   );
 }
+
+Iterable<Widget> _foodInsufficientMedicationCards(
+        DrugFoodInteractionResult result) =>
+    result.insufficientDataMedications
+        .map((name) => SimpleModeWarningCard(title: name, details: const []));
 
 class FoodWarningDialog extends StatelessWidget {
   const FoodWarningDialog({

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
+import '../../../simple_mode/presentation/widgets/simple_mode_warning_page.dart';
 import '../../domain/entities/interaction_check_result.dart';
 
 /// Hiển thị hộp thoại cảnh báo tương tác thuốc phân cấp theo Severity (PB24, Task 4.02, Figma S06c-1 & S06c-2).
@@ -8,14 +11,80 @@ import '../../domain/entities/interaction_check_result.dart';
 /// Trả về `true` nếu người dùng quyết định tiếp tục lưu, hoặc `false`/`null` nếu quay lại chỉnh sửa.
 Future<bool?> showInteractionWarningDialog(
   BuildContext context,
-  InteractionCheckResult result,
-) {
+  InteractionCheckResult result, {
+  bool fullScreen = false,
+}) {
+  if (fullScreen) {
+    return _fullScreenInteractionWarning(result).show(context);
+  }
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (context) => InteractionWarningDialog(result: result),
   );
 }
+
+SimpleModeWarningPage _fullScreenInteractionWarning(
+    InteractionCheckResult result) {
+  final contraindicated = result.hasContraindication;
+  return SimpleModeWarningPage(
+    key: const Key('ocr-interaction-warning-screen'),
+    title: 'Tương tác thuốc',
+    summary: 'Phát hiện ${result.interactions.length} tương tác thuốc',
+    disclaimer: result.disclaimer,
+    proceedLabel:
+        contraindicated ? 'Xác nhận và tiếp tục' : 'Đã hiểu và tiếp tục',
+    color: contraindicated ? SimpleModeColors.danger : SimpleModeColors.caution,
+    tint: contraindicated
+        ? SimpleModeColors.dangerBg
+        : SimpleModeColors.cautionBg,
+    proceedColor:
+        contraindicated ? SimpleModeColors.danger : SimpleModeColors.brand,
+    children: [
+      for (final finding in result.interactions)
+        SimpleModeWarningCard(
+          title: '${finding.medicationAName ?? finding.ingredientAName} và '
+              '${finding.medicationBName ?? finding.ingredientBName}',
+          status: switch (finding.severityLevel) {
+            4 => 'Chống chỉ định',
+            3 => 'Cân nhắc lợi ích / nguy cơ',
+            2 => 'Cần thận trọng phối hợp',
+            _ => 'Cần theo dõi khi dùng',
+          },
+          statusColor: switch (finding.severityLevel) {
+            4 => SimpleModeColors.danger,
+            2 || 3 => SimpleModeColors.caution,
+            _ => SimpleModeColors.info,
+          },
+          description:
+              'Hoạt chất: ${finding.ingredientAName} + ${finding.ingredientBName}',
+          details: [
+            ('Nguy cơ', finding.description),
+            ('Hướng xử lý', finding.warningMessage),
+            if (finding.minIntervalHours case final hours?)
+              (
+                'Khoảng cách tối thiểu',
+                '${hours.toString().replaceFirst(RegExp(r'\.0$'), '')} giờ'
+              ),
+            ('Nguồn', finding.source),
+          ],
+        ),
+      if (result.insufficientDataMedications.isNotEmpty) ...[
+        const Text('Thuốc chưa đủ dữ liệu hoạt chất để đối soát',
+            style: SimpleModeTextStyles.heading),
+        ..._insufficientMedicationCards(result),
+      ],
+    ],
+  );
+}
+
+Iterable<Widget> _insufficientMedicationCards(InteractionCheckResult result) =>
+    result.insufficientDataMedications
+        .map((medication) => SimpleModeWarningCard(
+              title: medication.medicationName,
+              description: medication.reason,
+              details: const [],
+            ));
 
 class InteractionWarningDialog extends StatelessWidget {
   const InteractionWarningDialog({
@@ -690,8 +759,27 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
 /// Hiển thị hộp thoại cảnh báo khi thuốc chưa đủ dữ liệu hoạt chất để đối soát (PB24, Task 4.02).
 Future<bool?> showInsufficientDataDialog(
   BuildContext context,
-  InteractionCheckResult result,
-) {
+  InteractionCheckResult result, {
+  bool fullScreen = false,
+}) {
+  if (fullScreen) {
+    return SimpleModeWarningPage(
+      key: const Key('ocr-interaction-insufficient-screen'),
+      title: 'Thiếu dữ liệu đối soát',
+      summary: 'Chưa đủ dữ liệu kiểm tra tương tác',
+      icon: LucideIcons.circleHelp,
+      disclaimer: result.disclaimer,
+      proceedLabel: 'Vẫn tiếp tục lưu',
+      proceedColor: SimpleModeColors.caution,
+      children: [
+        const Text(
+          'Chưa có đủ thông tin hoạt chất trong danh mục dược thư để đối soát tương tác thuốc.',
+          style: SimpleModeTextStyles.body,
+        ),
+        ..._insufficientMedicationCards(result),
+      ],
+    ).show(context);
+  }
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,

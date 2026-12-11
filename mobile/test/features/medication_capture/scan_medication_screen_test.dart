@@ -10,6 +10,7 @@ import 'package:drugtime_mobile/features/medication_capture/domain/capture_model
 import 'package:drugtime_mobile/features/medication_capture/domain/ocr_models.dart';
 import 'package:drugtime_mobile/features/medication_capture/presentation/state/capture_scope.dart';
 import 'package:drugtime_mobile/features/medication_capture/presentation/widgets/scan_camera_overlay.dart';
+import 'package:drugtime_mobile/features/simple_mode/presentation/state/simple_mode_controller.dart';
 import 'capture_controller_test.dart'
     show TestSource, TestStore, TestProcessor, makeImage;
 import 'ocr_controller_test.dart' show FakeReader, FakeMatcher;
@@ -66,6 +67,7 @@ void main() {
       FakeReader reader, FakeMatcher matcher,
       {TestProcessor? processor,
       TestStore? store,
+      bool simpleMode = false,
       TextScaler? textScaler}) async {
     final services = CaptureServices(
         store: store ?? TestStore(),
@@ -84,9 +86,14 @@ void main() {
         child: app,
       );
     }
+    final mode = SimpleModeController();
+    addTearDown(mode.dispose);
+    await mode.setEnabled(simpleMode);
     await tester.pumpWidget(MedicationScope(
         controller: medication,
-        child: CaptureScope(services: services, child: app)));
+        child: CaptureScope(
+            services: services,
+            child: SimpleModeScope(controller: mode, child: app))));
     await tester.pumpAndSettle();
   }
 
@@ -212,6 +219,54 @@ void main() {
     expect(find.text('Lịch uống'), findsOneWidget);
     expect(find.text('Thuốc kiểm thử'), findsOneWidget);
     expect(find.text('Mỗi lần uống'), findsOneWidget);
+  });
+
+  testWidgets('OCR tối giản mở kết quả toàn màn hình và ảnh đối chiếu',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(375, 812));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final matcher = FakeMatcher()..pending = Completer<OcrMatchResult>();
+    await openScan(
+        tester, TestSource()..picked = makeImage(), FakeReader(), matcher,
+        simpleMode: true);
+    await tester.tap(find.byTooltip('Chụp ảnh'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final loading = tester.widget<Text>(find.text('Đang nhận diện thuốc...'));
+    expect(loading.style?.fontSize, greaterThanOrEqualTo(18));
+    final frame = tester.getRect(find.byKey(const Key('scan-frame')));
+    matcher.pending!.complete(matcher.result);
+    await tester.pumpAndSettle();
+    final name = tester.widget<Text>(find.text('Thuốc kiểm thử'));
+    expect(name.style?.fontSize, greaterThanOrEqualTo(18));
+    final result = find.byKey(const Key('scan-full-screen-result'));
+    final bounds = tester.getRect(result);
+    expect(bounds.top, lessThan(frame.top));
+    expect(bounds.bottom, 812);
+    expect(find.byKey(const Key('scan-frame')), findsNothing);
+    expect(find.byKey(const Key('scan-result-sheet')), findsNothing);
+    final photoTile = find.text('Xem ảnh đã quét');
+    final scroll =
+        find.descendant(of: result, matching: find.byType(Scrollable));
+    await tester.scrollUntilVisible(photoTile, 160, scrollable: scroll);
+    await tapVisible(tester, 'Xem ảnh đã quét');
+    expect(find.bySemanticsLabel('Ảnh vỏ thuốc đã quét'), findsOneWidget);
+    final retake = find.text('Chụp lại');
+    await tester.scrollUntilVisible(retake, 160, scrollable: scroll);
+    await tapVisible(tester, 'Chụp lại');
+    expect(result, findsNothing);
+    expect(find.byTooltip('Chụp ảnh'), findsOneWidget);
+
+    await openScan(tester, TestSource()..picked = makeImage(), FakeReader(),
+        FakeMatcher()..result = noMatch('zyrtec'),
+        simpleMode: true);
+    await tester.tap(find.byTooltip('Thư viện'));
+    await tester.pumpAndSettle();
+    final tip = tester.widget<Text>(find.text('Đủ ánh sáng, không bị loá'));
+    expect(tip.style?.fontSize, greaterThanOrEqualTo(18));
+    expect(find.byKey(const Key('scan-failure-illus')), findsOneWidget);
+    expect(find.text('Tìm thuốc thủ công'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('"not this medicine" opens manual search (AC1)', (tester) async {
@@ -440,7 +495,8 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(360, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final long = 'Vitamin B1 (Thiamin nitrat) 125mg; Vitamin B12 (Mecobalamin) '
-        '500µg; Vitamin B6 (Pyridoxin HCl) 125mg; ' * 3;
+            '500µg; Vitamin B6 (Pyridoxin HCl) 125mg; ' *
+        3;
     await scanGallery(
         tester,
         FakeMatcher()
@@ -464,7 +520,11 @@ void main() {
     await tester.drag(scroll, const Offset(0, -600));
     await tester.pumpAndSettle();
     final sheet = tester.getRect(find.byKey(const Key('scan-result-sheet')));
-    for (final label in ['Đúng thuốc này', 'Không phải thuốc này', 'Chụp lại']) {
+    for (final label in [
+      'Đúng thuốc này',
+      'Không phải thuốc này',
+      'Chụp lại'
+    ]) {
       final button = find.text(label);
       expect(button.hitTestable(), findsOneWidget, reason: label);
       expect(sheet.contains(tester.getCenter(button)), isTrue, reason: label);
@@ -494,10 +554,10 @@ void main() {
             child: const MaterialApp(home: ScanMedicationScreen()))));
     await tester.pump();
 
-    double beamY() => (tester
-            .widget<Align>(find.byKey(const Key('scan-beam')))
-            .alignment as Alignment)
-        .y;
+    double beamY() =>
+        (tester.widget<Align>(find.byKey(const Key('scan-beam'))).alignment
+                as Alignment)
+            .y;
 
     expect(beamY(), closeTo(-1.0, 0.05));
     await tester.pump(const Duration(milliseconds: 700));
@@ -535,10 +595,10 @@ void main() {
                 child: const MaterialApp(home: ScanMedicationScreen())))));
     await tester.pump();
 
-    double beamY() => (tester
-            .widget<Align>(find.byKey(const Key('scan-beam')))
-            .alignment as Alignment)
-        .y;
+    double beamY() =>
+        (tester.widget<Align>(find.byKey(const Key('scan-beam'))).alignment
+                as Alignment)
+            .y;
 
     expect(beamY(), closeTo(0.0, 0.01));
     await tester.pump(const Duration(milliseconds: 700));
@@ -600,8 +660,7 @@ void main() {
         greaterThanOrEqualTo(48));
     expect(tester.getSize(find.byTooltip('Nhập tay')).height,
         greaterThanOrEqualTo(48));
-    expect(
-        find.text('Ảnh chỉ xử lý trên điện thoại của bạn'), findsOneWidget);
+    expect(find.text('Ảnh chỉ xử lý trên điện thoại của bạn'), findsOneWidget);
   });
 
   testWidgets(
@@ -683,8 +742,8 @@ void main() {
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await openScan(tester, TestSource()..picked = makeImage(), FakeReader(),
-        FakeMatcher(),
+    await openScan(
+        tester, TestSource()..picked = makeImage(), FakeReader(), FakeMatcher(),
         textScaler: const TextScaler.linear(1.3));
     await tester.tap(find.byTooltip('Thư viện'));
     await tester.pumpAndSettle();
@@ -745,11 +804,8 @@ void main() {
     expect(find.text('Chọn ảnh khác'), findsOneWidget);
     expect(find.text('Chụp lại'), findsOneWidget);
 
-    await openScan(
-        tester,
-        TestSource()..picked = makeImage(),
-        FakeReader()..failureKind = OcrFailureKind.invalidImage,
-        FakeMatcher());
+    await openScan(tester, TestSource()..picked = makeImage(),
+        FakeReader()..failureKind = OcrFailureKind.invalidImage, FakeMatcher());
     await tester.tap(find.byTooltip('Thư viện'));
     await tester.pumpAndSettle();
     expect(find.text('Không mở được ảnh'), findsOneWidget);
@@ -764,8 +820,7 @@ void main() {
       (tester) async {
     final reader = FakeReader();
     final matcher = FakeMatcher()..failureKind = OcrFailureKind.network;
-    await openScan(
-        tester, TestSource()..picked = makeImage(), reader, matcher);
+    await openScan(tester, TestSource()..picked = makeImage(), reader, matcher);
     await tester.tap(find.byTooltip('Thư viện'));
     await tester.pumpAndSettle();
     expect(find.text('Thử lại'), findsOneWidget);
@@ -799,8 +854,8 @@ void main() {
       (tester) async {
     final store = _ConfigurableStore(ttl: const Duration(milliseconds: 80));
     final matcher = FakeMatcher()..failureKind = OcrFailureKind.network;
-    await openScan(tester, TestSource()..picked = makeImage(), FakeReader(),
-        matcher,
+    await openScan(
+        tester, TestSource()..picked = makeImage(), FakeReader(), matcher,
         store: store);
     await tester.tap(find.byTooltip('Thư viện'));
     await tester.pump();
@@ -819,10 +874,7 @@ void main() {
       'unauthorized (401) and cleanup failure release/lock UI fail-closed without Retry/Manual/Gallery/Retake (AC9)',
       (tester) async {
     final store = _ConfigurableStore();
-    await openScan(
-        tester,
-        TestSource()..picked = makeImage(),
-        FakeReader(),
+    await openScan(tester, TestSource()..picked = makeImage(), FakeReader(),
         FakeMatcher()..failureKind = OcrFailureKind.unauthorized,
         store: store);
     await tester.tap(find.byTooltip('Thư viện'));

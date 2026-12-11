@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
 import '../../../medication/presentation/widgets/medication_labels.dart';
 import '../../domain/ocr_models.dart';
 
@@ -14,6 +15,7 @@ class OcrSingleResultCard extends StatelessWidget {
     required this.candidate,
     required this.strengthUnverified,
     this.checkReminder = false,
+    this.simpleMode = false,
   });
 
   final OcrCandidate candidate;
@@ -24,6 +26,7 @@ class OcrSingleResultCard extends StatelessWidget {
   /// `low_confidence`: the server is not sure, so ask to compare name and mg with the
   /// box before confirming (adhoc-20261116 01 §6.1, QD-39). Replaces the mg hint.
   final bool checkReminder;
+  final bool simpleMode;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +42,7 @@ class OcrSingleResultCard extends StatelessWidget {
             ? 'Đã nhận diện · $scorePercent% khớp'
             : 'Đã nhận diện');
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(simpleMode ? 20 : AppSpacing.lg),
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border.all(color: AppColors.border),
@@ -76,7 +79,10 @@ class OcrSingleResultCard extends StatelessWidget {
                   Flexible(
                     child: Text(
                       statusLabel,
-                      style: AppTextStyles.captionStrong.copyWith(
+                      style: (simpleMode
+                              ? SimpleModeTextStyles.bodyStrong
+                              : AppTextStyles.captionStrong)
+                          .copyWith(
                         color: checkReminder
                             ? AppColors.cautionText
                             : AppColors.safe,
@@ -91,14 +97,22 @@ class OcrSingleResultCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Semantics(
             header: true,
-            child: Text(candidate.name, style: AppTextStyles.display),
+            child: Text(candidate.name,
+                style: simpleMode
+                    ? SimpleModeTextStyles.display
+                    : AppTextStyles.display),
           ),
           const SizedBox(height: AppSpacing.md),
           OcrInfoRow(
+              simpleMode: simpleMode,
               label: 'Hàm lượng',
               value: strength == null ? null : formatStrength(strength)),
-          OcrInfoRow(label: 'Dạng bào chế', value: present(candidate.dosageForm)),
           OcrInfoRow(
+              label: 'Dạng bào chế',
+              value: present(candidate.dosageForm),
+              simpleMode: simpleMode),
+          OcrInfoRow(
+              simpleMode: simpleMode,
               label: 'Hoạt chất',
               value: present(candidate.activeIngredient),
               last: true),
@@ -119,7 +133,9 @@ class OcrSingleResultCard extends StatelessWidget {
                       checkReminder
                           ? 'Hãy đối chiếu tên và số mg với vỏ hộp'
                           : 'Hãy xem số mg trên vỏ hộp',
-                      style: AppTextStyles.bodyStrong
+                      style: (simpleMode
+                              ? SimpleModeTextStyles.bodyStrong
+                              : AppTextStyles.bodyStrong)
                           .copyWith(color: AppColors.cautionText)),
                 ),
               ]),
@@ -139,40 +155,54 @@ class OcrInfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.last = false,
+    this.simpleMode = false,
   });
 
   final String label;
   final String? value;
   final bool last;
+  final bool simpleMode;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        decoration: BoxDecoration(
-          border: last
-              ? null
-              : const Border(bottom: BorderSide(color: AppColors.border)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 112,
-              child: Text(label,
-                  style: AppTextStyles.body.copyWith(color: AppColors.inkMuted)),
+  Widget build(BuildContext context) {
+    final labelText = Text(label,
+        style: (simpleMode ? SimpleModeTextStyles.body : AppTextStyles.body)
+            .copyWith(color: AppColors.inkMuted));
+    final valueText = Text(
+      value ?? 'Chưa có thông tin',
+      textAlign: simpleMode ? TextAlign.start : TextAlign.end,
+      style: simpleMode
+          ? (value == null
+              ? SimpleModeTextStyles.caption
+              : SimpleModeTextStyles.heading)
+          : (value == null
+              ? AppTextStyles.body.copyWith(color: AppColors.inkMuted)
+              : AppTextStyles.bodyStrong),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : const Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: simpleMode
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [labelText, valueText],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 112,
+                  child: labelText,
+                ),
+                Expanded(child: valueText),
+              ],
             ),
-            Expanded(
-              child: Text(
-                value ?? 'Chưa có thông tin',
-                textAlign: TextAlign.end,
-                style: value == null
-                    ? AppTextStyles.body.copyWith(color: AppColors.inkMuted)
-                    : AppTextStyles.bodyStrong,
-              ),
-            ),
-          ],
-        ),
-      );
+    );
+  }
 }
 
 /// Buttons under the scan result, pinned to the bottom of the sheet.
@@ -182,9 +212,11 @@ class OcrResultActions extends StatelessWidget {
     required this.onConfirm,
     required this.onNotThis,
     required this.onRetake,
+    this.simpleMode = false,
   });
 
   final VoidCallback onConfirm, onNotThis, onRetake;
+  final bool simpleMode;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -196,16 +228,21 @@ class OcrResultActions extends StatelessWidget {
                 minimumSize: const Size.fromHeight(AppSizes.primaryButton)),
             onPressed: onConfirm,
             icon: const Icon(Icons.check_circle_outline),
-            label: const Text('Đúng thuốc này'),
+            label: Text('Đúng thuốc này',
+                style: simpleMode ? const TextStyle(fontSize: 18) : null),
           ),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton(
             style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(AppSizes.primaryButton)),
             onPressed: onNotThis,
-            child: const Text('Không phải thuốc này'),
+            child: Text('Không phải thuốc này',
+                style: simpleMode ? const TextStyle(fontSize: 18) : null),
           ),
-          TextButton(onPressed: onRetake, child: const Text('Chụp lại')),
+          TextButton(
+              onPressed: onRetake,
+              child: Text('Chụp lại',
+                  style: simpleMode ? const TextStyle(fontSize: 18) : null)),
         ],
       );
 }

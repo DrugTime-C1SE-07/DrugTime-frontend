@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
+import '../../../simple_mode/presentation/widgets/simple_mode_scaling.dart';
 import '../../domain/entities/medication.dart';
 import 'medication_labels.dart';
 import 'pill_appearance_icon.dart';
@@ -17,8 +19,13 @@ abstract final class AddFlowColors {
 }
 
 /// App bar có nút quay lại dạng tròn như mockup.
-PreferredSizeWidget addFlowAppBar(BuildContext context, String title) => AppBar(
-      title: Text(title),
+PreferredSizeWidget addFlowAppBar(BuildContext context, String title,
+        {bool simpleMode = false}) =>
+    AppBar(
+      toolbarHeight: simpleMode
+          ? SimpleModeScaling.scaledTapTarget(context, base: 64)
+          : null,
+      title: Text(title, style: simpleMode ? SimpleModeTextStyles.title : null),
       centerTitle: true,
       backgroundColor: AddFlowColors.background,
       leading: Padding(
@@ -26,7 +33,8 @@ PreferredSizeWidget addFlowAppBar(BuildContext context, String title) => AppBar(
         child: IconButton.filled(
           tooltip: 'Quay lại',
           style: IconButton.styleFrom(
-              backgroundColor: AddFlowColors.chip, foregroundColor: AppColors.brand),
+              backgroundColor: AddFlowColors.chip,
+              foregroundColor: AppColors.brand),
           onPressed: () => Navigator.of(context).maybePop(),
           icon: const Icon(LucideIcons.chevronLeft),
         ),
@@ -35,11 +43,16 @@ PreferredSizeWidget addFlowAppBar(BuildContext context, String title) => AppBar(
 
 /// "Bước n/3 · …" và 3 vạch tiến trình.
 class AddFlowProgress extends StatelessWidget {
-  const AddFlowProgress({super.key, required this.step, required this.label});
+  const AddFlowProgress(
+      {super.key,
+      required this.step,
+      required this.label,
+      this.simpleMode = false});
 
   /// 1..3
   final int step;
   final String label;
+  final bool simpleMode;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -47,8 +60,10 @@ class AddFlowProgress extends StatelessWidget {
         excludeSemantics: true,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label,
-              style: const TextStyle(
-                  color: AppColors.brand, fontWeight: FontWeight.bold)),
+              style: TextStyle(
+                  color: AppColors.brand,
+                  fontWeight: FontWeight.bold,
+                  fontSize: simpleMode ? 18 : null)),
           const SizedBox(height: 12),
           Row(children: [
             for (var i = 0; i < 3; i++)
@@ -69,9 +84,11 @@ class AddFlowProgress extends StatelessWidget {
 
 /// Thanh nút cố định ở đáy màn.
 class AddFlowBottomBar extends StatelessWidget {
-  const AddFlowBottomBar({super.key, required this.children});
+  const AddFlowBottomBar(
+      {super.key, required this.children, this.stacked = false});
 
   final List<Widget> children;
+  final bool stacked;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -83,7 +100,13 @@ class AddFlowBottomBar extends StatelessWidget {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-            child: Row(children: children),
+            child: stacked
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: children,
+                  )
+                : Row(children: children),
           ),
         ),
       );
@@ -103,6 +126,7 @@ class AddFlowDrugCard extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.actionKey,
+    this.simpleMode = false,
   });
 
   final String name;
@@ -114,41 +138,73 @@ class AddFlowDrugCard extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
   final Key? actionKey;
+  final bool simpleMode;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        decoration: BoxDecoration(
-            color: Colors.white, borderRadius: BorderRadius.circular(16)),
-        child: Row(children: [
-          PillAppearanceTile(shape: shape, color: color, dosageForm: dosageForm),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: AppTextStyles.bodyStrong),
-              if (subtitle.isNotEmpty)
-                Text(subtitle,
-                    style: AppTextStyles.caption.copyWith(color: AppColors.inkMuted)),
-            ]),
-          ),
-          IconButton(
-            key: const Key('drug-info-button'),
-            tooltip: 'Xem thông tin thuốc',
-            onPressed: onInfo,
-            icon: const Icon(LucideIcons.info, color: AppColors.brand),
-          ),
-          if (actionLabel != null)
-            TextButton(
-              key: actionKey,
-              onPressed: onAction,
-              style: TextButton.styleFrom(
-                  backgroundColor: AddFlowColors.chip,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12))),
-              child: Text(actionLabel!),
-            ),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final details =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(name,
+          style: simpleMode
+              ? SimpleModeTextStyles.heading
+              : AppTextStyles.bodyStrong),
+      if (subtitle.isNotEmpty)
+        Text(subtitle,
+            style: simpleMode
+                ? SimpleModeTextStyles.caption
+                : AppTextStyles.caption.copyWith(color: AppColors.inkMuted)),
+    ]);
+    final actions = <Widget>[
+      IconButton(
+        key: const Key('drug-info-button'),
+        tooltip: 'Xem thông tin thuốc',
+        onPressed: onInfo,
+        icon: const Icon(LucideIcons.info, color: AppColors.brand),
+      ),
+      if (actionLabel != null)
+        TextButton(
+          key: actionKey,
+          onPressed: onAction,
+          style: TextButton.styleFrom(
+              backgroundColor: AddFlowColors.chip,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12))),
+          child: Text(actionLabel!,
+              style: simpleMode ? SimpleModeTextStyles.bodyStrong : null),
+        ),
+    ];
+    final tile = PillAppearanceTile(
+        shape: shape,
+        color: color,
+        dosageForm: dosageForm,
+        size: simpleMode ? 56 : 48);
+    final stackActions = simpleMode &&
+        (MediaQuery.sizeOf(context).width < 360 ||
+            SimpleModeScaling.isLargeTextScale(context));
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+          16, simpleMode ? 16 : 12, 8, simpleMode ? 16 : 12),
+      decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(simpleMode ? 24 : 16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            tile,
+            const SizedBox(width: 12),
+            Expanded(child: details),
+            if (!stackActions) ...actions,
+          ]),
+          if (stackActions)
+            Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: actions),
+        ],
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -171,6 +227,7 @@ class MedicationConfirmView extends StatelessWidget {
     this.shape,
     this.color,
     this.inUse = false,
+    this.simpleMode = false,
   });
 
   final DrugCatalogItem drug;
@@ -182,6 +239,7 @@ class MedicationConfirmView extends StatelessWidget {
   final PillShape? shape;
   final PillColor? color;
   final bool inUse;
+  final bool simpleMode;
   final VoidCallback onInfo;
   final VoidCallback onChangeAppearance;
 
@@ -201,9 +259,17 @@ class MedicationConfirmView extends StatelessWidget {
     final asNeeded = frequency.isAsNeeded;
     final sortedTimes = [...times]..sort();
     final perDay = asNeeded ? null : dose * sortedTimes.length;
+    final body = simpleMode ? SimpleModeTextStyles.body : AppTextStyles.body;
+    final strong =
+        simpleMode ? SimpleModeTextStyles.bodyStrong : AppTextStyles.bodyStrong;
+    final stackRows = simpleMode && SimpleModeScaling.isLargeTextScale(context);
     final rows = <(String, String)>[
-      ('Hàm lượng',
-          drug.strength.trim().isEmpty ? 'Chưa có thông tin' : formatStrength(drug.strength)),
+      (
+        'Hàm lượng',
+        drug.strength.trim().isEmpty
+            ? 'Chưa có thông tin'
+            : formatStrength(drug.strength)
+      ),
       ('Mỗi lần', '${formatQuantity(dose)} $_unit'),
       (
         'Giờ uống',
@@ -211,7 +277,10 @@ class MedicationConfirmView extends StatelessWidget {
             ? 'Khi cần · tối đa $maxDoses lần/ngày'
             : sortedTimes.map((t) => t.format()).join(' · ')
       ),
-      ('Uống khi nào', timing == IntakeTiming.anytime ? 'Bất kỳ' : timing.label),
+      (
+        'Uống khi nào',
+        timing == IntakeTiming.anytime ? 'Bất kỳ' : timing.label
+      ),
       (
         'Tổng mỗi ngày',
         asNeeded
@@ -224,9 +293,11 @@ class MedicationConfirmView extends StatelessWidget {
       key: const Key('medication-confirm-view'),
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
       children: [
-        const AddFlowProgress(step: 3, label: 'Bước 3/3 · Xác nhận'),
+        AddFlowProgress(
+            step: 3, label: 'Bước 3/3 · Xác nhận', simpleMode: simpleMode),
         const SizedBox(height: 20),
         AddFlowDrugCard(
+          simpleMode: simpleMode,
           name: drug.name,
           subtitle: _subtitle,
           dosageForm: drug.dosageForm,
@@ -239,9 +310,10 @@ class MedicationConfirmView extends StatelessWidget {
         ),
         if (inUse) ...[
           const SizedBox(height: 8),
-          Text('${drug.name} đã có trong danh sách đang dùng. '
+          Text(
+              '${drug.name} đã có trong danh sách đang dùng. '
               'Kiểm tra lại để tránh uống trùng liều.',
-              style: AppTextStyles.body.copyWith(color: AppColors.cautionText)),
+              style: body.copyWith(color: AppColors.cautionText)),
         ],
         const SizedBox(height: 16),
         Container(
@@ -251,29 +323,40 @@ class MedicationConfirmView extends StatelessWidget {
           child: Column(children: [
             for (final (i, (label, value)) in rows.indexed)
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                padding: EdgeInsets.symmetric(vertical: simpleMode ? 16 : 14),
                 decoration: BoxDecoration(
                   border: i == rows.length - 1
                       ? null
-                      : const Border(bottom: BorderSide(color: AppColors.border)),
+                      : const Border(
+                          bottom: BorderSide(color: AppColors.border)),
                 ),
                 child: Semantics(
                   container: true,
                   label: '$label: $value',
                   excludeSemantics: true,
-                  child: Row(children: [
-                    Expanded(
-                      child: Text(label,
-                          style: AppTextStyles.body
-                              .copyWith(color: AppColors.inkMuted)),
-                    ),
-                    Flexible(
-                      flex: 2,
-                      child: Text(value,
-                          textAlign: TextAlign.end,
-                          style: AppTextStyles.bodyStrong),
-                    ),
-                  ]),
+                  child: stackRows
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(label,
+                                style:
+                                    body.copyWith(color: AppColors.inkMuted)),
+                            const SizedBox(height: 4),
+                            Text(value, style: strong),
+                          ],
+                        )
+                      : Row(children: [
+                          Expanded(
+                            child: Text(label,
+                                style:
+                                    body.copyWith(color: AppColors.inkMuted)),
+                          ),
+                          Flexible(
+                            flex: 2,
+                            child: Text(value,
+                                textAlign: TextAlign.end, style: strong),
+                          ),
+                        ]),
                 ),
               ),
           ]),
@@ -292,7 +375,7 @@ class MedicationConfirmView extends StatelessWidget {
             Expanded(
               child: Text(
                 'DrugTime kiểm tra tương tác với các thuốc bạn đang dùng trước khi thêm.',
-                style: AppTextStyles.body.copyWith(color: AppColors.inkMuted),
+                style: body.copyWith(color: AppColors.inkMuted),
               ),
             ),
           ]),
