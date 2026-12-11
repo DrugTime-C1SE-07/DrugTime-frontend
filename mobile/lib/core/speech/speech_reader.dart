@@ -27,6 +27,10 @@ abstract class SpeechReader {
   Future<void> speak(String text);
 
   Future<void> stop();
+
+  /// Chuẩn bị engine trước để lần [speak] đầu nói ngay, không khựng.
+  /// Không ném lỗi; lỗi (vd. thiếu giọng) sẽ báo ở [speak].
+  Future<void> warmUp();
 }
 
 class FlutterTtsSpeechReader implements SpeechReader {
@@ -43,7 +47,7 @@ class FlutterTtsSpeechReader implements SpeechReader {
   static const _speakFailed = 0;
 
   final FlutterTts _tts;
-  bool _configured = false;
+  Future<void>? _configuring;
 
   /// Tăng mỗi lần [stop]; lượt đọc thấy số này đổi thì coi như đã bị dừng.
   int _generation = 0;
@@ -97,8 +101,25 @@ class FlutterTtsSpeechReader implements SpeechReader {
     if (!done.isCompleted) done.completeError(error);
   }
 
-  Future<void> _configure() async {
-    if (_configured) return;
+  @override
+  Future<void> warmUp() async {
+    try {
+      await _configure();
+    } catch (e) {
+      debugPrint('FlutterTtsSpeechReader.warmUp failed: $e');
+    }
+  }
+
+  /// Dùng chung một lượt cấu hình cho warmUp và speak; lỗi thì cho thử lại.
+  Future<void> _configure() {
+    final run = _configuring ??= _configureOnce();
+    return run.catchError((Object e) {
+      _configuring = null;
+      throw e;
+    });
+  }
+
+  Future<void> _configureOnce() async {
     final available = await _tts.isLanguageAvailable(_language);
     if (available != true) {
       throw const SpeechException(SpeechFailure.voiceMissing);
@@ -112,6 +133,5 @@ class FlutterTtsSpeechReader implements SpeechReader {
           [IosTextToSpeechAudioCategoryOptions.duckOthers]);
     }
     await _tts.awaitSpeakCompletion(true);
-    _configured = true;
   }
 }

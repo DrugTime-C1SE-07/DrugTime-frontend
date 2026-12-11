@@ -1,17 +1,47 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/simple_mode_theme.dart';
 import '../../../../core/speech/speech_reader.dart';
 
-/// Nút "Nghe cảnh báo": bấm để đọc to [text], bấm lần nữa để dừng.
-/// Tự dừng khi widget bị gỡ (đóng hộp thoại) hoặc app xuống nền.
-class ReadAloudButton extends StatefulWidget {
-  const ReadAloudButton({super.key, required this.text, this.reader});
+/// Banner mức độ của hộp thoại cảnh báo, kèm icon loa nhỏ bên phải.
+///
+/// Bấm loa để đọc to [text]. Đã đọc thì không dừng được bằng tay: chỉ dừng khi
+/// hộp thoại đóng (widget bị gỡ) hoặc app xuống nền, để người lớn tuổi nghe hết
+/// cảnh báo. Icon phóng to/thu nhỏ nhẹ khi đang đọc.
+/// Engine treo (vd. iOS không báo xong) thì tự về trạng thái nghỉ, vì người dùng không dừng tay được.
+/// Lời đọc dài nhất khoảng 400 ký tự, đọc chậm vẫn dưới 60 giây.
+const _maxSpeechDuration = Duration(seconds: 90);
+
+class ReadAloudBanner extends StatefulWidget {
+  const ReadAloudBanner({
+    super.key,
+    required this.text,
+    required this.title,
+    required this.icon,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    this.reader,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: 2,
+    ),
+    this.iconSize = 18,
+    this.titleStyle,
+  });
 
   final String text;
+  final String title;
+  final IconData icon;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final EdgeInsetsGeometry padding;
+  final double iconSize;
+  final TextStyle? titleStyle;
 
-  /// Null thì tạo [FlutterTtsSpeechReader] ở lần bấm đầu, để mở hộp thoại không chạm plugin.
+  /// Null thì tạo [FlutterTtsSpeechReader] và khởi động engine ngay khi banner hiện.
   final SpeechReader? reader;
 
   static const unavailableMessage =
@@ -21,12 +51,19 @@ class ReadAloudButton extends StatefulWidget {
   static const engineErrorMessage = 'Không đọc được lúc này. Vui lòng thử lại.';
 
   @override
-  State<ReadAloudButton> createState() => _ReadAloudButtonState();
+  State<ReadAloudBanner> createState() => _ReadAloudBannerState();
 }
 
-class _ReadAloudButtonState extends State<ReadAloudButton>
-    with WidgetsBindingObserver {
-  SpeechReader? _reader;
+class _ReadAloudBannerState extends State<ReadAloudBanner>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  late final SpeechReader _reader = widget.reader ?? FlutterTtsSpeechReader();
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+  late final Animation<double> _scale = Tween<double>(begin: 1.0, end: 1.2)
+      .animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOut));
+
   bool _speaking = false;
   String? _error;
   int _session = 0;
@@ -35,6 +72,14 @@ class _ReadAloudButtonState extends State<ReadAloudButton>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Cấu hình engine từ trước để lần bấm đầu không phải chờ.
+    _reader.warmUp();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncPulse();
   }
 
   @override
@@ -48,35 +93,49 @@ class _ReadAloudButtonState extends State<ReadAloudButton>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (_speaking) _reader?.stop();
+    if (_speaking) _reader.stop();
+    _pulse.dispose();
     super.dispose();
   }
 
-  Future<void> _toggle() async {
-    if (_speaking) {
-      await _stop();
-      return;
+  void _syncPulse() {
+    final animate = _speaking && !MediaQuery.disableAnimationsOf(context);
+    if (animate) {
+      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
+    } else {
+      _pulse.stop();
+      _pulse.value = 0;
     }
+  }
+
+  Future<void> _speak() async {
+    if (_speaking) return; // Không cho dừng bằng tay.
     // Lượt đọc cũ kết thúc muộn không được tắt trạng thái của lượt mới.
     final session = ++_session;
     setState(() {
       _speaking = true;
       _error = null;
     });
+    _syncPulse();
     try {
-      final reader = _reader ??= widget.reader ?? FlutterTtsSpeechReader();
-      await reader.speak(widget.text);
+      await _reader.speak(widget.text).timeout(_maxSpeechDuration);
+    } on TimeoutException {
+      debugPrint('ReadAloudBanner: speech timed out');
+      await _reader.stop();
     } on SpeechException catch (e) {
-      debugPrint('ReadAloudButton: $e');
+      debugPrint('ReadAloudBanner: $e');
       _showError(e.reason == SpeechFailure.voiceMissing
-          ? ReadAloudButton.unavailableMessage
-          : ReadAloudButton.engineErrorMessage);
+          ? ReadAloudBanner.unavailableMessage
+          : ReadAloudBanner.engineErrorMessage);
     } catch (e) {
       // Lỗi ngoài dự kiến từ plugin vẫn phải báo, không để lọt khỏi onPressed.
-      debugPrint('ReadAloudButton: unexpected $e');
-      _showError(ReadAloudButton.engineErrorMessage);
+      debugPrint('ReadAloudBanner: unexpected $e');
+      _showError(ReadAloudBanner.engineErrorMessage);
     } finally {
-      if (mounted && session == _session) setState(() => _speaking = false);
+      if (mounted && session == _session) {
+        setState(() => _speaking = false);
+        _syncPulse();
+      }
     }
   }
 
@@ -87,48 +146,70 @@ class _ReadAloudButtonState extends State<ReadAloudButton>
   Future<void> _stop() async {
     if (!_speaking) return;
     setState(() => _speaking = false);
-    await _reader?.stop();
+    _syncPulse();
+    await _reader.stop();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        OutlinedButton.icon(
-          key: const Key('read_aloud_button'),
-          onPressed: _toggle,
-          icon: Icon(
-            _speaking ? Icons.stop_circle_outlined : Icons.volume_up_rounded,
-            size: 22,
+    final fg = widget.foregroundColor;
+    return Container(
+      color: widget.backgroundColor,
+      padding: widget.padding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(widget.icon, color: fg, size: widget.iconSize),
+              const SizedBox(width: AppSpacing.xs + 2),
+              Expanded(
+                child: Text(
+                  widget.title,
+                  style: widget.titleStyle ??
+                      AppTextStyles.caption.copyWith(
+                        color: fg,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                ),
+              ),
+              ScaleTransition(
+                scale: _scale,
+                child: IconButton(
+                  key: const Key('read_aloud_button'),
+                  tooltip: 'Nghe cảnh báo',
+                  onPressed: _speak,
+                  constraints: const BoxConstraints(
+                    minWidth: SimpleModeSizes.minTapTarget,
+                    minHeight: SimpleModeSizes.minTapTarget,
+                  ),
+                  icon: Icon(
+                    _speaking
+                        ? Icons.volume_up_rounded
+                        : Icons.volume_up_outlined,
+                    color: fg,
+                    size: 26,
+                  ),
+                ),
+              ),
+            ],
           ),
-          label: Text(
-            _speaking ? 'Dừng đọc' : 'Nghe cảnh báo',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          ),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.brand,
-            side: const BorderSide(color: AppColors.brand, width: 1.5),
-            minimumSize: const Size.fromHeight(SimpleModeSizes.minTapTarget),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-          ),
-        ),
-        if (_error case final message?)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xs),
-            child: Text(
-              message,
-              key: const Key('read_aloud_error'),
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.danger,
-                fontSize: 14,
+          if (_error case final message?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Text(
+                message,
+                key: const Key('read_aloud_error'),
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.danger,
+                  fontSize: 14,
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

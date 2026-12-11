@@ -25,125 +25,142 @@ InteractionFinding _finding({
     );
 
 void main() {
-  group('buildInteractionSpeech', () {
-    test('summary counts interactions and announces contraindication', () {
-      final text = buildInteractionSpeech(InteractionCheckResult(
+  InteractionCheckResult found(List<InteractionFinding> f,
+          {List<InsufficientDataMedication> insufficient = const []}) =>
+      InteractionCheckResult(
         status: InteractionCheckStatus.found,
-        interactions: [_finding(severity: 2), _finding(severity: 4)],
-      ));
+        interactions: f,
+        insufficientDataMedications: insufficient,
+      );
 
-      expect(
-          text, startsWith('Cảnh báo tương tác thuốc. Phát hiện 2 tương tác.'));
-      expect(text, contains('Trong đó có chống chỉ định.'));
-      expect(text, isNot(contains('Mô tả dài không được đọc')));
-      expect(text, isNot(contains('Nguồn không được đọc')));
+  group('buildInteractionSpeech', () {
+    test('contraindication opens with strong alert', () {
+      final text = buildInteractionSpeech(
+          found([_finding(severity: 2), _finding(severity: 4)]));
+
+      expect(text, startsWith('Cảnh báo nguy hiểm!'));
+      expect(text, contains('2 tương tác'));
+      expect(text, contains('chống chỉ định'));
     });
 
-    test('does not announce contraindication when max severity below 4', () {
-      final text = buildInteractionSpeech(InteractionCheckResult(
-        status: InteractionCheckStatus.found,
-        interactions: [_finding(severity: 3)],
-      ));
+    test('below severity 4 opens with attention, no contraindication', () {
+      final text = buildInteractionSpeech(found([_finding(severity: 3)]));
 
+      expect(text, startsWith('Chú ý!'));
       expect(text, isNot(contains('chống chỉ định')));
       expect(text, isNot(contains('Chống chỉ định')));
     });
 
-    test('orders findings by severity descending, ties keep server order', () {
-      final text = buildInteractionSpeech(InteractionCheckResult(
-        status: InteractionCheckStatus.found,
-        interactions: [
-          _finding(severity: 2, medA: 'B1'),
-          _finding(severity: 4, medA: 'A1'),
-          _finding(severity: 2, medA: 'B2'),
-        ],
-      ));
+    test('reads at most 3 heaviest findings, ties keep server order', () {
+      final text = buildInteractionSpeech(found([
+        _finding(severity: 2, medA: 'B1'),
+        _finding(severity: 4, medA: 'A1'),
+        _finding(severity: 2, medA: 'B2'),
+        _finding(severity: 1, medA: 'C1'),
+        _finding(severity: 1, medA: 'C2'),
+      ]));
 
-      final a1 = text.indexOf('Tương tác 1: A1');
-      final b1 = text.indexOf('Tương tác 2: B1');
-      final b2 = text.indexOf('Tương tác 3: B2');
+      final a1 = text.indexOf('A1 với');
+      final b1 = text.indexOf('B1 với');
+      final b2 = text.indexOf('B2 với');
       expect([a1, b1, b2].every((i) => i >= 0), isTrue, reason: text);
       expect(a1 < b1 && b1 < b2, isTrue);
+      expect(text, isNot(contains('C1')));
+      expect(text, contains('Còn 2 tương tác khác, xem trên màn hình.'));
     });
 
-    test('each finding reads names, severity title and warning message', () {
-      final text = buildInteractionSpeech(InteractionCheckResult(
-        status: InteractionCheckStatus.found,
-        interactions: [_finding(severity: 4, warning: 'Phối hợp nguy hiểm')],
-      ));
+    test('no "more" sentence when 3 or fewer', () {
+      final text = buildInteractionSpeech(found([_finding(severity: 2)]));
+
+      expect(text, isNot(contains('Còn')));
+    });
+
+    test('reads names and severity title, not the long texts', () {
+      final text = buildInteractionSpeech(
+          found([_finding(severity: 4, warning: 'Phối hợp nguy hiểm')]));
 
       expect(
-        text,
-        contains('Tương tác 1: Lopid và Lipobay. '
-            'Mức độ: ${interactionSeverityTitle(4)}. '
-            'Khuyến nghị: Phối hợp nguy hiểm'),
-      );
+          text, contains('Lopid với Lipobay: ${interactionSeverityTitle(4)}.'));
+      expect(text, isNot(contains('Phối hợp nguy hiểm')));
+      expect(text, isNot(contains('Mô tả dài không được đọc')));
+      expect(text, isNot(contains('Nguồn không được đọc')));
     });
 
-    test('falls back to ingredient name when medication name is null', () {
-      final text = buildInteractionSpeech(InteractionCheckResult(
-        status: InteractionCheckStatus.found,
-        interactions: [_finding(severity: 1, medA: null, medB: null)],
-      ));
-
-      expect(text, contains('Gemfibrozil và Cerivastatin'));
-    });
-
-    test('uses fallback advice when warning message is empty', () {
-      final text = buildInteractionSpeech(InteractionCheckResult(
-        status: InteractionCheckStatus.found,
-        interactions: [_finding(severity: 1, warning: '')],
-      ));
-
-      expect(text, contains('Khuyến nghị: $interactionAdviceFallback'));
-    });
-
-    test('lists insufficient data medications and reads disclaimer last', () {
-      final text = buildInteractionSpeech(InteractionCheckResult(
-        status: InteractionCheckStatus.found,
-        interactions: [_finding(severity: 2)],
-        insufficientDataMedications: const [
-          InsufficientDataMedication(
-              medicationId: 1, medicationName: 'Thuốc Nam', reason: 'Chưa map'),
-        ],
-      ));
+    test('ends with the fixed short advice, no disclaimer', () {
+      final text = buildInteractionSpeech(found([_finding(severity: 2)]));
 
       expect(
           text,
-          contains(
-              'chưa đủ dữ liệu để kiểm tra tương tác: Thuốc Nam, Chưa map.'));
-      expect(text, endsWith('Lưu ý: $nfr03Disclaimer'));
+          endsWith('Không tự ý dùng chung. '
+              'Hỏi bác sĩ hoặc dược sĩ trước khi dùng.'));
+      expect(text, isNot(contains('Lưu ý')));
     });
 
-    test('skips empty disclaimer', () {
-      final text = buildInteractionSpeech(InteractionCheckResult(
-        status: InteractionCheckStatus.found,
-        interactions: [_finding(severity: 2)],
-        disclaimer: '  ',
-      ));
+    test('falls back to ingredient name when medication name is null', () {
+      final text = buildInteractionSpeech(
+          found([_finding(severity: 1, medA: null, medB: null)]));
 
-      expect(text, isNot(contains('Lưu ý')));
+      expect(text, contains('Gemfibrozil với Cerivastatin'));
+    });
+
+    test('stays short for a 5-finding sample', () {
+      final text = buildInteractionSpeech(found([
+        for (var i = 0; i < 5; i++) _finding(severity: 4 - (i % 3)),
+      ]));
+
+      expect(text.length, lessThan(400), reason: text);
+    });
+
+    test('mentions insufficient data briefly', () {
+      final text = buildInteractionSpeech(found([
+        _finding(severity: 2)
+      ], insufficient: const [
+        InsufficientDataMedication(
+            medicationId: 1, medicationName: 'Thuốc Nam', reason: 'Chưa map'),
+      ]));
+
+      expect(text, contains('chưa đủ dữ liệu'));
+      expect(text, isNot(contains('Chưa map')));
     });
   });
 
   group('buildInsufficientDataSpeech', () {
-    test('lists every medication and never claims no interaction', () {
+    const meds = [
+      InsufficientDataMedication(
+          medicationId: 1, medicationName: 'Thuốc Nam', reason: 'Chưa map'),
+      InsufficientDataMedication(
+          medicationId: 2, medicationName: 'Cao Ích Mẫu', reason: ''),
+    ];
+
+    test('short, names only, never claims no interaction', () {
       final text = buildInsufficientDataSpeech(const InteractionCheckResult(
         status: InteractionCheckStatus.insufficientData,
         interactions: [],
+        insufficientDataMedications: meds,
+      ));
+
+      expect(text, startsWith('Chú ý! Chưa đủ dữ liệu'));
+      expect(text, contains('Thuốc Nam, Cao Ích Mẫu'));
+      expect(text, isNot(contains('Chưa map')));
+      expect(text, contains('không có nghĩa là an toàn'));
+      expect(text.toLowerCase(), isNot(contains('không có tương tác')));
+      expect(text.toLowerCase(), isNot(contains('chưa thấy')));
+      expect(text, isNot(contains('Lưu ý')));
+    });
+
+    test('caps names at 3 with remainder count', () {
+      final text = buildInsufficientDataSpeech(InteractionCheckResult(
+        status: InteractionCheckStatus.insufficientData,
+        interactions: const [],
         insufficientDataMedications: [
-          InsufficientDataMedication(
-              medicationId: 1, medicationName: 'Thuốc Nam', reason: 'Chưa map'),
-          InsufficientDataMedication(
-              medicationId: 2, medicationName: 'Cao Ích Mẫu', reason: ''),
+          for (var i = 1; i <= 5; i++)
+            InsufficientDataMedication(
+                medicationId: i, medicationName: 'T$i', reason: ''),
         ],
       ));
 
-      expect(text, startsWith('Chưa đủ dữ liệu để kiểm tra tương tác thuốc.'));
-      expect(text, contains('Thuốc Nam, Chưa map; Cao Ích Mẫu.'));
-      expect(text.toLowerCase(), isNot(contains('không có tương tác')));
-      expect(text.toLowerCase(), isNot(contains('chưa thấy')));
-      expect(text, endsWith('Lưu ý: $nfr03Disclaimer'));
+      expect(text, contains('T1, T2, T3 và 2 thuốc khác'));
+      expect(text, isNot(contains('T4')));
     });
   });
 

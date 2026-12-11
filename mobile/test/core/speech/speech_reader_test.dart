@@ -69,6 +69,23 @@ void main() {
   });
   tearDown(() => channel.dispose());
 
+  test('warmUp configures once; speak afterwards does not reconfigure',
+      () async {
+    await reader.warmUp();
+    await reader.speak('Xin chào');
+
+    expect(channel.calls.where((c) => c == 'isLanguageAvailable').length, 1);
+    expect(channel.calls, contains('speak'));
+  });
+
+  test('warmUp swallows missing voice; speak still reports it', () async {
+    channel.hasVietnamese = false;
+
+    await reader.warmUp();
+
+    expect(() => reader.speak('x'), throwsA(isA<SpeechException>()));
+  });
+
   test('speaks Vietnamese text after configuring', () async {
     await reader.speak('Xin chào');
 
