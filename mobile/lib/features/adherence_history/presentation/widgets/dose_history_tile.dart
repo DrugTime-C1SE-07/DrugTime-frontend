@@ -152,6 +152,7 @@ class DoseHistoryTile extends StatelessWidget {
                             clock: clock,
                             state: state,
                             statusColor: color,
+                            narrow: MediaQuery.sizeOf(context).width < 360,
                           )
                         : Row(
                             children: [
@@ -201,12 +202,13 @@ class DoseHistoryTile extends StatelessWidget {
     required String clock,
     required Widget state,
     required Color statusColor,
+    required bool narrow,
   }) {
     final info = details?.trim() ?? '';
     return Row(
       children: [
-        const PillTile(colored: true, size: 44),
-        const SizedBox(width: 10),
+        PillTile(colored: true, size: narrow ? 36 : 44),
+        SizedBox(width: narrow ? 6 : 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,7 +220,7 @@ class DoseHistoryTile extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: statusColor)),
               Text(dose.medicationName,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodyStrong
                       .copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
@@ -232,7 +234,7 @@ class DoseHistoryTile extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 112),
+          constraints: BoxConstraints(maxWidth: narrow ? 92 : 112),
           child: state,
         ),
       ],

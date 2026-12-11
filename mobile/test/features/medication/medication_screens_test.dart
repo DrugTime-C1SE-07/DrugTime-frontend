@@ -115,9 +115,10 @@ AuthController signedInAuth() => AuthController(
 Future<void> pumpApp(
   WidgetTester tester, {
   double textScale = 1,
+  Size size = const Size(375, 812),
   InMemoryMedicationRepository? repository,
 }) async {
-  tester.view.physicalSize = const Size(375, 812);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
@@ -624,9 +625,11 @@ void main() {
     });
   });
 
-  testWidgets('AC7: S06 không tràn khi phóng chữ 1.5x trên màn 375×812',
+  // Chữ app không theo cỡ chữ hệ thống (AC5); cỡ hiển thị lớn chỉ còn làm màn hẹp lại.
+  testWidgets(
+      'AC7: S06 không tràn trên màn hẹp 320×640, kể cả khi hệ thống đặt chữ 1.5x',
       (tester) async {
-    await pumpApp(tester, textScale: 1.5);
+    await pumpApp(tester, textScale: 1.5, size: const Size(320, 640));
 
     expect(find.byKey(const Key('medication-add-button')), findsOneWidget);
     await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
@@ -634,8 +637,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('bố cục không vỡ khi phóng to chữ 1.5x', (tester) async {
-    await pumpApp(tester, textScale: 1.5);
+  testWidgets('bố cục không vỡ trên màn hẹp 320×640 khi hệ thống đặt chữ 1.5x',
+      (tester) async {
+    await pumpApp(tester, textScale: 1.5, size: const Size(320, 640));
     expect(find.text('Thuốc của tôi'), findsOneWidget);
 
     await openAddScreen(tester);

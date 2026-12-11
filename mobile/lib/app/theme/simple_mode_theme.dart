@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/motion/shared_axis.dart';
+import 'app_typography.dart';
 
 /// High-contrast color tokens for Simple Mode (QA.03: text contrast >= 7:1).
 ///
@@ -51,6 +52,7 @@ abstract final class SimpleModeTextStyles {
   static const _tabular = [FontFeature.tabularFigures()];
 
   static const display = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 28.0,
     fontWeight: FontWeight.w700,
     height: 1.25,
@@ -58,6 +60,7 @@ abstract final class SimpleModeTextStyles {
   );
 
   static const title = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 24.0,
     fontWeight: FontWeight.w700,
     height: 1.3,
@@ -65,6 +68,7 @@ abstract final class SimpleModeTextStyles {
   );
 
   static const heading = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 20.0,
     fontWeight: FontWeight.w600,
     height: 1.35,
@@ -72,6 +76,7 @@ abstract final class SimpleModeTextStyles {
   );
 
   static const body = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 18.0,
     fontWeight: FontWeight.w400,
     height: 1.45,
@@ -79,6 +84,7 @@ abstract final class SimpleModeTextStyles {
   );
 
   static const bodyStrong = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 18.0,
     fontWeight: FontWeight.w600,
     height: 1.45,
@@ -86,6 +92,7 @@ abstract final class SimpleModeTextStyles {
   );
 
   static const buttonLabel = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 18.0,
     fontWeight: FontWeight.w700,
     height: 1.3,
@@ -93,6 +100,7 @@ abstract final class SimpleModeTextStyles {
   );
 
   static const caption = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 18.0,
     fontWeight: FontWeight.w400,
     height: 1.4,
@@ -100,6 +108,7 @@ abstract final class SimpleModeTextStyles {
   );
 
   static const figure = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 22.0,
     fontWeight: FontWeight.w700,
     height: 1.3,
@@ -164,6 +173,7 @@ ThemeData buildSimpleModeTheme() {
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: AppTypography.fontFamily,
     pageTransitionsTheme: sharedAxisPageTransitionsTheme,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: SimpleModeColors.canvas,
@@ -280,6 +290,7 @@ ThemeData buildSimpleModeTheme() {
       behavior: SnackBarBehavior.floating,
       backgroundColor: SimpleModeColors.ink,
       contentTextStyle: TextStyle(
+        fontFamily: AppTypography.fontFamily,
         fontSize: 18.0,
         fontWeight: FontWeight.w600,
         color: SimpleModeColors.onBrand,
