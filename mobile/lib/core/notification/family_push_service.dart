@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../../features/family/domain/entities/family_alert.dart';
 import '../sync/background_sync.dart';
+import 'notification_service.dart' show showMissedFamilyInBackground;
 
 /// Push ẩn "gõ cửa" của task 3.19: data message, không có khối notification. Push cảnh báo
 /// người thân không có trường `type`.
@@ -13,6 +14,10 @@ const syncRequestPushType = 'sync_request';
 
 bool isSyncRequest(Map<String, dynamic> data) =>
     data['type'] == syncRequestPushType;
+
+/// Liều bỏ lỡ của người thân (bản data-only dành cho client mới): app tự hiện thông báo
+/// full-screen. Backend gửi kèm bản notification không có `type` cho client cũ.
+const missedDosePushType = 'missed_dose';
 
 /// Thuốc đang dùng bị gỡ khỏi danh mục (QD-36). Nội dung chung; bấm vào chỉ mở app.
 const catalogRemovedPushType = 'catalog_removed';
@@ -70,6 +75,12 @@ Future<void> familyPushBackgroundHandler(RemoteMessage message) async {
     await runBackgroundSync();
     return;
   }
+  if (message.data['type'] == missedDosePushType) {
+    DartPluginRegistrant.ensureInitialized();
+    final id = familyNotificationId(message.data['notification_id']);
+    if (id != null) await showMissedFamilyInBackground(id);
+    return;
+  }
   // The OS displays the remote notification. Do not fetch/store patient data in an isolate.
   familyNotificationId(message.data['notification_id']);
 }
@@ -81,6 +92,7 @@ class FamilyPushService extends ChangeNotifier {
     this.onSyncRequest,
     this.showReminderForeground,
     this.showCatalogRemovedForeground,
+    this.showMissedForeground,
   });
   final bool android;
   final Future<void> Function(int, String) showForeground;
@@ -88,6 +100,12 @@ class FamilyPushService extends ChangeNotifier {
 
   /// Hiện thông báo chung khi app đang mở; nơi nối phải dùng payload không điều hướng.
   final Future<void> Function(int, String)? showCatalogRemovedForeground;
+
+  /// Hiện thông báo full-screen cho `missed_dose` khi app đang mở.
+  final Future<void> Function(int)? showMissedForeground;
+
+  /// ID đã hiện bằng thông báo full-screen; bản notification kèm theo không được thay lại.
+  final Set<int> _missedShown = {};
 
   /// Gọi khi nhận `sync_request` lúc app đang mở: đồng bộ hàng chờ liều rồi gửi checkpoint.
   final Future<Object?> Function()? onSyncRequest;
@@ -134,8 +152,18 @@ class FamilyPushService extends ChangeNotifier {
     if (data['type'] == catalogRemovedPushType) {
       final id = familyNotificationId(data['notification_id']);
       if (foreground && id != null) {
-        await showCatalogRemovedForeground?.call(id,
-            body ?? 'Một thuốc trong danh sách của bạn có cập nhật danh mục quan trọng');
+        await showCatalogRemovedForeground?.call(
+            id,
+            body ??
+                'Một thuốc trong danh sách của bạn có cập nhật danh mục quan trọng');
+      }
+      return;
+    }
+    if (data['type'] == missedDosePushType) {
+      final id = familyNotificationId(data['notification_id']);
+      if (foreground && id != null) {
+        _missedShown.add(id);
+        await showMissedForeground?.call(id);
       }
       return;
     }
@@ -145,6 +173,7 @@ class FamilyPushService extends ChangeNotifier {
       offer(null);
       return;
     }
+    if (_missedShown.contains(id)) return;
     if (foreground) {
       await showForeground(id, body ?? 'Bạn có cảnh báo mới về người thân');
     }
@@ -182,6 +211,7 @@ class FamilyPushService extends ChangeNotifier {
 
   // Đóng nhận tap cũ khi hết phiên; phiên mới phải gọi allow để nhận lại.
   void clear({bool accept = false}) {
+    _missedShown.clear();
     consume();
     _accepting = accept;
   }

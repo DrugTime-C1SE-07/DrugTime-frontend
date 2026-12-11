@@ -7,6 +7,45 @@ import '../../features/family/domain/entities/family_alert.dart';
 
 const catalogRemovedTagPrefix = 'catalog_removed_';
 
+/// Channel riêng cho cảnh báo liều bỏ lỡ: importance của channel đã tạo không đổi được,
+/// nên không dùng lại `family_alerts` (defaultImportance).
+const missedFamilyChannelId = 'family_alerts_high';
+const missedFamilyChannelName = 'Cảnh báo liều bỏ lỡ của người thân';
+const missedFamilyBody = 'Bạn có cảnh báo mới về người thân';
+
+/// Cùng tag với bản notification của OS (`family_alert_<id>`) và id 0 nên thay thế bản đó.
+NotificationDetails missedFamilyNotificationDetails(int id) =>
+    NotificationDetails(
+        android: AndroidNotificationDetails(
+            missedFamilyChannelId, missedFamilyChannelName,
+            importance: Importance.max,
+            priority: Priority.high,
+            fullScreenIntent: true,
+            category: AndroidNotificationCategory.alarm,
+            tag: 'family_alert_$id',
+            visibility: NotificationVisibility.private));
+
+/// Hiện từ isolate nền khi push data-only `missed_dose` đến lúc app đóng hoặc ở nền.
+Future<void> showMissedFamilyInBackground(int id) async {
+  final plugin = FlutterLocalNotificationsPlugin();
+  await plugin.initialize(const InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+  await plugin
+      .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>()
+      ?.createNotificationChannel(const AndroidNotificationChannel(
+          missedFamilyChannelId, missedFamilyChannelName,
+          importance: Importance.max));
+  await plugin.show(
+      0, 'DrugTime', missedFamilyBody, missedFamilyNotificationDetails(id),
+      payload: 'family:$id');
+}
+
+/// Thông báo full-screen cho liều bỏ lỡ của người thân; bấm vào mở hộp thư như `family:`.
+abstract class MissedFamilyNotificationPlatform {
+  Future<void> showMissedFamily(int id, String body);
+}
+
 abstract class FamilyNotificationPlatform {
   Future<void> showFamily(int id, String body);
   Future<void> clearFamily();
@@ -67,6 +106,7 @@ class DefaultNotificationPlatform
         NotificationPlatform,
         FamilyNotificationPlatform,
         CatalogRemovalNotificationPlatform,
+        MissedFamilyNotificationPlatform,
         DoseReminderNotificationPlatform,
         NotificationPermissionPlatform {
   DefaultNotificationPlatform([FlutterLocalNotificationsPlugin? plugin])
@@ -124,6 +164,11 @@ class DefaultNotificationPlatform
               visibility: NotificationVisibility.private,
               fullScreenIntent: false)),
       payload: 'catalog_removed:$id');
+
+  @override
+  Future<void> showMissedFamily(int id, String body) =>
+      _plugin.show(0, 'DrugTime', body, missedFamilyNotificationDetails(id),
+          payload: 'family:$id');
 
   @override
   Future<void> clearFamily() async {
@@ -290,6 +335,14 @@ class NotificationService {
     }
   }
 
+  Future<void> showMissedFamily(int id, String body) async {
+    final platform = _platform;
+    if (platform is MissedFamilyNotificationPlatform) {
+      await (platform as MissedFamilyNotificationPlatform)
+          .showMissedFamily(id, body);
+    }
+  }
+
   Future<void> showCatalogRemoved(int id, String body) async {
     final platform = _platform;
     if (platform is CatalogRemovalNotificationPlatform) {
@@ -452,6 +505,9 @@ class NotificationService {
       importance: Importance.max,
     );
     await _platform.createNotificationChannel(androidChannel);
+    await _platform.createNotificationChannel(const AndroidNotificationChannel(
+        missedFamilyChannelId, missedFamilyChannelName,
+        importance: Importance.max));
 
     // Kiểm tra và đệm payload khi khởi động lạnh từ thông báo (cold start)
     final launchDetails = await _platform.getNotificationAppLaunchDetails();

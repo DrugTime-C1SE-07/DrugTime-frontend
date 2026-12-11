@@ -32,6 +32,48 @@ void main() {
     push.dispose();
   });
 
+  group('missed_dose push', () {
+    test('foreground data push shows full-screen notification once', () async {
+      final shown = <int>[];
+      final push = FamilyPushService(
+          android: true,
+          showForeground: (id, _) async => fail('legacy copy must be skipped'),
+          showMissedForeground: (id) async => shown.add(id));
+      await push.receive({'type': 'missed_dose', 'notification_id': '31'},
+          foreground: true);
+      // Bản notification kèm theo (không có type) đến sau không được thay lại.
+      await push.receive({'notification_id': '31'},
+          foreground: true, body: 'Bạn có cảnh báo mới về người thân');
+      expect(shown, [31]);
+      push.dispose();
+    });
+
+    test('legacy copy for another id is still shown', () async {
+      final legacy = <int>[];
+      final push = FamilyPushService(
+          android: true,
+          showForeground: (id, _) async => legacy.add(id),
+          showMissedForeground: (_) async {});
+      await push.receive({'type': 'missed_dose', 'notification_id': '31'},
+          foreground: true);
+      await push.receive({'notification_id': '32'}, foreground: true);
+      expect(legacy, [32]);
+      push.dispose();
+    });
+
+    test('invalid id or not foreground shows nothing', () async {
+      final push = FamilyPushService(
+          android: true,
+          showForeground: (_, __) async => fail('unexpected'),
+          showMissedForeground: (_) async => fail('unexpected'));
+      await push.receive({'type': 'missed_dose', 'notification_id': 'x'},
+          foreground: true);
+      await push.receive({'type': 'missed_dose', 'notification_id': '5'});
+      expect(push.hasPending, isFalse);
+      push.dispose();
+    });
+  });
+
   group('optional Firebase configuration', () {
     const channelPrefix =
         'dev.flutter.pigeon.firebase_core_platform_interface.FirebaseCoreHostApi';
@@ -208,7 +250,8 @@ void main() {
 
     await push.receive(data,
         foreground: true,
-        body: 'Một thuốc trong danh sách của bạn có cập nhật danh mục quan trọng');
+        body:
+            'Một thuốc trong danh sách của bạn có cập nhật danh mục quan trọng');
     await push.receive(data);
     push.offerData(data);
 
