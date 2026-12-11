@@ -65,7 +65,7 @@ void main() {
     final epoch = services.epoch;
     final pending = services.bindSession('B');
     expect(services.sameSession(epoch, 'A'), false);
-    expect(services.sessionToken, 'B');
+    expect(services.sessionKey, 'B');
     await pending;
     services.dispose();
   });

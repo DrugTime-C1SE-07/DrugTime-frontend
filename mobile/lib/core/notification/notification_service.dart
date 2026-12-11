@@ -5,9 +5,16 @@ import 'package:drugtime_mobile/core/notification/notification_id.dart';
 import 'package:drugtime_mobile/core/notification/reminder_action_background.dart';
 import '../../features/family/domain/entities/family_alert.dart';
 
+const catalogRemovedTagPrefix = 'catalog_removed_';
+
 abstract class FamilyNotificationPlatform {
   Future<void> showFamily(int id, String body);
   Future<void> clearFamily();
+}
+
+/// Thông báo chung "thuốc bị gỡ khỏi danh mục" (QD-36). Payload không điều hướng.
+abstract class CatalogRemovalNotificationPlatform {
+  Future<void> showCatalogRemoved(int id, String body);
 }
 
 abstract class DoseReminderNotificationPlatform {
@@ -59,6 +66,7 @@ class DefaultNotificationPlatform
     implements
         NotificationPlatform,
         FamilyNotificationPlatform,
+        CatalogRemovalNotificationPlatform,
         DoseReminderNotificationPlatform,
         NotificationPermissionPlatform {
   DefaultNotificationPlatform([FlutterLocalNotificationsPlugin? plugin])
@@ -104,11 +112,27 @@ class DefaultNotificationPlatform
       payload: 'family:$id');
 
   @override
+  // Payload `catalog_removed:` không khớp luồng nào: bấm vào chỉ mở app.
+  Future<void> showCatalogRemoved(int id, String body) => _plugin.show(
+      0,
+      'DrugTime',
+      body,
+      NotificationDetails(
+          android: AndroidNotificationDetails(
+              'family_alerts', 'Cảnh báo người thân',
+              tag: '$catalogRemovedTagPrefix$id',
+              visibility: NotificationVisibility.private,
+              fullScreenIntent: false)),
+      payload: 'catalog_removed:$id');
+
+  @override
   Future<void> clearFamily() async {
     // Chỉ hủy tag người thân để giữ các thông báo nhắc uống thuốc đã lên lịch.
     final active = await _plugin.getActiveNotifications();
     for (final notification in active) {
-      if (notification.tag?.startsWith('family_alert_') == true &&
+      final tag = notification.tag;
+      if ((tag?.startsWith('family_alert_') == true ||
+              tag?.startsWith(catalogRemovedTagPrefix) == true) &&
           notification.id != null) {
         await _plugin.cancel(notification.id!, tag: notification.tag);
       }
@@ -263,6 +287,14 @@ class NotificationService {
     final platform = _platform;
     if (platform is FamilyNotificationPlatform) {
       await (platform as FamilyNotificationPlatform).showFamily(id, body);
+    }
+  }
+
+  Future<void> showCatalogRemoved(int id, String body) async {
+    final platform = _platform;
+    if (platform is CatalogRemovalNotificationPlatform) {
+      await (platform as CatalogRemovalNotificationPlatform)
+          .showCatalogRemoved(id, body);
     }
   }
 

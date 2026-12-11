@@ -17,6 +17,8 @@ Map<String, dynamic> userMedicationJson({
   num quantity = 1,
   String? activeIngredient = 'Amlodipin besilat',
   String? dosageForm = 'Viên nén',
+  Object? catalogStatus = 'active',
+  String? catalogRemovedAt,
 }) =>
     {
       'id': 42,
@@ -26,6 +28,8 @@ Map<String, dynamic> userMedicationJson({
         'active_ingredient': activeIngredient,
         'strength_text': '5 mg',
         'dosage_form': dosageForm,
+        'catalog_status': catalogStatus,
+        'catalog_removed_at': catalogRemovedAt,
       },
       'dosing_mode': mode,
       'quantity_per_dose': quantity,
@@ -366,6 +370,48 @@ void main() {
         'stock_quantity': null,
         'days_of_week': [2, 4],
       });
+    });
+  });
+
+  group('catalog_status (QD-36)', () {
+    test('đọc 4 trạng thái của contract', () {
+      const expected = {
+        'active': CatalogStatus.active,
+        'rut_so_dang_ky': CatalogStatus.withdrawnRegistration,
+        'khong_con_trong_nguon': CatalogStatus.missingFromSource,
+        'admin_go': CatalogStatus.removedByAdmin,
+      };
+      for (final e in expected.entries) {
+        final m = MedicationApiMapper.medicationFromJson(userMedicationJson(
+          catalogStatus: e.key,
+          catalogRemovedAt: e.key == 'active' ? null : '2026-12-10T08:00:00+07:00',
+        ));
+        expect(m.catalogStatus, e.value);
+        expect(m.catalogStatus.isRemoved, e.key != 'active');
+        expect(m.catalogRemovedAt == null, e.key == 'active');
+      }
+    });
+
+    test('giá trị lạ là unknown và vẫn coi là bị gỡ', () {
+      final m = MedicationApiMapper.medicationFromJson(
+          userMedicationJson(catalogStatus: 'trang_thai_moi'));
+      expect(m.catalogStatus, CatalogStatus.unknown);
+      expect(m.catalogStatus.isRemoved, isTrue);
+    });
+
+    test('thiếu field (dữ liệu cũ) thì coi là active', () {
+      final json = userMedicationJson();
+      (json['medication'] as Map).remove('catalog_status');
+      expect(MedicationApiMapper.medicationFromJson(json).catalogStatus,
+          CatalogStatus.active);
+    });
+
+    test('copyWith và withAppearance giữ trạng thái danh mục', () {
+      final m = MedicationApiMapper.medicationFromJson(
+          userMedicationJson(catalogStatus: 'admin_go'));
+      expect(m.copyWith(name: 'x').catalogStatus, CatalogStatus.removedByAdmin);
+      expect(m.withAppearance(null, null).catalogStatus,
+          CatalogStatus.removedByAdmin);
     });
   });
 }

@@ -39,6 +39,7 @@ abstract final class MedicationApiMapper {
         ),
     ]..sort((a, b) => a.intakeTime.compareTo(b.intakeTime));
     final endedAt = json['ended_at'] as String?;
+    final removedAt = drug['catalog_removed_at'] as String?;
     final timing = json['intake_timing'] as String?;
     final daysOfWeek = parsedSchedules.isEmpty
         ? allDaysOfWeek
@@ -71,6 +72,8 @@ abstract final class MedicationApiMapper {
       reminderEnabled: reminderEnabled,
       pillShape: PillShape.fromApi(json['pill_shape']),
       pillColor: PillColor.fromApi(json['pill_color']),
+      catalogStatus: CatalogStatus.fromApi(drug['catalog_status']),
+      catalogRemovedAt: removedAt == null ? null : DateTime.parse(removedAt).toLocal(),
     );
   }
 

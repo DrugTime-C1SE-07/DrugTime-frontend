@@ -3,8 +3,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/simple_mode_theme.dart';
+import '../../../../core/speech/speech_reader.dart';
 import '../../../simple_mode/presentation/widgets/simple_mode_warning_page.dart';
 import '../../domain/entities/interaction_check_result.dart';
+import '../interaction_speech_text.dart';
+import 'read_aloud_button.dart';
+
+/// Cỡ chữ nhỏ nhất trong hộp thoại cảnh báo, cho người lớn tuổi đọc được.
+const _minFontSize = 14.0;
 
 /// Hiển thị hộp thoại cảnh báo tương tác thuốc phân cấp theo Severity (PB24, Task 4.02, Figma S06c-1 & S06c-2).
 ///
@@ -13,31 +19,37 @@ Future<bool?> showInteractionWarningDialog(
   BuildContext context,
   InteractionCheckResult result, {
   bool fullScreen = false,
+  SpeechReader? speechReader,
 }) {
   if (fullScreen) {
-    return _fullScreenInteractionWarning(result).show(context);
+    return _fullScreenInteractionWarning(result, speechReader).show(context);
   }
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => InteractionWarningDialog(result: result),
+    builder: (context) =>
+        InteractionWarningDialog(result: result, speechReader: speechReader),
   );
 }
 
 SimpleModeWarningPage _fullScreenInteractionWarning(
-    InteractionCheckResult result) {
+    InteractionCheckResult result, SpeechReader? speechReader) {
   final contraindicated = result.hasContraindication;
+  final summary = 'Phát hiện ${result.interactions.length} tương tác thuốc';
   return SimpleModeWarningPage(
     key: const Key('ocr-interaction-warning-screen'),
     title: 'Tương tác thuốc',
-    summary: 'Phát hiện ${result.interactions.length} tương tác thuốc',
+    summary: summary,
     disclaimer: result.disclaimer,
     proceedLabel:
         contraindicated ? 'Xác nhận và tiếp tục' : 'Đã hiểu và tiếp tục',
-    color: contraindicated ? SimpleModeColors.danger : SimpleModeColors.caution,
-    tint: contraindicated
-        ? SimpleModeColors.dangerBg
-        : SimpleModeColors.cautionBg,
+    summaryContent: _largeReadAloudBanner(
+      summary: summary,
+      text: buildInteractionSpeech(result),
+      icon: LucideIcons.triangleAlert,
+      reader: speechReader,
+      danger: contraindicated,
+    ),
     proceedColor:
         contraindicated ? SimpleModeColors.danger : SimpleModeColors.brand,
     children: [
@@ -45,12 +57,7 @@ SimpleModeWarningPage _fullScreenInteractionWarning(
         SimpleModeWarningCard(
           title: '${finding.medicationAName ?? finding.ingredientAName} và '
               '${finding.medicationBName ?? finding.ingredientBName}',
-          status: switch (finding.severityLevel) {
-            4 => 'Chống chỉ định',
-            3 => 'Cân nhắc lợi ích / nguy cơ',
-            2 => 'Cần thận trọng phối hợp',
-            _ => 'Cần theo dõi khi dùng',
-          },
+          status: interactionSeverityTitle(finding.severityLevel),
           statusColor: switch (finding.severityLevel) {
             4 => SimpleModeColors.danger,
             2 || 3 => SimpleModeColors.caution,
@@ -60,7 +67,7 @@ SimpleModeWarningPage _fullScreenInteractionWarning(
               'Hoạt chất: ${finding.ingredientAName} + ${finding.ingredientBName}',
           details: [
             ('Nguy cơ', finding.description),
-            ('Hướng xử lý', finding.warningMessage),
+            ('Hướng xử lý', interactionAdvice(finding)),
             if (finding.minIntervalHours case final hours?)
               (
                 'Khoảng cách tối thiểu',
@@ -78,6 +85,31 @@ SimpleModeWarningPage _fullScreenInteractionWarning(
   );
 }
 
+Widget _largeReadAloudBanner({
+  required String summary,
+  required String text,
+  required IconData icon,
+  required SpeechReader? reader,
+  bool danger = false,
+}) {
+  final color = danger ? SimpleModeColors.danger : SimpleModeColors.caution;
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(16),
+    child: ReadAloudBanner(
+      title: summary,
+      text: text,
+      icon: icon,
+      reader: reader,
+      foregroundColor: color,
+      backgroundColor:
+          danger ? SimpleModeColors.dangerBg : SimpleModeColors.cautionBg,
+      titleStyle: SimpleModeTextStyles.bodyStrong.copyWith(color: color),
+      errorStyle:
+          SimpleModeTextStyles.body.copyWith(color: SimpleModeColors.danger),
+    ),
+  );
+}
+
 Iterable<Widget> _insufficientMedicationCards(InteractionCheckResult result) =>
     result.insufficientDataMedications
         .map((medication) => SimpleModeWarningCard(
@@ -90,9 +122,13 @@ class InteractionWarningDialog extends StatelessWidget {
   const InteractionWarningDialog({
     super.key,
     required this.result,
+    this.speechReader,
   });
 
   final InteractionCheckResult result;
+
+  /// Null thì nút loa dùng engine đọc của hệ điều hành.
+  final SpeechReader? speechReader;
 
   @override
   Widget build(BuildContext context) {
@@ -186,29 +222,14 @@ class InteractionWarningDialog extends StatelessWidget {
               ),
             ),
 
-            // Banner phân loại Severity
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: 6,
-              ),
-              color: headerBg,
-              child: Row(
-                children: [
-                  Icon(headerIcon, color: headerFg, size: 18),
-                  const SizedBox(width: AppSpacing.xs + 2),
-                  Expanded(
-                    child: Text(
-                      headerTitle,
-                      style: AppTextStyles.caption.copyWith(
-                        color: headerFg,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            // Banner phân loại Severity, kèm icon loa đọc cảnh báo
+            ReadAloudBanner(
+              text: buildInteractionSpeech(result),
+              reader: speechReader,
+              title: headerTitle,
+              icon: headerIcon,
+              backgroundColor: headerBg,
+              foregroundColor: headerFg,
             ),
 
             // 2. Nội dung danh sách Accordion Card theo Figma S06c-1 / S06c-2
@@ -226,7 +247,8 @@ class InteractionWarningDialog extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                     child: Text(
                       'Phát hiện ${result.interactions.length} tương tác thuốc tiềm ẩn:',
-                      style: AppTextStyles.bodyStrong.copyWith(fontSize: 13),
+                      style: AppTextStyles.bodyStrong
+                          .copyWith(fontSize: _minFontSize),
                     ),
                   ),
 
@@ -263,7 +285,7 @@ class InteractionWarningDialog extends StatelessWidget {
                                   'Thuốc chưa đủ dữ liệu hoạt chất để đối soát:',
                                   style: AppTextStyles.bodyStrong.copyWith(
                                     color: AppColors.caution,
-                                    fontSize: 12,
+                                    fontSize: _minFontSize,
                                   ),
                                 ),
                               ),
@@ -277,7 +299,7 @@ class InteractionWarningDialog extends StatelessWidget {
                                 '• ${med.medicationName} (${med.reason})',
                                 style: AppTextStyles.caption.copyWith(
                                   color: AppColors.ink,
-                                  fontSize: 11,
+                                  fontSize: _minFontSize,
                                 ),
                               ),
                             ),
@@ -313,7 +335,7 @@ class InteractionWarningDialog extends StatelessWidget {
                               const Text(
                                 'Thông tin tham khảo — hỏi bác sĩ hoặc dược sĩ khi cần.',
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: _minFontSize,
                                   fontWeight: FontWeight.bold,
                                   color: Color(0xFF713F12),
                                 ),
@@ -322,7 +344,7 @@ class InteractionWarningDialog extends StatelessWidget {
                               Text(
                                 result.disclaimer,
                                 style: const TextStyle(
-                                  fontSize: 11,
+                                  fontSize: _minFontSize,
                                   color: Color(0xFF854D0E),
                                   fontStyle: FontStyle.italic,
                                 ),
@@ -363,7 +385,7 @@ class InteractionWarningDialog extends StatelessWidget {
                         style: TextStyle(
                           color: AppColors.ink,
                           fontWeight: FontWeight.w600,
-                          fontSize: 12,
+                          fontSize: _minFontSize,
                         ),
                       ),
                     ),
@@ -389,13 +411,17 @@ class InteractionWarningDialog extends StatelessWidget {
                         children: [
                           const Icon(Icons.check, size: 16),
                           const SizedBox(width: 4),
-                          Text(
-                            isContraindicated
-                                ? 'Xác nhận & Tiếp tục'
-                                : 'Đã hiểu & Tiếp tục',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
+                          // Flexible: chữ phóng to thì xuống dòng thay vì tràn nút.
+                          Flexible(
+                            child: Text(
+                              isContraindicated
+                                  ? 'Xác nhận & Tiếp tục'
+                                  : 'Đã hiểu & Tiếp tục',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: _minFontSize,
+                              ),
                             ),
                           ),
                         ],
@@ -445,7 +471,7 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
     final Color cardBg;
     final Color badgeBg;
     final String badgeLevel;
-    final String severityTitle;
+    final severityTitle = interactionSeverityTitle(finding.severityLevel);
     final String legacyBadgeText;
 
     switch (finding.severityLevel) {
@@ -454,7 +480,6 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
         cardBg = const Color(0xFFFEE2E2);
         badgeBg = const Color(0xFF991B1B);
         badgeLevel = 'MỨC 1';
-        severityTitle = 'Chống chỉ định tuyệt đối';
         legacyBadgeText = 'Mức 4 · Chống chỉ định';
         break;
       case 3:
@@ -462,7 +487,6 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
         cardBg = const Color(0xFFFFEADD);
         badgeBg = const Color(0xFFB74F28);
         badgeLevel = 'MỨC 2';
-        severityTitle = 'Nghiêm trọng - Cân nhắc thay thế';
         legacyBadgeText = 'Mức 3 · Nghiêm trọng';
         break;
       case 2:
@@ -470,7 +494,6 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
         cardBg = const Color(0xFFFEFCE8);
         badgeBg = const Color(0xFF854D0E);
         badgeLevel = 'MỨC 3';
-        severityTitle = 'Cần theo dõi chặt chẽ';
         legacyBadgeText = 'Mức 2 · Cần thận trọng';
         break;
       default:
@@ -478,7 +501,6 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
         cardBg = const Color(0xFFF8FAFC);
         badgeBg = const Color(0xFF15803D);
         badgeLevel = 'MỨC 4';
-        severityTitle = 'Tương tác nhẹ / Thận trọng';
         legacyBadgeText = 'Mức 1 · Theo dõi';
         break;
     }
@@ -540,7 +562,7 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
                           badgeLevel,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 11,
+                            fontSize: _minFontSize,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -552,7 +574,7 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
                     child: Text(
                       severityTitle,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: _minFontSize,
                         fontWeight: FontWeight.bold,
                         color: badgeBg,
                       ),
@@ -621,7 +643,7 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
                               Text(
                                 'Hoạt chất: ${finding.ingredientAName} + ${finding.ingredientBName}',
                                 style: const TextStyle(
-                                  fontSize: 11,
+                                  fontSize: _minFontSize,
                                   color: Color(0xFF6B7280),
                                 ),
                               ),
@@ -629,7 +651,7 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
                               Text(
                                 legacyBadgeText,
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: _minFontSize,
                                   color: badgeBg,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -649,7 +671,7 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: _minFontSize,
                         color: Color(0xFF4B5563),
                       ),
                     ),
@@ -684,7 +706,7 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
                                 ? finding.description
                                 : 'Tăng nguy cơ tác dụng phụ và biến chứng lâm sàng bất lợi khi dùng chung.',
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: _minFontSize,
                               height: 1.35,
                               color: Color(0xFF374151),
                             ),
@@ -720,11 +742,9 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            finding.warningMessage.isNotEmpty
-                                ? finding.warningMessage
-                                : 'Tham khảo ý kiến bác sĩ/dược sĩ để điều chỉnh liều hoặc lựa chọn thuốc thay thế.',
+                            interactionAdvice(finding),
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: _minFontSize,
                               height: 1.35,
                               color: Color(0xFF374151),
                             ),
@@ -739,7 +759,7 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
                       Text(
                         'Nguồn: ${finding.source}',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: _minFontSize,
                           color: Color(0xFF6B7280),
                           fontStyle: FontStyle.italic,
                         ),
@@ -761,13 +781,20 @@ Future<bool?> showInsufficientDataDialog(
   BuildContext context,
   InteractionCheckResult result, {
   bool fullScreen = false,
+  SpeechReader? speechReader,
 }) {
   if (fullScreen) {
+    const summary = 'Chưa đủ dữ liệu kiểm tra tương tác';
     return SimpleModeWarningPage(
       key: const Key('ocr-interaction-insufficient-screen'),
       title: 'Thiếu dữ liệu đối soát',
-      summary: 'Chưa đủ dữ liệu kiểm tra tương tác',
-      icon: LucideIcons.circleHelp,
+      summary: summary,
+      summaryContent: _largeReadAloudBanner(
+        summary: summary,
+        text: buildInsufficientDataSpeech(result),
+        icon: LucideIcons.circleHelp,
+        reader: speechReader,
+      ),
       disclaimer: result.disclaimer,
       proceedLabel: 'Vẫn tiếp tục lưu',
       proceedColor: SimpleModeColors.caution,
@@ -783,14 +810,22 @@ Future<bool?> showInsufficientDataDialog(
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => InsufficientDataDialog(result: result),
+    builder: (context) =>
+        InsufficientDataDialog(result: result, speechReader: speechReader),
   );
 }
 
 class InsufficientDataDialog extends StatelessWidget {
-  const InsufficientDataDialog({super.key, required this.result});
+  const InsufficientDataDialog({
+    super.key,
+    required this.result,
+    this.speechReader,
+  });
 
   final InteractionCheckResult result;
+
+  /// Null thì nút loa dùng engine đọc của hệ điều hành.
+  final SpeechReader? speechReader;
 
   @override
   Widget build(BuildContext context) {
@@ -809,27 +844,21 @@ class InsufficientDataDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
+            ReadAloudBanner(
+              text: buildInsufficientDataSpeech(result),
+              reader: speechReader,
+              title: 'THIẾU DỮ LIỆU ĐỐI SOÁT TƯƠNG TÁC',
+              icon: Icons.help_outline,
+              backgroundColor: AppColors.cautionBg,
+              foregroundColor: AppColors.caution,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.lg,
-                vertical: AppSpacing.md,
+                vertical: AppSpacing.xs,
               ),
-              color: AppColors.cautionBg,
-              child: Row(
-                children: [
-                  const Icon(Icons.help_outline,
-                      color: AppColors.caution, size: 28),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      'THIẾU DỮ LIỆU ĐỐI SOÁT TƯƠNG TÁC',
-                      style: AppTextStyles.bodyStrong.copyWith(
-                        color: AppColors.caution,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
+              iconSize: 28,
+              titleStyle: AppTextStyles.bodyStrong.copyWith(
+                color: AppColors.caution,
+                fontWeight: FontWeight.bold,
               ),
             ),
             Flexible(

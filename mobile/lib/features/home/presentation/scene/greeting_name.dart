@@ -33,6 +33,8 @@ class GreetingTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // <360dp: xuống 2 dòng, giữ nguyên cỡ chữ.
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     final style = TextStyle(
       color: ink,
       fontSize: fontSize,
@@ -66,8 +68,8 @@ class GreetingTitle extends StatelessWidget {
           child: Text(
             text,
             key: const Key('home-greeting'),
-            maxLines: 1,
-            softWrap: false,
+            maxLines: narrow ? 2 : 1,
+            softWrap: narrow,
             overflow: TextOverflow.ellipsis,
             style: style,
           ),

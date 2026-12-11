@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../features/auth/presentation/state/auth_controller.dart';
 
 /// Màn "DrugTime đang khóa": tự hiện hộp thoại xác thực một lần khi xuất hiện.
 class AppLockScreen extends StatefulWidget {
@@ -48,6 +49,8 @@ class _AppLockScreenState extends State<AppLockScreen> {
     setState(() => _busy = true);
     try {
       await widget.onSignOut();
+    } on UnsyncedDataException {
+      if (mounted) setState(() => _error = UnsyncedDataException.message);
     } catch (_) {
       if (mounted) {
         setState(() => _error = 'Chưa hoàn tất đăng xuất. Vui lòng thử lại');

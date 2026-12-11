@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import {
+  ArchiveX,
   ClipboardCheck,
   LayoutDashboard,
   Notebook,
@@ -32,6 +33,7 @@ const sidebarGroups: SidebarGroup[] = [
       { label: "Tổng quan dữ liệu", href: "/dashboard", icon: LayoutDashboard },
       { label: "Danh mục thuốc", href: "/dashboard/medications", icon: Pill },
       { label: "Quy tắc tương tác", href: "/dashboard/interactions", icon: ClipboardCheck },
+      { label: "Thuốc bị gỡ", href: "/dashboard/removed-medications", icon: ArchiveX },
       { label: "Nhật ký đồng bộ", href: "/dashboard/scraper-logs", icon: Notebook },
     ],
   },

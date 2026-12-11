@@ -30,12 +30,13 @@ class CaptureServices extends ChangeNotifier {
   final CaptureSource Function() newSource;
   final OcrTextReader reader;
   final OcrMatchingRepository matching;
-  String? _sessionToken;
+  // Khóa phiên phía client (AuthSession.sessionKey), không phải bearer token.
+  String? _sessionKey;
   int _epoch = 0;
   int get epoch => _epoch;
-  String? get sessionToken => _sessionToken;
-  bool sameSession(int epoch, String? token) =>
-      epoch == _epoch && token == _sessionToken;
+  String? get sessionKey => _sessionKey;
+  bool sameSession(int epoch, String? key) =>
+      epoch == _epoch && key == _sessionKey;
   Future<void> _clearing = Future.value();
   final _cleanup = <String, PreparedMedicationImage>{};
   bool _running = false;
@@ -47,9 +48,9 @@ class CaptureServices extends ChangeNotifier {
     await store.initialize();
   }
 
-  Future<void> bindSession(String? token) {
-    if (_sessionToken == token) return _clearing;
-    _sessionToken = token;
+  Future<void> bindSession(String? key) {
+    if (_sessionKey == key) return _clearing;
+    _sessionKey = key;
     return invalidate();
   }
 

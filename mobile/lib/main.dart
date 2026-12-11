@@ -37,6 +37,8 @@ import 'core/storage/secure_storage.dart';
 import 'core/sync/api_schedule_remote_data_source.dart';
 import 'core/sync/schedule_sync_service.dart';
 import 'core/sync/sync_engine.dart';
+import 'core/auth/device_id_store.dart';
+import 'core/auth/pending_owner_store.dart';
 import 'features/auth/data/repositories/remote_auth_repository.dart';
 import 'features/adherence_history/data/repositories/remote_adherence_history_repository.dart';
 import 'features/adherence/data/repositories/remote_adherence_repository.dart';
@@ -92,9 +94,12 @@ Future<void> main() async {
     )))));
     return;
   }
+  final secureStorage = SecureStorage();
   final authRepository = RemoteAuthRepository(
     apiService: AuthApiService(baseUrl: AppConfig.apiBaseUrl),
     sessionStore: SecureAuthSessionStore(),
+    deviceIdStore: DeviceIdStore(secureStorage),
+    pendingOwnerStore: SecurePendingOwnerStore(secureStorage),
   );
 
   final authController = AuthController(authRepository);
@@ -102,10 +107,11 @@ Future<void> main() async {
   await notificationService.init();
 
   // Khởi tạo cơ sở dữ liệu cục bộ và hàng đợi outbox (Task 2.07 & 2.24)
-  final secureStorage = SecureStorage();
   final localDb = LocalDb(secureStorage);
   final localStore = SqliteLocalMedicationStore(localDb);
   final doseOutbox = SqliteDoseOutbox(localDb: localDb);
+  authController.hasUnsyncedDoses =
+      () async => (await doseOutbox.getPendingLogs()).isNotEmpty;
 
   final deletionStatusStore = SecureAccountDeletionStatusStore(secureStorage);
   final accountDeletionRecheck = ValueNotifier<int>(0);
@@ -175,6 +181,11 @@ Future<void> main() async {
         await notificationService.showReceivedReminder(id, body);
       }
     },
+    showCatalogRemovedForeground: (id, body) async {
+      if (authController.isAuthenticated && !authController.isSigningOut) {
+        await notificationService.showCatalogRemoved(id, body);
+      }
+    },
   );
 
   DeviceTokenCoordinator? tokens;
@@ -186,10 +197,19 @@ Future<void> main() async {
     tokens = DeviceTokenCoordinator(
       messaging: AndroidFamilyMessaging(),
       store: SecureDeviceTokenStore(),
-      clientForSession: (session) => ApiClient(
-        baseUrl: Uri.parse(AppConfig.apiBaseUrl),
-        authTokenProvider: () async => session.accessToken,
-      ),
+      // Phiên đang dùng: token mới nhất + refresh; phiên cũ (đã đổi tài khoản) giữ token đã chụp.
+      clientForSession: (session) {
+        bool current() =>
+            authController.currentSession?.sessionKey == session.sessionKey;
+        return ApiClient(
+          baseUrl: Uri.parse(AppConfig.apiBaseUrl),
+          authTokenProvider: () async => current()
+              ? authController.currentSession?.accessToken
+              : session.accessToken,
+          sessionRefresher: (failed) async =>
+              current() ? authController.refreshAccessToken(failed) : null,
+        );
+      },
       clearHealth: () {
         alerts.clear();
         push.clear();
@@ -308,6 +328,7 @@ ApiClient _buildApiClient(
       authTokenProvider: () async =>
           auth.isAuthenticated ? auth.currentSession?.accessToken : null,
       onUnauthorized: auth.handleUnauthorized,
+      sessionRefresher: auth.refreshAccessToken,
       onAccountPendingDeletion: onAccountPendingDeletion,
     );
 

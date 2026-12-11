@@ -150,6 +150,74 @@
   background: var(--color-danger-soft);
 }
 
+.badge[data-status="cho_duyet"] {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
+.badge[data-status="bi_tu_choi"] {
+  color: var(--color-neutral-badge);
+  background: var(--color-neutral-badge-soft);
+}
+
+.review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.reviewHint {
+  flex-basis: 100%;
+  margin: 6px 0 0;
+  color: var(--color-secondary-text);
+  font-size: 0.8125rem;
+}
+
+.reject > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.reject > summary::-webkit-details-marker {
+  display: none;
+}
+
+.rejectForm {
+  display: grid;
+  gap: 8px;
+  min-width: 260px;
+  margin-top: 8px;
+}
+
+.rejectForm label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
+
+.rejectForm textarea {
+  padding: 8px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 8px;
+  font: inherit;
+  resize: vertical;
+}
+
+.notice {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.notice[data-ok="false"] {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
 .state {
   display: grid;
   justify-items: center;

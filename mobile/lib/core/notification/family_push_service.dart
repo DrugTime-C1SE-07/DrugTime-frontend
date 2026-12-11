@@ -14,6 +14,9 @@ const syncRequestPushType = 'sync_request';
 bool isSyncRequest(Map<String, dynamic> data) =>
     data['type'] == syncRequestPushType;
 
+/// Thuốc đang dùng bị gỡ khỏi danh mục (QD-36). Nội dung chung; bấm vào chỉ mở app.
+const catalogRemovedPushType = 'catalog_removed';
+
 /// Android đọc cấu hình native từ google-services.json, không import file Dart cá nhân.
 /// Thiếu cấu hình chỉ tắt push; các lỗi khởi tạo khác vẫn được báo ra.
 Future<bool> initializeFamilyFirebase() async {
@@ -77,10 +80,14 @@ class FamilyPushService extends ChangeNotifier {
     required this.showForeground,
     this.onSyncRequest,
     this.showReminderForeground,
+    this.showCatalogRemovedForeground,
   });
   final bool android;
   final Future<void> Function(int, String) showForeground;
   final Future<void> Function(int, String)? showReminderForeground;
+
+  /// Hiện thông báo chung khi app đang mở; nơi nối phải dùng payload không điều hướng.
+  final Future<void> Function(int, String)? showCatalogRemovedForeground;
 
   /// Gọi khi nhận `sync_request` lúc app đang mở: đồng bộ hàng chờ liều rồi gửi checkpoint.
   final Future<Object?> Function()? onSyncRequest;
@@ -121,6 +128,14 @@ class FamilyPushService extends ChangeNotifier {
       if (foreground) {
         await showReminderForeground?.call(
             id, 'Bạn có lời nhắc mới trên DrugTime');
+      }
+      return;
+    }
+    if (data['type'] == catalogRemovedPushType) {
+      final id = familyNotificationId(data['notification_id']);
+      if (foreground && id != null) {
+        await showCatalogRemovedForeground?.call(id,
+            body ?? 'Một thuốc trong danh sách của bạn có cập nhật danh mục quan trọng');
       }
       return;
     }

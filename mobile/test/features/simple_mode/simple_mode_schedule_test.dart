@@ -329,6 +329,9 @@ void main() {
       (tester) async {
     await _pumpSchedule(tester, _HistoryRepository(), width: 320, scale: 2);
     await _tapText(tester, 'Xem lịch tháng');
+    // Danh sách tuần dựng lười: cuộn tới khi dựng thay vì giả định nằm trong màn hình.
+    await tester.scrollUntilVisible(find.text('Tuần 1'), 100,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Tuần 1'), findsOneWidget);
     final day = find.byKey(ValueKey(_today));
     await tester.drag(find.byType(Scrollable), const Offset(0, -400));

@@ -53,6 +53,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Chỉ màn nhắc liều (mở từ thông báo) được hiện trên màn khóa; mở app thường phải qua keyguard.
+        if (!reminderOnly) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)

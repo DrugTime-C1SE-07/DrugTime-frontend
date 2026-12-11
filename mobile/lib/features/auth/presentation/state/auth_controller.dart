@@ -14,6 +14,9 @@ class AuthController extends ChangeNotifier {
   // Cleanup chủ động cần bearer còn hiệu lực; hết hạn chỉ vô hiệu token cục bộ.
   Future<void> Function(AuthSession)? beforeSignOut;
   Future<void> Function()? onSessionExpired;
+
+  /// Còn liều chưa gửi lên server (QD-05: chặn đăng xuất; QD-06: chỉ cho đăng nhập lại đúng tài khoản).
+  Future<bool> Function()? hasUnsyncedDoses;
   bool _signingOut = false;
   bool get isSigningOut => _signingOut;
 
@@ -282,9 +285,46 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// Access token bị 401: lấy token mới qua refresh token. `null` khi phiên đã chết hoặc
+  /// phiên trong app đã đổi (đăng xuất, tài khoản khác) trong lúc chờ.
+  Future<String?> refreshAccessToken(String? failedAccessToken) async {
+    // Vẫn refresh khi đang đăng xuất: cleanup (gỡ device token, logout) cần bearer còn hạn.
+    // Phiên chết thì handleUnauthorized đã xóa _currentSession trước.
+    if (_currentSession == null) return null;
+    final fresh = await _repository.refreshSession(failedAccessToken);
+    if (fresh == null) return null;
+    final latest = _currentSession;
+    if (latest == null ||
+        latest.sessionKey != fresh.sessionKey ||
+        latest.userId != fresh.userId) {
+      return null;
+    }
+    _currentSession = fresh;
+    notifyListeners();
+    return fresh.accessToken;
+  }
+
+  /// Hạn phiên trong RAM có thể cũ (isolate nền đã refresh): đọc lại phiên đã lưu,
+  /// chỉ đăng xuất khi phiên đã lưu cũng hết hạn.
+  Future<void> checkSessionExpiry() async {
+    final current = _currentSession;
+    if (current == null || _signingOut) return;
+    final stored = await _repository.getCurrentSession();
+    if (_currentSession?.sessionKey != current.sessionKey) return;
+    if (stored != null &&
+        stored.sessionKey == current.sessionKey &&
+        !stored.isExpired) {
+      _currentSession = stored;
+      notifyListeners();
+      return;
+    }
+    await handleUnauthorized();
+  }
+
   /// API báo phiên không còn hiệu lực (401): xóa phiên để app quay về màn Đăng nhập.
   Future<void> handleUnauthorized() async {
-    if (_currentSession == null) return;
+    final session = _currentSession;
+    if (session == null) return;
     _signingOut = true;
     _currentSession = null;
     _lastSentIdentifier = null;
@@ -296,15 +336,26 @@ class AuthController extends ChangeNotifier {
       _errorMessage =
           'Chưa hoàn tất tắt cảnh báo đẩy. Vui lòng thử lại khi đăng nhập';
     } finally {
-      await _repository.signOut();
+      String? owner;
+      try {
+        // Liều chưa đồng bộ được giữ lại; chỉ chủ của chúng được đăng nhập lại (QD-06).
+        if (await hasUnsyncedDoses?.call() ?? false) owner = session.userId;
+      } catch (_) {
+        owner = session.userId;
+      }
+      await _repository.clearExpiredSession(pendingOwnerUserId: owner);
       _signingOut = false;
       notifyListeners();
     }
   }
 
-  /// Đăng xuất khỏi tài khoản.
+  /// Đăng xuất khỏi tài khoản. Còn liều chưa đồng bộ: ném [UnsyncedDataException],
+  /// giữ nguyên phiên (QD-05).
   Future<void> signOut() async {
     if (_signingOut) return;
+    if (await hasUnsyncedDoses?.call() ?? false) {
+      throw const UnsyncedDataException();
+    }
     _signingOut = true;
     notifyListeners();
     try {
@@ -322,10 +373,21 @@ class AuthController extends ChangeNotifier {
   }
 }
 
+/// Đăng xuất bị chặn vì còn liều chưa gửi lên server (QD-05).
+class UnsyncedDataException implements Exception {
+  const UnsyncedDataException();
+
+  static const message =
+      'Còn dữ liệu chưa đồng bộ. Vui lòng đồng bộ trước khi đăng xuất';
+}
+
 enum _AuthStep { requestOtp, verifyOtp, completeProfile }
 
 /// Thông điệp tiếng Việt theo loại lỗi; không hiển thị nguyên `detail` của backend.
 String _messageFor(Object error, _AuthStep step) {
+  if (error is WrongAccountException) {
+    return 'Vui lòng đăng nhập đúng tài khoản trước đó để đồng bộ dữ liệu';
+  }
   if (error is! AuthApiException) {
     return 'Đã có lỗi xảy ra, vui lòng thử lại';
   }

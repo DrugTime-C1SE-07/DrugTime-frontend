@@ -16,12 +16,14 @@ class SimpleModeWarningPage extends StatelessWidget {
     this.color = SimpleModeColors.caution,
     this.tint = SimpleModeColors.cautionBg,
     this.proceedColor = SimpleModeColors.brand,
+    this.summaryContent,
   });
 
   final String title, summary, disclaimer, proceedLabel;
   final List<Widget> children;
   final IconData icon;
   final Color color, tint, proceedColor;
+  final Widget? summaryContent;
 
   Future<bool?> show(BuildContext context) =>
       Navigator.of(context, rootNavigator: true).push<bool>(
@@ -70,12 +72,13 @@ class SimpleModeWarningPage extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        _Notice(
-                            icon: icon,
-                            message: summary,
-                            background: tint,
-                            style: SimpleModeTextStyles.bodyStrong
-                                .copyWith(color: color)),
+                        summaryContent ??
+                            _Notice(
+                                icon: icon,
+                                message: summary,
+                                background: tint,
+                                style: SimpleModeTextStyles.bodyStrong
+                                    .copyWith(color: color)),
                         for (final child in children)
                           Padding(
                             padding: const EdgeInsets.only(top: 12),
