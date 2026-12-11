@@ -11,7 +11,11 @@ class HelpScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: profileFlowCanvas,
-      appBar: const ProfileFlowHeader('Trợ giúp & Hỗ trợ'),
+      appBar: ProfileFlowHeader('Trợ giúp & Hỗ trợ',
+          simpleMode: profileFlowSimpleMode(context),
+          titleScale: profileFlowSimpleMode(context)
+              ? MediaQuery.textScalerOf(context).scale(20) / 20
+              : 1),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -44,7 +48,7 @@ class HelpScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        ProfileFlowText(
                           'Chúng tôi có thể giúp gì cho bạn?',
                           style: TextStyle(
                             fontSize: 15,
@@ -53,7 +57,7 @@ class HelpScreen extends StatelessWidget {
                           ),
                         ),
                         SizedBox(height: 4),
-                        Text(
+                        ProfileFlowText(
                           'Tìm câu trả lời nhanh hoặc liên hệ đội ngũ hỗ trợ y tế DrugTime.',
                           style: TextStyle(
                             fontSize: 13,
@@ -70,7 +74,7 @@ class HelpScreen extends StatelessWidget {
             const SizedBox(height: 20),
 
             // FAQ Section
-            const Text(
+            const ProfileFlowText(
               'CÂU HỎI THƯỜNG GẶP (FAQ)',
               style: TextStyle(
                 fontSize: 13,
@@ -98,13 +102,15 @@ class HelpScreen extends StatelessWidget {
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _FaqTile(
-                      question: 'Tính năng kiểm tra tương tác hoạt động thế nào?',
+                      question:
+                          'Tính năng kiểm tra tương tác hoạt động thế nào?',
                       answer:
                           'Hệ thống tự động đối chiếu các hoạt chất trong tủ thuốc của bạn với cơ sở dữ liệu dược thư để phát hiện tương tác thuốc - thuốc và thuốc - thức ăn, giúp phân loại mức độ nguy cơ từ cần theo dõi đến tránh phối hợp.',
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _FaqTile(
-                      question: 'Làm sao để người thân theo dõi lịch uống thuốc?',
+                      question:
+                          'Làm sao để người thân theo dõi lịch uống thuốc?',
                       answer:
                           'Vào tab "Hồ sơ" > "Người giám sát", nhấn "Mời người thân". Bạn có thể chia sẻ mã QR hoặc link mời để người thân liên kết và nhận cảnh báo nếu bạn bỏ lỡ liều.',
                     ),
@@ -127,7 +133,7 @@ class HelpScreen extends StatelessWidget {
             const SizedBox(height: 24),
 
             // Support Contact Section
-            const Text(
+            const ProfileFlowText(
               'KÊNH HỖ TRỢ TRỰC TIẾP',
               style: TextStyle(
                 fontSize: 13,
@@ -147,100 +153,102 @@ class HelpScreen extends StatelessWidget {
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Column(
-                children: [
-                  ListTile(
-                    leading: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE7F3ED),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.email_outlined,
-                        color: Color(0xFF21684D),
-                        size: 22,
-                      ),
-                    ),
-                    title: const Text(
-                      'Email hỗ trợ',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    subtitle: const Text(
-                      'hotro@drugtime.vn',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.brand,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    trailing: const Icon(Icons.arrow_forward_ios,
-                        size: 14, color: AppColors.inkMuted),
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Đã sao chép email: hotro@drugtime.vn'),
-                          duration: Duration(seconds: 2),
+                  children: [
+                    ListTile(
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE7F3ED),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1, color: AppColors.border),
-                  ListTile(
-                    leading: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF1DA),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.phone_outlined,
-                        color: Color(0xFF874607),
-                        size: 22,
-                      ),
-                    ),
-                    title: const Text(
-                      'Tổng đài tư vấn',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    subtitle: const Text(
-                      '1900 8888 (08:00 - 18:00)',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.inkMuted,
-                      ),
-                    ),
-                    trailing: const Icon(Icons.arrow_forward_ios,
-                        size: 14, color: AppColors.inkMuted),
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Tổng đài hỗ trợ: 1900 8888'),
-                          duration: Duration(seconds: 2),
+                        child: const Icon(
+                          Icons.email_outlined,
+                          color: Color(0xFF21684D),
+                          size: 22,
                         ),
-                      );
-                    },
-                  ),
-                ],
+                      ),
+                      title: const ProfileFlowText(
+                        'Email hỗ trợ',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      subtitle: const ProfileFlowText(
+                        'hotro@drugtime.vn',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.brand,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios,
+                          size: 14, color: AppColors.inkMuted),
+                      onTap: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: ProfileFlowText(
+                                'Đã sao chép email: hotro@drugtime.vn'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1, color: AppColors.border),
+                    ListTile(
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF1DA),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.phone_outlined,
+                          color: Color(0xFF874607),
+                          size: 22,
+                        ),
+                      ),
+                      title: const ProfileFlowText(
+                        'Tổng đài tư vấn',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      subtitle: const ProfileFlowText(
+                        '1900 8888 (08:00 - 18:00)',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios,
+                          size: 14, color: AppColors.inkMuted),
+                      onTap: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content:
+                                ProfileFlowText('Tổng đài hỗ trợ: 1900 8888'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
             const SizedBox(height: 28),
 
             // App version info footer
             const Center(
               child: Column(
                 children: [
-                  Text(
+                  ProfileFlowText(
                     'DrugTime Mobile v1.0.0 (Build 42)',
                     style: TextStyle(
                       fontSize: 12,
@@ -249,7 +257,7 @@ class HelpScreen extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: 4),
-                  Text(
+                  ProfileFlowText(
                     '© 2026 DrugTime Team. Nền tảng tuân thủ điều trị.',
                     style: TextStyle(
                       fontSize: 11,
@@ -281,7 +289,7 @@ class _FaqTile extends StatelessWidget {
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         iconColor: AppColors.brand,
         collapsedIconColor: AppColors.inkMuted,
-        title: Text(
+        title: ProfileFlowText(
           question,
           style: const TextStyle(
             fontSize: 14,
@@ -290,7 +298,7 @@ class _FaqTile extends StatelessWidget {
           ),
         ),
         children: [
-          Text(
+          ProfileFlowText(
             answer,
             style: const TextStyle(
               fontSize: 13,

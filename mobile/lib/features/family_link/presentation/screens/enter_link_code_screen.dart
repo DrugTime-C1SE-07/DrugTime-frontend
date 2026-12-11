@@ -84,8 +84,10 @@ class _EnterLinkCodeScreenState extends State<EnterLinkCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final simple = profileFlowSimpleMode(context);
     return Scaffold(
       appBar: ProfileFlowHeader('Nhập mã liên kết',
+          simpleMode: profileFlowSimpleMode(context),
           titleScale: MediaQuery.textScalerOf(context).scale(18) / 18,
           backgroundColor: profileFlowCanvas),
       body: SafeArea(
@@ -94,7 +96,7 @@ class _EnterLinkCodeScreenState extends State<EnterLinkCodeScreen> {
           builder: (context, _) => ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             children: [
-              const Text(
+              const ProfileFlowText(
                 'Nhập mã 10 ký tự mà người thân chia sẻ với bạn. Người thân xem mã trong app '
                 'DrugTime, mục Người thân → Mã liên kết của tôi.',
                 style: AppTextStyles.body,
@@ -124,6 +126,12 @@ class _EnterLinkCodeScreenState extends State<EnterLinkCodeScreen> {
                 decoration: InputDecoration(
                   labelText: 'Mã liên kết',
                   hintText: 'XXXX XXXX XX',
+                  labelStyle: simple ? const TextStyle(fontSize: 18) : null,
+                  floatingLabelStyle:
+                      simple ? const TextStyle(fontSize: 24) : null,
+                  hintStyle: simple ? const TextStyle(fontSize: 18) : null,
+                  errorStyle: simple ? const TextStyle(fontSize: 18) : null,
+                  errorMaxLines: simple ? 6 : null,
                   errorText: linkCodeFormatError(
                     _controller.normalizedInput,
                     valid: _controller.code != null,
@@ -143,8 +151,11 @@ class _EnterLinkCodeScreenState extends State<EnterLinkCodeScreen> {
                 ),
               ],
               const SizedBox(height: AppSpacing.xl),
-              SizedBox(
-                height: AppSizes.primaryButton,
+              ConstrainedBox(
+                constraints: simple
+                    ? const BoxConstraints(minHeight: AppSizes.primaryButton)
+                    : const BoxConstraints.tightFor(
+                        height: AppSizes.primaryButton),
                 child: FilledButton(
                   key: const Key('link-code-submit'),
                   onPressed: _controller.canSubmit
@@ -159,13 +170,13 @@ class _EnterLinkCodeScreenState extends State<EnterLinkCodeScreen> {
                             strokeWidth: 2.5,
                           ),
                         )
-                      : Text(_controller.error?.isRetryable == true
+                      : ProfileFlowText(_controller.error?.isRetryable == true
                           ? 'Thử lại'
                           : 'Gửi yêu cầu'),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              const Text(
+              const ProfileFlowText(
                 'Người thân cần chấp thuận yêu cầu thì bạn mới xem được thông tin của họ.',
                 style: AppTextStyles.caption,
                 textAlign: TextAlign.center,
@@ -204,7 +215,7 @@ class _Notice extends StatelessWidget {
           Icon(Icons.info_outline, color: color, size: 20),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-              child: Text(message,
+              child: ProfileFlowText(message,
                   style: AppTextStyles.body.copyWith(color: color))),
         ],
       ),

@@ -1,3 +1,4 @@
+import 'package:drugtime_mobile/app/app.dart';
 import 'package:drugtime_mobile/app/router.dart';
 import 'package:drugtime_mobile/features/consent/domain/entities/consent.dart';
 import 'package:drugtime_mobile/features/consent/domain/entities/consent_failure.dart';
@@ -6,9 +7,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'consent_test_helpers.dart';
+import '../family_link/share_and_link_screen_test.dart'
+    show narrowSimpleProfileMode;
 
 /// AC14: màn Quyền riêng tư — bật là đồng ý, tắt phải xác nhận.
 void main() {
+  testWidgets('Simple Mode wraps the withdrawal dialog and allows cancellation',
+      (tester) async {
+    final repo =
+        RecordingConsentRepository(granted: {ConsentPurpose.healthData});
+    final controller = narrowSimpleProfileMode(tester);
+    await tester.pumpWidget(DrugTimeApp(
+      authController: signedInAuth(),
+      consentRepository: repo,
+      simpleModeController: controller,
+      initialRoute: AppRoutes.privacySettings,
+    ));
+    await tester.pumpAndSettle();
+    final toggle = consentSwitch(ConsentPurpose.healthData);
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    final explanation = find.textContaining('không quản lý thuốc');
+    expect(tester.widget<Text>(explanation).style?.fontSize,
+        greaterThanOrEqualTo(18));
+    final cancel = find.byKey(const Key('consent-withdraw-cancel'));
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(repo.writes, isEmpty);
+    expect(switchValue(tester, ConsentPurpose.healthData), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   Future<RecordingConsentRepository> openPrivacy(
     WidgetTester tester, {
     Set<ConsentPurpose> granted = const {ConsentPurpose.healthData},

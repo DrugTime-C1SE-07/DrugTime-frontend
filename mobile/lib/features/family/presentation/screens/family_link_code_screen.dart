@@ -31,6 +31,7 @@ class _FamilyLinkCodeScreenState extends State<FamilyLinkCodeScreen> {
     final controller = FamilyLinkCodeScope.of(context);
     return Scaffold(
       appBar: ProfileFlowHeader('Mã QR của bạn',
+          simpleMode: profileFlowSimpleMode(context),
           titleScale: MediaQuery.textScalerOf(context).scale(18) / 18,
           backgroundColor: AppColors.canvas),
       body: SafeArea(
@@ -62,7 +63,7 @@ class _FamilyLinkCodeScreenState extends State<FamilyLinkCodeScreen> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          const ProfileFlowText(
               'Nhờ người thân mở DrugTime và chọn Quét mã QR để gửi yêu cầu kết nối.',
               style: AppTextStyles.caption),
           const SizedBox(height: 16),
@@ -74,7 +75,7 @@ class _FamilyLinkCodeScreenState extends State<FamilyLinkCodeScreen> {
                 size: 220,
                 semanticsLabel: 'Mã QR liên kết người thân'),
             const SizedBox(height: 20),
-            const Text('Mã liên kết', style: AppTextStyles.caption),
+            const ProfileFlowText('Mã liên kết', style: AppTextStyles.caption),
             const SizedBox(height: 8),
             SelectableText(code,
                 key: const Key('family-link-code'),
@@ -84,12 +85,13 @@ class _FamilyLinkCodeScreenState extends State<FamilyLinkCodeScreen> {
           ])),
           const SizedBox(height: 16),
           ProfileFlowButton(
+              simpleMode: profileFlowSimpleMode(context),
               label: 'Chia sẻ link mời',
               icon: Icons.share_outlined,
               onPressed: () =>
                   Navigator.pushNamed(context, AppRoutes.familyShareLink)),
           const SizedBox(height: 16),
-          const Text(
+          const ProfileFlowText(
               'Người thân gửi yêu cầu bằng mã này. Liên kết chỉ được tạo sau khi bạn chấp thuận.',
               style: AppTextStyles.caption,
               textAlign: TextAlign.center),
@@ -103,14 +105,17 @@ class _FamilyLinkCodeScreenState extends State<FamilyLinkCodeScreen> {
           const Icon(Icons.cloud_off_outlined,
               size: 48, color: AppColors.inkMuted),
           const SizedBox(height: AppSpacing.md),
-          const Text('Chưa thể tải mã liên kết. Vui lòng thử lại.',
+          const ProfileFlowText('Chưa thể tải mã liên kết. Vui lòng thử lại.',
               style: AppTextStyles.body, textAlign: TextAlign.center),
           const SizedBox(height: AppSpacing.lg),
           FilledButton.icon(
+            style: profileFlowSimpleMode(context)
+                ? FilledButton.styleFrom(minimumSize: const Size(48, 48))
+                : null,
             onPressed: () =>
                 unawaited(FamilyLinkCodeScope.read(context).load()),
             icon: const Icon(Icons.refresh),
-            label: const Text('Thử lại'),
+            label: const ProfileFlowText('Thử lại'),
           ),
         ],
       );

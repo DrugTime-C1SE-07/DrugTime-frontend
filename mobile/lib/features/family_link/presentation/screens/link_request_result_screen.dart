@@ -56,12 +56,12 @@ class LinkRequestResultScreen extends StatelessWidget {
                           boxShadow: AppShadows.cardElevation),
                       child: Image.asset(asset, excludeFromSemantics: true)),
                   const SizedBox(height: 24),
-                  Text(title,
+                  ProfileFlowText(title,
                       key: const Key('link-result-title'),
                       style: AppTextStyles.title,
                       textAlign: TextAlign.center),
                   const SizedBox(height: 12),
-                  Text(body,
+                  ProfileFlowText(body,
                       style: AppTextStyles.caption,
                       textAlign: TextAlign.center),
                   if (outcome == LinkSubmitOutcome.accepted) ...[
@@ -76,8 +76,8 @@ class LinkRequestResultScreen extends StatelessWidget {
                                 Icon(icon, color: AppColors.brand),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                    child:
-                                        Text(label, style: AppTextStyles.body)),
+                                    child: ProfileFlowText(label,
+                                        style: AppTextStyles.body)),
                                 const Icon(Icons.visibility_outlined,
                                     size: 18, color: AppColors.inkMuted),
                               ]),
@@ -94,7 +94,7 @@ class LinkRequestResultScreen extends StatelessWidget {
                         color: AppColors.brand),
                     const SizedBox(width: 12),
                     Expanded(
-                        child: Text(
+                        child: ProfileFlowText(
                             outcome == LinkSubmitOutcome.waiting
                                 ? 'Chưa có quyền xem dữ liệu'
                                 : 'Quyền xem phụ thuộc vào chia sẻ và sự đồng ý của người thân.',
@@ -104,6 +104,7 @@ class LinkRequestResultScreen extends StatelessWidget {
         Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             child: ProfileFlowButton(
+                simpleMode: profileFlowSimpleMode(context),
                 key: const Key('link-result-done'),
                 label: 'Xong',
                 onPressed: () => Navigator.of(context).pop())),

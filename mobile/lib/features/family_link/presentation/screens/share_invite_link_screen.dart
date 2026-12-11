@@ -43,7 +43,8 @@ class _ShareInviteLinkScreenState extends State<ShareInviteLinkScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Đã sao chép link')));
+      ..showSnackBar(
+          const SnackBar(content: ProfileFlowText('Đã sao chép link')));
   }
 
   @override
@@ -59,6 +60,7 @@ class _ShareInviteLinkScreenState extends State<ShareInviteLinkScreen> {
 
     return Scaffold(
       appBar: ProfileFlowHeader('Gửi link mời',
+          simpleMode: profileFlowSimpleMode(context),
           titleScale: MediaQuery.textScalerOf(context).scale(18) / 18,
           backgroundColor: AppColors.canvas),
       body: SafeArea(
@@ -66,7 +68,7 @@ class _ShareInviteLinkScreenState extends State<ShareInviteLinkScreen> {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text(
+            const ProfileFlowText(
               'Gửi link cho người thân để họ mở yêu cầu kết nối trong DrugTime.',
               style: AppTextStyles.body,
             ),
@@ -102,21 +104,23 @@ class _ShareInviteLinkScreenState extends State<ShareInviteLinkScreen> {
                 children: [
                   SelectableText(link,
                       key: const Key('invite-link'),
-                      style:
-                          AppTextStyles.caption.copyWith(color: AppColors.ink)),
+                      style: (profileFlowSimpleMode(context)
+                              ? profileFlowLargeText(AppTextStyles.caption)
+                              : AppTextStyles.caption)
+                          .copyWith(color: AppColors.ink)),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                       key: const Key('invite-copy'),
                       onPressed: () => unawaited(_copy(link)),
                       icon: const Icon(Icons.copy_outlined, size: 18),
-                      label: const Text('Sao chép link'),
+                      label: const ProfileFlowText('Sao chép link'),
                       style: FilledButton.styleFrom(
                           minimumSize: const Size(0, 48),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12)))),
                 ])),
         const SizedBox(height: 20),
-        const Text('Chia sẻ qua', style: AppTextStyles.bodyStrong),
+        const ProfileFlowText('Chia sẻ qua', style: AppTextStyles.bodyStrong),
         const SizedBox(height: 12),
         Center(
           child: Column(children: [
@@ -129,7 +133,7 @@ class _ShareInviteLinkScreenState extends State<ShareInviteLinkScreen> {
                     backgroundColor: AppColors.brandTint,
                     foregroundColor: AppColors.brand,
                     minimumSize: const Size(48, 48))),
-            const Text('Chia sẻ',
+            const ProfileFlowText('Chia sẻ',
                 style: AppTextStyles.caption, textAlign: TextAlign.center),
           ]),
         ),
@@ -137,7 +141,7 @@ class _ShareInviteLinkScreenState extends State<ShareInviteLinkScreen> {
         const ProfileFlowCard(
             shadow: false,
             color: AppColors.surfaceMuted,
-            child: Text(
+            child: ProfileFlowText(
                 'Link không hết hạn. Ai có link cũng gửi được yêu cầu, nhưng chỉ người bạn chấp thuận mới theo dõi được bạn.',
                 style: AppTextStyles.caption)),
       ];
@@ -160,7 +164,7 @@ class _SharingOffWarning extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          ProfileFlowText(
             'Bạn chưa bật chia sẻ với gia đình, nên người thân sẽ chưa gửi được yêu cầu bằng link '
             'này. Bật trong Quyền riêng tư.',
             style: AppTextStyles.body.copyWith(color: AppColors.cautionText),
@@ -168,7 +172,10 @@ class _SharingOffWarning extends StatelessWidget {
           TextButton(
             key: const Key('invite-open-privacy'),
             onPressed: onOpenPrivacy,
-            child: const Text('Mở Quyền riêng tư'),
+            style: profileFlowSimpleMode(context)
+                ? TextButton.styleFrom(minimumSize: const Size(48, 48))
+                : null,
+            child: const ProfileFlowText('Mở Quyền riêng tư'),
           ),
         ],
       ),
@@ -189,7 +196,7 @@ class _LoadError extends StatelessWidget {
         const Icon(Icons.cloud_off_outlined,
             size: 48, color: AppColors.inkMuted),
         const SizedBox(height: AppSpacing.md),
-        const Text(
+        const ProfileFlowText(
           'Chưa thể tải link mời. Vui lòng thử lại.',
           style: AppTextStyles.body,
           textAlign: TextAlign.center,
@@ -198,8 +205,11 @@ class _LoadError extends StatelessWidget {
         FilledButton.icon(
           key: const Key('invite-retry'),
           onPressed: onRetry,
+          style: profileFlowSimpleMode(context)
+              ? FilledButton.styleFrom(minimumSize: const Size(48, 48))
+              : null,
           icon: const Icon(Icons.refresh),
-          label: const Text('Thử lại'),
+          label: const ProfileFlowText('Thử lại'),
         ),
       ],
     );

@@ -5,6 +5,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/profile_flow_widgets.dart';
 import '../../data/sources/camera_permission.dart';
 import '../../domain/entities/link_code.dart';
 import '../state/family_link_scope.dart';
@@ -159,7 +160,7 @@ class _ScanLinkQrScreenState extends State<ScanLinkQrScreen>
                   icon: const Icon(Icons.chevron_left),
                   onPressed: () => Navigator.of(context).maybePop()),
               const Expanded(
-                  child: Text('Quét mã QR',
+                  child: ProfileFlowText('Quét mã QR',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           color: Colors.white,
@@ -181,7 +182,7 @@ class _ScanLinkQrScreenState extends State<ScanLinkQrScreen>
                               const SizedBox(height: 120),
                               const _Viewfinder(),
                               const SizedBox(height: 20),
-                              const Text(
+                              const ProfileFlowText(
                                   'Đưa mã QR của người thân vào khung hình',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
@@ -189,7 +190,7 @@ class _ScanLinkQrScreenState extends State<ScanLinkQrScreen>
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600)),
                               const SizedBox(height: 8),
-                              const Text(
+                              const ProfileFlowText(
                                   'Nhờ người thân mở mục Người thân → Mã liên kết của tôi trong app DrugTime',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
@@ -197,7 +198,7 @@ class _ScanLinkQrScreenState extends State<ScanLinkQrScreen>
                               if (_showInvalid)
                                 const Padding(
                                     padding: EdgeInsets.only(top: 16),
-                                    child: Text(invalidQrMessage,
+                                    child: ProfileFlowText(invalidQrMessage,
                                         key: Key('scan-invalid-qr'),
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
@@ -207,10 +208,14 @@ class _ScanLinkQrScreenState extends State<ScanLinkQrScreen>
                               TextButton.icon(
                                   key: const Key('scan-enter-code'),
                                   style: TextButton.styleFrom(
-                                      foregroundColor: Colors.white),
+                                      foregroundColor: Colors.white,
+                                      minimumSize:
+                                          profileFlowSimpleMode(context)
+                                              ? const Size(48, 48)
+                                              : null),
                                   onPressed: _openEnterCode,
                                   icon: const Icon(Icons.keyboard_outlined),
-                                  label: const Text('Nhập mã')),
+                                  label: const ProfileFlowText('Nhập mã')),
                               const SizedBox(height: 24),
                             ]),
                           )),
@@ -276,7 +281,7 @@ class _CameraError extends StatelessWidget {
       child: Center(
         child: Padding(
           padding: EdgeInsets.all(AppSpacing.xl),
-          child: Text(
+          child: ProfileFlowText(
             'Không mở được camera. Bạn có thể nhập mã thay thế.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white),
@@ -314,10 +319,10 @@ class _PermissionDenied extends StatelessWidget {
                 const Icon(Icons.no_photography_outlined,
                     size: 56, color: AppColors.inkMuted),
                 const SizedBox(height: AppSpacing.lg),
-                const Text('Chưa có quyền dùng camera',
+                const ProfileFlowText('Chưa có quyền dùng camera',
                     style: AppTextStyles.heading),
                 const SizedBox(height: AppSpacing.sm),
-                Text(
+                ProfileFlowText(
                   permanently
                       ? 'Bạn đã tắt quyền camera cho DrugTime. Hãy bật lại trong Cài đặt, '
                           'hoặc nhập mã thay cho việc quét.'
@@ -327,13 +332,18 @@ class _PermissionDenied extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                SizedBox(
-                  width: double.infinity,
-                  height: AppSizes.primaryButton,
+                ConstrainedBox(
+                  constraints: profileFlowSimpleMode(context)
+                      ? const BoxConstraints(
+                          minWidth: double.infinity,
+                          minHeight: AppSizes.primaryButton)
+                      : const BoxConstraints.tightFor(
+                          width: double.infinity,
+                          height: AppSizes.primaryButton),
                   child: FilledButton(
                     key: const Key('camera-denied-enter-code'),
                     onPressed: onEnterCode,
-                    child: const Text('Nhập mã'),
+                    child: const ProfileFlowText('Nhập mã'),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -341,18 +351,29 @@ class _PermissionDenied extends StatelessWidget {
                   OutlinedButton(
                     key: const Key('camera-open-settings'),
                     onPressed: onOpenSettings,
-                    child: const Text('Mở Cài đặt'),
+                    style: profileFlowSimpleMode(context)
+                        ? OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48))
+                        : null,
+                    child: const ProfileFlowText('Mở Cài đặt'),
                   )
                 else
                   OutlinedButton(
                     key: const Key('camera-retry'),
                     onPressed: onRetry,
-                    child: const Text('Cho phép camera'),
+                    style: profileFlowSimpleMode(context)
+                        ? OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48))
+                        : null,
+                    child: const ProfileFlowText('Cho phép camera'),
                   ),
                 const SizedBox(height: AppSpacing.md),
                 TextButton(
                   onPressed: () => Navigator.of(context).maybePop(),
-                  child: const Text('Đóng'),
+                  style: profileFlowSimpleMode(context)
+                      ? TextButton.styleFrom(minimumSize: const Size(48, 48))
+                      : null,
+                  child: const ProfileFlowText('Đóng'),
                 ),
               ],
             ),

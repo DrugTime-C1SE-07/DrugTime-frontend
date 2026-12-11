@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'family_link_test_helpers.dart';
+import 'share_and_link_screen_test.dart' show simpleProfileTestView;
 
 void main() {
   late ValueChanged<String> detect;
@@ -23,20 +24,40 @@ void main() {
   Future<FakeCameraPermission> pumpScan(
     WidgetTester tester, {
     CameraPermissionStatus status = CameraPermissionStatus.granted,
+    bool simpleMode = false,
   }) async {
     repo = InMemoryFamilyLinkRepository();
     final permission = FakeCameraPermission(status);
+    final screen = ScanLinkQrScreen(scannerBuilder: fakeScanner);
     await pumpFamilyLink(
       tester,
-      ScanLinkQrScreen(scannerBuilder: fakeScanner),
+      simpleMode ? await simpleProfileTestView(tester, screen) : screen,
       repository: repo,
       cameraPermission: permission,
     );
+    if (simpleMode) tester.view.physicalSize = const Size(320, 740);
     await tester.pumpAndSettle();
     return permission;
   }
 
-  testWidgets('AC2: QR không phải mã DrugTime → báo lỗi, không gọi repository', (tester) async {
+  testWidgets(
+      'Simple Mode keeps the QR fallback accessible after camera denial',
+      (tester) async {
+    await pumpScan(tester,
+        status: CameraPermissionStatus.denied, simpleMode: true);
+    final message = find.textContaining('DrugTime cần camera để quét mã QR');
+    expect(
+        tester.widget<Text>(message).style?.fontSize, greaterThanOrEqualTo(18));
+    final enter = find.byKey(const Key('camera-denied-enter-code'));
+    await tester.scrollUntilVisible(enter, 150);
+    await tester.tap(enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(EnterLinkCodeScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AC2: QR không phải mã DrugTime → báo lỗi, không gọi repository',
+      (tester) async {
     await pumpScan(tester);
 
     for (final raw in [
@@ -54,7 +75,8 @@ void main() {
     expect(repo.calls, isEmpty);
   });
 
-  testWidgets('AC5: cùng QR hợp lệ đọc 5 lần → sang màn nhập mã, gửi đúng một lần',
+  testWidgets(
+      'AC5: cùng QR hợp lệ đọc 5 lần → sang màn nhập mã, gửi đúng một lần',
       (tester) async {
     await pumpScan(tester);
 
@@ -75,7 +97,8 @@ void main() {
   testWidgets('AC11: từ màn quét có lối sang Nhập mã', (tester) async {
     await pumpScan(tester);
 
-    expect(find.text('Đưa mã QR của người thân vào khung hình'), findsOneWidget);
+    expect(
+        find.text('Đưa mã QR của người thân vào khung hình'), findsOneWidget);
     await tester.tap(find.byKey(const Key('scan-enter-code')));
     await tester.pumpAndSettle();
 
@@ -83,9 +106,11 @@ void main() {
     expect(repo.calls, isEmpty);
   });
 
-  testWidgets('AC10: bị từ chối quyền → giải thích, Nhập mã, xin lại; không có Cài đặt',
+  testWidgets(
+      'AC10: bị từ chối quyền → giải thích, Nhập mã, xin lại; không có Cài đặt',
       (tester) async {
-    final permission = await pumpScan(tester, status: CameraPermissionStatus.denied);
+    final permission =
+        await pumpScan(tester, status: CameraPermissionStatus.denied);
 
     expect(find.byKey(const Key('fake-scanner')), findsNothing);
     expect(find.byKey(const Key('camera-permission-message')), findsOneWidget);
@@ -98,7 +123,8 @@ void main() {
     expect(permission.requests, 2);
   });
 
-  testWidgets('AC10 (M1): app resumed khi hộp thoại quyền còn mở → không xin quyền lần hai',
+  testWidgets(
+      'AC10 (M1): app resumed khi hộp thoại quyền còn mở → không xin quyền lần hai',
       (tester) async {
     repo = InMemoryFamilyLinkRepository();
     final permission = FakeCameraPermission(CameraPermissionStatus.granted)
@@ -119,7 +145,8 @@ void main() {
     expect(permission.requests, 1);
   });
 
-  testWidgets('AC10 (M1): xin quyền lỗi nền tảng → màn từ chối có Nhập mã, không kẹt vòng xoay',
+  testWidgets(
+      'AC10 (M1): xin quyền lỗi nền tảng → màn từ chối có Nhập mã, không kẹt vòng xoay',
       (tester) async {
     repo = InMemoryFamilyLinkRepository();
     final permission = FakeCameraPermission(CameraPermissionStatus.granted)
@@ -133,8 +160,10 @@ void main() {
     expect(find.byKey(const Key('camera-denied-enter-code')), findsOneWidget);
   });
 
-  testWidgets('AC10 (M1): chỉ kiểm lại quyền khi quay về từ Cài đặt đã mở', (tester) async {
-    final permission = await pumpScan(tester, status: CameraPermissionStatus.permanentlyDenied);
+  testWidgets('AC10 (M1): chỉ kiểm lại quyền khi quay về từ Cài đặt đã mở',
+      (tester) async {
+    final permission = await pumpScan(tester,
+        status: CameraPermissionStatus.permanentlyDenied);
     expect(permission.requests, 1);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -153,8 +182,10 @@ void main() {
     expect(find.byKey(const Key('fake-scanner')), findsOneWidget);
   });
 
-  testWidgets('AC10: bị từ chối vĩnh viễn → có Mở Cài đặt và Nhập mã', (tester) async {
-    final permission = await pumpScan(tester, status: CameraPermissionStatus.permanentlyDenied);
+  testWidgets('AC10: bị từ chối vĩnh viễn → có Mở Cài đặt và Nhập mã',
+      (tester) async {
+    final permission = await pumpScan(tester,
+        status: CameraPermissionStatus.permanentlyDenied);
 
     await tester.tap(find.byKey(const Key('camera-open-settings')));
     await tester.pump();
