@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drugtime_mobile/core/speech/speech_reader.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,6 +20,9 @@ class _FakeTtsChannel {
   Completer<bool>? languageAvailable;
   bool hasVietnamese = true;
   bool rateThrows = false;
+  bool enginesThrow = false;
+  List<String> engines = ['com.google.android.tts', 'com.vendor.tts'];
+  final args = <String, Object?>{};
 
   /// `1`/`0`: trả ngay. Null: không trả cho tới khi bị stop (iOS) hoặc test gọi [finishSpeak].
   int? speakResult = 1;
@@ -32,7 +36,11 @@ class _FakeTtsChannel {
 
   Future<Object?> _handle(MethodCall call) async {
     calls.add(call.method);
+    args[call.method] = call.arguments;
     switch (call.method) {
+      case 'getEngines':
+        if (enginesThrow) throw PlatformException(code: 'e');
+        return engines;
       case 'isLanguageAvailable':
         return languageAvailable?.future ?? hasVietnamese;
       case 'setSpeechRate':
@@ -84,6 +92,80 @@ void main() {
     await reader.warmUp();
 
     expect(() => reader.speak('x'), throwsA(isA<SpeechException>()));
+  });
+
+  test('android: slow rate, lower pitch, Google engine before language',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    await reader.warmUp();
+
+    expect(channel.args['setSpeechRate'], 0.45);
+    expect(channel.args['setPitch'], 0.93);
+    expect(channel.args['setEngine'], 'com.google.android.tts');
+    expect(channel.calls.indexOf('setEngine'),
+        lessThan(channel.calls.indexOf('setLanguage')));
+  });
+
+  test('android: keeps default engine when Google TTS is not installed',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    channel.engines = ['com.vendor.tts'];
+
+    await reader.speak('x');
+
+    expect(channel.calls, isNot(contains('setEngine')));
+    expect(channel.calls, contains('speak'));
+  });
+
+  test('android: engine lookup failure does not block speaking', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    channel.enginesThrow = true;
+
+    await reader.speak('x');
+
+    expect(channel.calls, contains('speak'));
+  });
+
+  test('ios: slow rate, lower pitch, no engine call', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    await reader.warmUp();
+
+    expect(channel.args['setSpeechRate'], 0.40);
+    expect(channel.args['setPitch'], 0.93);
+    expect(channel.calls, isNot(contains('setEngine')));
+    expect(channel.calls, isNot(contains('getEngines')));
+  });
+
+  test('speak sends normalized text to the engine', () async {
+    await reader.speak('Mức độ: Nghiêm trọng - Cân nhắc');
+
+    expect(channel.args['speak'], 'Mức độ. Nghiêm trọng. Cân nhắc');
+  });
+
+  group('normalizeForSpeech', () {
+    test('turns colon, dash, slash, semicolon and newline into periods', () {
+      expect(normalizeForSpeech('A: B - C / D; E\nF'), 'A. B. C. D. E. F');
+    });
+
+    test('reads clock times and keeps dose units apart from numbers', () {
+      expect(normalizeForSpeech('Lúc 08:30 uống 500mg'),
+          'Lúc 8 giờ 30 uống 500 mg');
+      expect(normalizeForSpeech('Lúc 14:00'), 'Lúc 14 giờ');
+    });
+
+    test('collapses repeated stops and spaces, trims', () {
+      expect(normalizeForSpeech('  A..  B. .C  '), 'A. B. C');
+    });
+
+    test('keeps hyphens inside words and decimals', () {
+      expect(normalizeForSpeech('Co-trimoxazol 0.5 g'), 'Co-trimoxazol 0.5 g');
+    });
   });
 
   test('speaks Vietnamese text after configuring', () async {

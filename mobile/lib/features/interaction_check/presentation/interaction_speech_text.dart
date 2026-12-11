@@ -20,11 +20,19 @@ String interactionAdvice(InteractionFinding finding) =>
 /// Số tương tác/thuốc đọc tối đa; phần còn lại đọc "xem trên màn hình" cho ngắn.
 const _maxSpokenItems = 3;
 
+/// Số tương tác nặng nhất được đọc đủ nguy cơ và khuyến nghị.
+const _maxDetailedItems = 2;
+
+/// Độ dài tối đa của một ý (nguy cơ, khuyến nghị) khi đọc.
+const _maxSentenceChars = 80;
+
 const _spokenAdvice =
     'Không tự ý dùng chung. Hỏi bác sĩ hoặc dược sĩ trước khi dùng.';
 
-/// Lời đọc ngắn cho người lớn tuổi: cảnh báo mạnh, tối đa [_maxSpokenItems]
-/// tương tác nặng nhất, một câu khuyến nghị. Chi tiết và lời miễn trừ chỉ hiện trên màn hình.
+/// Lời đọc cho người lớn tuổi: cảnh báo mạnh, tối đa [_maxSpokenItems] tương tác
+/// nặng nhất (hai tương tác đầu đọc đủ thuốc, mức độ, nguy cơ, khuyến nghị), một
+/// câu khuyến nghị cố định. Mỗi ý là một câu ngắn để engine ngắt nghỉ; lời miễn
+/// trừ chỉ hiện trên màn hình.
 String buildInteractionSpeech(InteractionCheckResult result) {
   final findings = result.interactions;
   final ordered = List.generate(findings.length, (i) => i)
@@ -34,18 +42,22 @@ String buildInteractionSpeech(InteractionCheckResult result) {
           findings[b].severityLevel.compareTo(findings[a].severityLevel);
       return bySeverity != 0 ? bySeverity : a.compareTo(b);
     });
+  final shown = ordered.take(_maxSpokenItems).toList();
   final extra = findings.length - _maxSpokenItems;
 
   final parts = <String>[
     result.hasContraindication
-        ? 'Cảnh báo nguy hiểm! Phát hiện ${findings.length} tương tác, '
-            'có chống chỉ định.'
-        : 'Chú ý! Phát hiện ${findings.length} tương tác thuốc.',
-    for (final i in ordered.take(_maxSpokenItems))
-      _findingSentence(findings[i]),
+        ? 'Cảnh báo nguy hiểm. Phát hiện ${findings.length} tương tác thuốc. '
+            'Có chống chỉ định.'
+        : 'Chú ý. Phát hiện ${findings.length} tương tác thuốc.',
+    for (var n = 0; n < shown.length; n++)
+      _findingSentence(n + 1, findings[shown[n]],
+          detailed: n < _maxDetailedItems),
     if (extra > 0) 'Còn $extra tương tác khác, xem trên màn hình.',
     if (result.insufficientDataMedications.isNotEmpty)
       'Có thuốc chưa đủ dữ liệu để kiểm tra, xem trên màn hình.',
+    if (result.hasContraindication)
+      'Tuyệt đối không dùng chung khi chưa hỏi bác sĩ.',
     _spokenAdvice,
   ];
   return parts.join(' ');
@@ -55,16 +67,39 @@ String buildInteractionSpeech(InteractionCheckResult result) {
 String buildInsufficientDataSpeech(InteractionCheckResult result) {
   final names =
       result.insufficientDataMedications.map((m) => m.medicationName).toList();
-  final shown = names.take(_maxSpokenItems).join(', ');
   final extra = names.length - _maxSpokenItems;
-  return 'Chú ý! Chưa đủ dữ liệu để kiểm tra tương tác thuốc. '
-      'Thuốc: $shown${extra > 0 ? ' và $extra thuốc khác' : ''}. '
+  return 'Chú ý. Chưa đủ dữ liệu để kiểm tra tương tác thuốc. '
+      'Các thuốc. ${names.take(_maxSpokenItems).join('. ')}.'
+      '${extra > 0 ? ' Còn $extra thuốc khác.' : ''} '
       'Chưa kiểm tra được không có nghĩa là an toàn. '
       'Hỏi bác sĩ hoặc dược sĩ.';
 }
 
-String _findingSentence(InteractionFinding finding) {
+String _findingSentence(int number, InteractionFinding finding,
+    {required bool detailed}) {
   final medA = finding.medicationAName ?? finding.ingredientAName;
   final medB = finding.medicationBName ?? finding.ingredientBName;
-  return '$medA với $medB: ${interactionSeverityTitle(finding.severityLevel)}.';
+  final level = interactionSeverityTitle(finding.severityLevel);
+  final risk = _firstSentence(finding.description);
+  return [
+    'Tương tác số $number.',
+    'Thuốc thứ nhất. $medA.',
+    'Thuốc thứ hai. $medB.',
+    'Mức độ. $level.',
+    if (detailed && risk.isNotEmpty) 'Nguy cơ. $risk.',
+    if (detailed) 'Khuyến nghị. ${_firstSentence(interactionAdvice(finding))}.',
+  ].join(' ');
+}
+
+/// Câu đầu của [text], cắt tại ranh giới từ nếu quá [_maxSentenceChars]; bỏ dấu chấm cuối.
+String _firstSentence(String text) {
+  var s = text.trim();
+  final stop = RegExp(r'[.!?](\s|$)').firstMatch(s);
+  if (stop != null) s = s.substring(0, stop.start);
+  if (s.length > _maxSentenceChars) {
+    s = s.substring(0, _maxSentenceChars);
+    final space = s.lastIndexOf(' ');
+    if (space > 0) s = s.substring(0, space);
+  }
+  return s.trim();
 }

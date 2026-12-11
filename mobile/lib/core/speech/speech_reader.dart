@@ -38,10 +38,16 @@ class FlutterTtsSpeechReader implements SpeechReader {
 
   static const _language = 'vi-VN';
 
-  /// Chậm hơn mặc định cho người lớn tuổi. Thang khác nhau: Android 1.0 là
-  /// tốc độ thường, iOS 0.5 là tốc độ thường.
-  static const _androidRate = 0.8;
-  static const _iosRate = 0.42;
+  /// Chậm hơn mặc định cho người lớn tuổi. flutter_tts 4.x nhân tốc độ Android
+  /// với 2 (FlutterTtsPlugin.kt), nên ở cả hai nền tảng 0.5 là tốc độ thường.
+  static const _androidRate = 0.45;
+  static const _iosRate = 0.40;
+
+  /// Giọng trầm hơn một chút cho người nghe kém tần số cao.
+  static const _pitch = 0.93;
+
+  /// Engine của Google đọc tiếng Việt rõ hơn engine của hãng máy.
+  static const _googleEngine = 'com.google.android.tts';
 
   /// Plugin trả 1 khi đọc xong, 0 khi lỗi hoặc bị dừng (Android).
   static const _speakFailed = 0;
@@ -67,7 +73,7 @@ class FlutterTtsSpeechReader implements SpeechReader {
     try {
       await _configure();
       if (generation != _generation) return _complete(done);
-      final result = await _tts.speak(text);
+      final result = await _tts.speak(normalizeForSpeech(text));
       if (generation == _generation && result == _speakFailed) {
         throw const SpeechException(
             SpeechFailure.engineError, 'speak returned 0');
@@ -120,13 +126,18 @@ class FlutterTtsSpeechReader implements SpeechReader {
   }
 
   Future<void> _configureOnce() async {
+    final isIos = defaultTargetPlatform == TargetPlatform.iOS;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // Đổi engine tạo lại TextToSpeech nên phải làm trước mọi cấu hình khác.
+      await _useGoogleEngine();
+    }
     final available = await _tts.isLanguageAvailable(_language);
     if (available != true) {
       throw const SpeechException(SpeechFailure.voiceMissing);
     }
     await _tts.setLanguage(_language);
-    final isIos = defaultTargetPlatform == TargetPlatform.iOS;
     await _tts.setSpeechRate(isIos ? _iosRate : _androidRate);
+    await _tts.setPitch(_pitch);
     if (isIos) {
       // Vẫn đọc khi máy đang gạt im lặng; người dùng đã chủ động bấm loa.
       await _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback,
@@ -134,4 +145,38 @@ class FlutterTtsSpeechReader implements SpeechReader {
     }
     await _tts.awaitSpeakCompletion(true);
   }
+
+  /// Máy không có engine Google, hoặc không dò được, thì giữ engine mặc định.
+  Future<void> _useGoogleEngine() async {
+    try {
+      final engines = await _tts.getEngines;
+      if (engines is Iterable && engines.contains(_googleEngine)) {
+        await _tts.setEngine(_googleEngine);
+      }
+    } catch (e) {
+      debugPrint('FlutterTtsSpeechReader: keep default engine: $e');
+    }
+  }
+}
+
+/// Chuẩn hóa văn bản trước khi đọc: dấu chấm làm engine ngắt nghỉ giữa các ý,
+/// còn `:` `-` `/` `;` thì engine đọc liền. Giờ đọc "8 giờ 30", đơn vị tách khỏi số.
+String normalizeForSpeech(String text) {
+  var s = text
+      .replaceAllMapped(RegExp(r'\b(\d{1,2}):(\d{2})\b'), (m) {
+        final minutes = int.parse(m[2]!);
+        return minutes == 0
+            ? '${int.parse(m[1]!)} giờ'
+            : '${int.parse(m[1]!)} giờ ${m[2]}';
+      })
+      .replaceAllMapped(RegExp(r'(\d)([A-Za-zµ]+)'), (m) => '${m[1]} ${m[2]}')
+      .replaceAll(RegExp(r'\s+[-–—/]\s+'), '. ')
+      .replaceAll(RegExp(r'[:;\n]'), '. ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(RegExp(r'(\s*\.)+'), '.')
+      .replaceAll(RegExp(r'\.(?=[^\s\d.])'), '. ');
+  s = s.trim();
+  return s.endsWith('.') && !text.trim().endsWith('.')
+      ? s.substring(0, s.length - 1)
+      : s;
 }
