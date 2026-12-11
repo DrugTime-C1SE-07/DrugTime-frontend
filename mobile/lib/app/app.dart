@@ -1258,8 +1258,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       title: 'DrugTime',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const _LockedScrollBehavior(),
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-          maxScaleFactor: maxAppTextScale,
+      builder: (context, child) => MediaQuery.withNoTextScaling(
           child: _withAppLock(AccountDeletionScope(
               repository: widget.accountDeletionRepository,
               statusStore: widget.accountDeletionStatusStore,
@@ -1316,6 +1315,8 @@ class _SessionLoadingApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
+        builder: (context, child) =>
+            MediaQuery.withNoTextScaling(child: child!),
         home: const _SessionLoadingScreen(),
       );
 }

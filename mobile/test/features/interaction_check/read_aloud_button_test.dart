@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:drugtime_mobile/core/speech/speech_reader.dart';
 import 'package:drugtime_mobile/features/interaction_check/presentation/widgets/read_aloud_button.dart';
+import 'package:drugtime_mobile/features/interaction_check/domain/entities/interaction_check_result.dart';
+import 'package:drugtime_mobile/features/interaction_check/presentation/widgets/interaction_warning_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,6 +18,7 @@ class FakeSpeechReader implements SpeechReader {
   final bool unexpectedError;
   final spoken = <String>[];
   int stopCalls = 0;
+  int warmUpCalls = 0;
   Completer<void>? _current;
 
   @override
@@ -30,6 +33,9 @@ class FakeSpeechReader implements SpeechReader {
   }
 
   @override
+  Future<void> warmUp() async => warmUpCalls++;
+
+  @override
   Future<void> stop() async {
     stopCalls++;
     finish();
@@ -40,51 +46,113 @@ class FakeSpeechReader implements SpeechReader {
   }
 }
 
-Widget _host(Widget child) =>
-    MaterialApp(home: Scaffold(body: Center(child: child)));
+Widget _banner(SpeechReader reader, {String text = 'x'}) => ReadAloudBanner(
+      text: text,
+      reader: reader,
+      title: 'CẢNH BÁO',
+      icon: Icons.warning,
+      backgroundColor: Colors.red.shade50,
+      foregroundColor: Colors.red,
+    );
+
+Widget _host(Widget child, {bool disableAnimations = false}) => MaterialApp(
+      builder: (context, c) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: disableAnimations),
+        child: c!,
+      ),
+      home: Scaffold(body: Center(child: child)),
+    );
+
+double _scale(WidgetTester tester) => tester
+    .widget<ScaleTransition>(find
+        .ancestor(
+            of: find.byKey(const Key('read_aloud_button')),
+            matching: find.byType(ScaleTransition))
+        .first)
+    .scale
+    .value;
 
 void main() {
-  testWidgets('has readable label and 48dp tap target', (tester) async {
-    await tester.pumpWidget(
-        _host(ReadAloudButton(text: 'x', reader: FakeSpeechReader())));
+  testWidgets('speaker icon sits in banner with label and 48dp target',
+      (tester) async {
+    await tester.pumpWidget(_host(_banner(FakeSpeechReader())));
 
-    expect(find.bySemanticsLabel('Nghe cảnh báo'), findsOneWidget);
+    expect(find.text('CẢNH BÁO'), findsOneWidget);
+    expect(find.byTooltip('Nghe cảnh báo'), findsOneWidget);
     final size = tester.getSize(find.byKey(const Key('read_aloud_button')));
     expect(size.height, greaterThanOrEqualTo(48));
+    expect(size.width, greaterThanOrEqualTo(48));
   });
 
-  testWidgets('tap speaks text, second tap stops', (tester) async {
+  testWidgets('warms the engine once when shown', (tester) async {
     final reader = FakeSpeechReader();
-    await tester
-        .pumpWidget(_host(ReadAloudButton(text: 'Xin chào', reader: reader)));
+    await tester.pumpWidget(_host(_banner(reader)));
+
+    expect(reader.warmUpCalls, 1);
+    expect(reader.spoken, isEmpty);
+  });
+
+  testWidgets('tap speaks; tapping again while speaking does not stop',
+      (tester) async {
+    final reader = FakeSpeechReader();
+    await tester.pumpWidget(_host(_banner(reader, text: 'Xin chào')));
 
     await tester.tap(find.byKey(const Key('read_aloud_button')));
     await tester.pump();
+    await tester.tap(find.byKey(const Key('read_aloud_button')));
+    await tester.pump();
+
     expect(reader.spoken, ['Xin chào']);
-    expect(find.text('Dừng đọc'), findsOneWidget);
+    expect(reader.stopCalls, 0);
+  });
+
+  testWidgets('icon pulses while speaking and rests when done', (tester) async {
+    final reader = FakeSpeechReader();
+    await tester.pumpWidget(_host(_banner(reader)));
+    expect(_scale(tester), 1.0);
 
     await tester.tap(find.byKey(const Key('read_aloud_button')));
     await tester.pump();
-    expect(reader.stopCalls, 1);
-    expect(find.text('Nghe cảnh báo'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(_scale(tester), greaterThan(1.0));
+    expect(_scale(tester), lessThanOrEqualTo(1.2));
+
+    reader.finish();
+    await tester.pump();
+    expect(_scale(tester), 1.0);
   });
 
-  testWidgets('returns to idle when speech finishes', (tester) async {
+  testWidgets('no pulse when system animations are disabled', (tester) async {
     final reader = FakeSpeechReader();
-    await tester.pumpWidget(_host(ReadAloudButton(text: 'x', reader: reader)));
+    await tester.pumpWidget(_host(_banner(reader), disableAnimations: true));
+
+    await tester.tap(find.byKey(const Key('read_aloud_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(_scale(tester), 1.0);
+    expect(reader.spoken, ['x']);
+  });
+
+  testWidgets('can listen again after speech finishes', (tester) async {
+    final reader = FakeSpeechReader();
+    await tester.pumpWidget(_host(_banner(reader)));
 
     await tester.tap(find.byKey(const Key('read_aloud_button')));
     await tester.pump();
     reader.finish();
     await tester.pump();
+    await tester.tap(find.byKey(const Key('read_aloud_button')));
+    await tester.pump();
 
-    expect(find.text('Nghe cảnh báo'), findsOneWidget);
+    expect(reader.spoken, ['x', 'x']);
     expect(reader.stopCalls, 0);
   });
 
   testWidgets('stops on dispose while speaking', (tester) async {
     final reader = FakeSpeechReader();
-    await tester.pumpWidget(_host(ReadAloudButton(text: 'x', reader: reader)));
+    await tester.pumpWidget(_host(_banner(reader)));
     await tester.tap(find.byKey(const Key('read_aloud_button')));
     await tester.pump();
 
@@ -95,7 +163,7 @@ void main() {
 
   testWidgets('stops when app is paused', (tester) async {
     final reader = FakeSpeechReader();
-    await tester.pumpWidget(_host(ReadAloudButton(text: 'x', reader: reader)));
+    await tester.pumpWidget(_host(_banner(reader)));
     await tester.tap(find.byKey(const Key('read_aloud_button')));
     await tester.pump();
 
@@ -105,50 +173,45 @@ void main() {
     await tester.pump();
 
     expect(reader.stopCalls, 1);
-    expect(find.text('Nghe cảnh báo'), findsOneWidget);
+    expect(_scale(tester), 1.0);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
 
   testWidgets('shows message when Vietnamese voice is missing', (tester) async {
-    await tester.pumpWidget(_host(ReadAloudButton(
-        text: 'x',
-        reader: FakeSpeechReader(failure: SpeechFailure.voiceMissing))));
+    await tester.pumpWidget(
+        _host(_banner(FakeSpeechReader(failure: SpeechFailure.voiceMissing))));
 
     await tester.tap(find.byKey(const Key('read_aloud_button')));
     await tester.pump();
 
-    expect(find.text(ReadAloudButton.unavailableMessage), findsOneWidget);
-    expect(find.text('Nghe cảnh báo'), findsOneWidget);
+    expect(find.text(ReadAloudBanner.unavailableMessage), findsOneWidget);
   });
 
   testWidgets('shows retry message on engine error', (tester) async {
-    await tester.pumpWidget(_host(ReadAloudButton(
-        text: 'x',
-        reader: FakeSpeechReader(failure: SpeechFailure.engineError))));
+    await tester.pumpWidget(
+        _host(_banner(FakeSpeechReader(failure: SpeechFailure.engineError))));
 
     await tester.tap(find.byKey(const Key('read_aloud_button')));
     await tester.pump();
 
-    expect(find.text(ReadAloudButton.engineErrorMessage), findsOneWidget);
-    expect(find.text(ReadAloudButton.unavailableMessage), findsNothing);
-    expect(find.text('Nghe cảnh báo'), findsOneWidget);
+    expect(find.text(ReadAloudBanner.engineErrorMessage), findsOneWidget);
+    expect(find.text(ReadAloudBanner.unavailableMessage), findsNothing);
   });
 
   testWidgets('unexpected error shows retry message', (tester) async {
-    await tester.pumpWidget(_host(ReadAloudButton(
-        text: 'x', reader: FakeSpeechReader(unexpectedError: true))));
+    await tester
+        .pumpWidget(_host(_banner(FakeSpeechReader(unexpectedError: true))));
 
     await tester.tap(find.byKey(const Key('read_aloud_button')));
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(find.text(ReadAloudButton.engineErrorMessage), findsOneWidget);
-    expect(find.text('Nghe cảnh báo'), findsOneWidget);
+    expect(find.text(ReadAloudBanner.engineErrorMessage), findsOneWidget);
   });
 
   testWidgets('error message clears on next tap', (tester) async {
     final reader = FakeSpeechReader(failure: SpeechFailure.engineError);
-    await tester.pumpWidget(_host(ReadAloudButton(text: 'x', reader: reader)));
+    await tester.pumpWidget(_host(_banner(reader)));
     await tester.tap(find.byKey(const Key('read_aloud_button')));
     await tester.pump();
     expect(find.byKey(const Key('read_aloud_error')), findsOneWidget);
@@ -158,5 +221,58 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const Key('read_aloud_error')), findsNothing);
+  });
+
+  testWidgets('returns to idle when engine never finishes', (tester) async {
+    final reader = FakeSpeechReader();
+    await tester.pumpWidget(_host(_banner(reader)));
+    await tester.tap(find.byKey(const Key('read_aloud_button')));
+    await tester.pump();
+
+    await tester.pump(const Duration(seconds: 91));
+
+    expect(reader.stopCalls, 1);
+    expect(_scale(tester), 1.0);
+    await tester.tap(find.byKey(const Key('read_aloud_button')));
+    await tester.pump();
+    expect(reader.spoken, ['x', 'x']);
+  });
+
+  testWidgets('warning dialog keeps speaker in banner at 320dp',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final reader = FakeSpeechReader();
+    const result = InteractionCheckResult(
+      status: InteractionCheckStatus.found,
+      interactions: [
+        InteractionFinding(
+          ingredientAId: 1,
+          ingredientAName: 'Gemfibrozil',
+          ingredientBName: 'Cerivastatin',
+          medicationAName: 'Lopid',
+          medicationBName: 'Lipobay',
+          severityLevel: 4,
+          interactionType: 't',
+          handlingType: 'h',
+          description: 'd',
+          warningMessage: 'w',
+          source: 's',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+        _host(InteractionWarningDialog(result: result, speechReader: reader)));
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.descendant(
+          of: find.byType(ReadAloudBanner),
+          matching: find.byKey(const Key('read_aloud_button'))),
+      findsOneWidget,
+    );
+    expect(find.text('Nghe cảnh báo'), findsNothing);
   });
 }

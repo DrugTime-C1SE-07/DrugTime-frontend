@@ -129,29 +129,14 @@ class InteractionWarningDialog extends StatelessWidget {
               ),
             ),
 
-            // Banner phân loại Severity
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: 6,
-              ),
-              color: headerBg,
-              child: Row(
-                children: [
-                  Icon(headerIcon, color: headerFg, size: 18),
-                  const SizedBox(width: AppSpacing.xs + 2),
-                  Expanded(
-                    child: Text(
-                      headerTitle,
-                      style: AppTextStyles.caption.copyWith(
-                        color: headerFg,
-                        fontWeight: FontWeight.bold,
-                        fontSize: _minFontSize,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            // Banner phân loại Severity, kèm icon loa đọc cảnh báo
+            ReadAloudBanner(
+              text: buildInteractionSpeech(result),
+              reader: speechReader,
+              title: headerTitle,
+              icon: headerIcon,
+              backgroundColor: headerBg,
+              foregroundColor: headerFg,
             ),
 
             // 2. Nội dung danh sách Accordion Card theo Figma S06c-1 / S06c-2
@@ -165,13 +150,6 @@ class InteractionWarningDialog extends StatelessWidget {
                   AppSpacing.xs,
                 ),
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: ReadAloudButton(
-                      text: buildInteractionSpeech(result),
-                      reader: speechReader,
-                    ),
-                  ),
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                     child: Text(
@@ -748,27 +726,21 @@ class InsufficientDataDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
+            ReadAloudBanner(
+              text: buildInsufficientDataSpeech(result),
+              reader: speechReader,
+              title: 'THIẾU DỮ LIỆU ĐỐI SOÁT TƯƠNG TÁC',
+              icon: Icons.help_outline,
+              backgroundColor: AppColors.cautionBg,
+              foregroundColor: AppColors.caution,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.lg,
-                vertical: AppSpacing.md,
+                vertical: AppSpacing.xs,
               ),
-              color: AppColors.cautionBg,
-              child: Row(
-                children: [
-                  const Icon(Icons.help_outline,
-                      color: AppColors.caution, size: 28),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      'THIẾU DỮ LIỆU ĐỐI SOÁT TƯƠNG TÁC',
-                      style: AppTextStyles.bodyStrong.copyWith(
-                        color: AppColors.caution,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
+              iconSize: 28,
+              titleStyle: AppTextStyles.bodyStrong.copyWith(
+                color: AppColors.caution,
+                fontWeight: FontWeight.bold,
               ),
             ),
             Flexible(
@@ -776,13 +748,6 @@ class InsufficientDataDialog extends StatelessWidget {
                 shrinkWrap: true,
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: ReadAloudButton(
-                      text: buildInsufficientDataSpeech(result),
-                      reader: speechReader,
-                    ),
-                  ),
                   const Text(
                     'Thuốc sau chưa có đầy đủ thông tin hoạt chất trong danh mục dược thư để đối soát tương tác:',
                     style: AppTextStyles.body,

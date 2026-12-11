@@ -607,8 +607,8 @@ class _SearchField extends StatelessWidget {
         fillColor: AppColors.surface,
         constraints: const BoxConstraints(minHeight: AppSizes.field),
         contentPadding: const EdgeInsets.symmetric(vertical: 16),
-        hintText: 'Tìm theo tên thuốc, hoạt chất…',
-        hintStyle: const TextStyle(fontSize: 17, color: AppColors.inkFaint),
+        hintText: 'Tên thuốc, hoạt chất',
+        hintStyle: const TextStyle(fontSize: 16, color: AppColors.inkFaint),
         enabledBorder: const OutlineInputBorder(
           borderRadius: _radius,
           borderSide: BorderSide(color: AppColors.border),

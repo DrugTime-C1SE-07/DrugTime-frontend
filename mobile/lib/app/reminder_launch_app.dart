@@ -134,8 +134,8 @@ class ReminderLaunchApp extends StatelessWidget {
         locale: const Locale('vi'),
         supportedLocales: const [Locale('vi'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        builder: (context, child) => MediaQuery.withClampedTextScaling(
-            maxScaleFactor: maxAppTextScale, child: child!),
+        builder: (context, child) =>
+            MediaQuery.withNoTextScaling(child: child!),
         home: _ReminderPage(
           arguments: arguments,
           simpleMode: simpleMode,

@@ -200,19 +200,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return ColoredBox(
       color: _sheet,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        MediaQuery.withClampedTextScaling(
-            maxScaleFactor: HomeLayout.fixedTextScale, child: banner),
-        MediaQuery.withClampedTextScaling(
-            maxScaleFactor: HomeLayout.fixedTextScale,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-              child: HomeShortcuts(
-                onAdd: () => _openMedication(AppRoutes.addMedication),
-                onMealSuggestion: () =>
-                    Navigator.pushNamed(context, AppRoutes.mealSuggestion),
-                onFamily: widget.onFamily,
-              ),
-            )),
+        banner,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+          child: HomeShortcuts(
+            onAdd: () => _openMedication(AppRoutes.addMedication),
+            onMealSuggestion: () =>
+                Navigator.pushNamed(context, AppRoutes.mealSuggestion),
+            onFamily: widget.onFamily,
+          ),
+        ),
         // Lịch hôm nay là một tấm riêng nổi lên, bo góc trên, để danh sách cuộn không
         // trông như chui dưới phần cố định phía trên.
         Expanded(
@@ -232,27 +229,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(24)),
               child: Column(children: [
-                MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: HomeLayout.fixedTextScale,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
-                      child: Row(children: [
-                        // co chữ thay vì xuống dòng từng từ khi màn hẹp hoặc chữ hệ thống lớn
-                        const Expanded(
-                            child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text('Lịch hôm nay',
-                                    key: Key('home-today-header'),
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold)))),
-                        TextButton(
-                            onPressed: widget.onSchedule,
-                            child: const Text('Xem lịch ›'))
-                      ]),
-                    )),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
+                  child: Row(children: [
+                    // co chữ thay vì xuống dòng từng từ khi màn hẹp hoặc chữ hệ thống lớn
+                    const Expanded(
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text('Lịch hôm nay',
+                                key: Key('home-today-header'),
+                                maxLines: 1,
+                                style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold)))),
+                    TextButton(
+                        onPressed: widget.onSchedule,
+                        child: const Text('Xem lịch ›'))
+                  ]),
+                ),
                 Expanded(
                   child: HomeScrollArea(
                     color: _sheet,
@@ -358,10 +353,6 @@ abstract final class HomeLayout {
   /// chỗ; từ khoảng 760dp trở lên giữ nguyên [bannerHeight].
   static double bannerHeightFor(double screenHeight) =>
       (screenHeight * .31).clamp(196.0, bannerHeight);
-
-  /// Trần cỡ chữ cho phần cố định (lối tắt, tiêu đề lịch): phần này không cuộn nên chữ
-  /// to quá sẽ ăn hết chỗ của danh sách liều.
-  static const fixedTextScale = 1.3;
 }
 
 /// Scrolling area under the fixed header: a soft shadow appears on its top edge once the

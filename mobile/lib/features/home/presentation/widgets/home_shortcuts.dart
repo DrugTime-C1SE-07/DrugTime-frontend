@@ -85,8 +85,7 @@ class _Shortcut extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(label,
                       textAlign: TextAlign.center,
-                      maxLines: large ? null : 1,
-                      overflow: large ? null : TextOverflow.ellipsis,
+                      maxLines: large ? null : 2,
                       style: large
                           ? SimpleModeTextStyles.bodyStrong
                           : const TextStyle(fontSize: 15))

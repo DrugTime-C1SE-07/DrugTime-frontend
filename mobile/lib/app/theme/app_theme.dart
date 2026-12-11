@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/motion/shared_axis.dart';
+import 'app_typography.dart';
 
 /// Màu dùng chung — đồng bộ với landing/app/tokens.css (Figma Foundation Sheet).
 ///
@@ -111,6 +112,7 @@ abstract final class AppTextStyles {
 
   /// Tiêu đề màn hình lớn của Figma S08 (28/700).
   static const display = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 28,
     fontWeight: FontWeight.w700,
     height: 1.25,
@@ -118,6 +120,7 @@ abstract final class AppTextStyles {
   );
 
   static const title = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 24,
     fontWeight: FontWeight.w600,
     height: 1.25,
@@ -125,6 +128,7 @@ abstract final class AppTextStyles {
   );
 
   static const heading = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.3,
@@ -132,6 +136,7 @@ abstract final class AppTextStyles {
   );
 
   static const body = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.45,
@@ -139,6 +144,7 @@ abstract final class AppTextStyles {
   );
 
   static const bodyStrong = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w600,
     height: 1.45,
@@ -146,6 +152,7 @@ abstract final class AppTextStyles {
   );
 
   static const caption = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.4,
@@ -153,6 +160,7 @@ abstract final class AppTextStyles {
   );
 
   static const captionStrong = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 1.4,
@@ -161,6 +169,7 @@ abstract final class AppTextStyles {
 
   /// Số liều, giờ uống: chữ số đều độ rộng để khó đọc nhầm.
   static const figure = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.3,
@@ -169,6 +178,7 @@ abstract final class AppTextStyles {
   );
 
   static const figureSmall = TextStyle(
+    fontFamily: AppTypography.fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 1.4,
@@ -176,10 +186,6 @@ abstract final class AppTextStyles {
     fontFeatures: _tabular,
   );
 }
-
-/// Trần cỡ chữ hệ thống: chữ vẫn to theo máy nhưng không quá ×1.5, để layout
-/// không tràn khi người dùng đặt Font size lớn nhất.
-const maxAppTextScale = 1.5;
 
 ThemeData buildAppTheme() {
   final colorScheme = ColorScheme.fromSeed(
@@ -198,6 +204,7 @@ ThemeData buildAppTheme() {
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: AppTypography.fontFamily,
     // One horizontal shared-axis transition for every pushed page (AC9).
     pageTransitionsTheme: sharedAxisPageTransitionsTheme,
     colorScheme: colorScheme,
@@ -227,7 +234,10 @@ ThemeData buildAppTheme() {
         horizontal: AppSpacing.lg,
         vertical: AppSpacing.lg,
       ),
-      hintStyle: TextStyle(fontSize: 16, color: AppColors.inkMuted),
+      hintStyle: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 16,
+          color: AppColors.inkMuted),
       border: fieldBorder,
       enabledBorder: fieldBorder,
       focusedBorder: OutlineInputBorder(
@@ -256,7 +266,10 @@ ThemeData buildAppTheme() {
     snackBarTheme: const SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.ink,
-      contentTextStyle: TextStyle(fontSize: 16, color: AppColors.onBrand),
+      contentTextStyle: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 16,
+          color: AppColors.onBrand),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: AppColors.canvas,
