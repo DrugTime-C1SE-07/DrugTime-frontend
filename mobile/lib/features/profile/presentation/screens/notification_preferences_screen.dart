@@ -8,7 +8,6 @@ import '../../../../core/notification/notification_preferences.dart';
 import '../../../../core/notification/reminder_sound.dart';
 import '../../../../core/notification/reminder_sound_controller.dart';
 import '../../../../shared/widgets/profile_flow_widgets.dart';
-import '../../../medication/presentation/widgets/medication_form_fields.dart';
 
 class NotificationPreferencesScreen extends StatefulWidget {
   const NotificationPreferencesScreen({super.key});
@@ -73,11 +72,11 @@ class _NotificationPreferencesScreenState
     try {
       await controller.save(
           reminders: _reminders!, familyAlertsEnabled: _familyAlerts);
-      messenger.showSnackBar(
-          const SnackBar(content: Text('Đã lưu tùy chọn thông báo.')));
+      messenger.showSnackBar(const SnackBar(
+          content: ProfileFlowText('Đã lưu tùy chọn thông báo.')));
     } on Exception {
       messenger.showSnackBar(const SnackBar(
-          content: Text(
+          content: ProfileFlowText(
               'Chưa lưu được tùy chọn báo người giám sát. Vui lòng thử lại.')));
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -88,19 +87,20 @@ class _NotificationPreferencesScreenState
     final discard = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Bỏ các thay đổi?'),
-        content: const Text(
+        scrollable: profileFlowSimpleMode(context),
+        title: const ProfileFlowText('Bỏ các thay đổi?'),
+        content: const ProfileFlowText(
           'Các tùy chọn thông báo vừa sửa chưa được lưu. Bạn có chắc muốn quay lại?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Tiếp tục chỉnh'),
+            child: const ProfileFlowText('Tiếp tục chỉnh'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('Bỏ thay đổi'),
+            child: const ProfileFlowText('Bỏ thay đổi'),
           ),
         ],
       ),
@@ -126,6 +126,7 @@ class _NotificationPreferencesScreenState
       {String? subtitle}) {
     final available = value != null;
     return ProfileFlowRow(title,
+        simpleMode: profileFlowSimpleMode(context),
         icon: icon,
         subtitle: subtitle,
         unavailable: !available,
@@ -146,6 +147,7 @@ class _NotificationPreferencesScreenState
       return [
         ProfileFlowRow(
           'Báo người giám sát khi bỏ lỡ liều',
+          simpleMode: profileFlowSimpleMode(context),
           icon: Icons.people_outline,
           subtitle: 'Quản lý tại Người giám sát',
           onTap: () => Navigator.pushNamed(context, AppRoutes.caregivers),
@@ -154,15 +156,17 @@ class _NotificationPreferencesScreenState
     }
     final Widget switchRow;
     if (_loadingFamily && _familyAlerts == null) {
-      switchRow = const ProfileFlowRow('Báo người giám sát khi bỏ lỡ liều',
+      switchRow = ProfileFlowRow('Báo người giám sát khi bỏ lỡ liều',
+          simpleMode: profileFlowSimpleMode(context),
           icon: Icons.people_outline,
-          trailing: SizedBox.square(
+          trailing: const SizedBox.square(
               dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)));
     } else if (_familyLoadFailed && _familyAlerts == null) {
       switchRow = ProfileFlowRow('Báo người giám sát khi bỏ lỡ liều',
+          simpleMode: profileFlowSimpleMode(context),
           icon: Icons.people_outline,
           onTap: _loadFamilyAlerts,
-          trailing: const Text('Thử lại'));
+          trailing: const ProfileFlowText('Thử lại'));
     } else {
       switchRow = _toggle(
           'Báo người giám sát khi bỏ lỡ liều',
@@ -174,6 +178,7 @@ class _NotificationPreferencesScreenState
       switchRow,
       ProfileFlowRow(
         'Quản lý người giám sát',
+        simpleMode: profileFlowSimpleMode(context),
         icon: Icons.manage_accounts_outlined,
         subtitle: 'Xem và tùy chỉnh liên kết người thân',
         onTap: () => Navigator.pushNamed(context, AppRoutes.caregivers),
@@ -183,6 +188,7 @@ class _NotificationPreferencesScreenState
 
   @override
   Widget build(BuildContext context) {
+    final simple = profileFlowSimpleMode(context);
     final reminders = _reminders;
     final on = reminders?.enabled ?? false;
     final soundController = ReminderSoundScope.maybeOf(context);
@@ -200,92 +206,113 @@ class _NotificationPreferencesScreenState
       child: Scaffold(
         backgroundColor: profileFlowCanvas,
         appBar: ProfileFlowHeader('Thông báo & Nhắc nhở',
+            simpleMode: profileFlowSimpleMode(context),
             titleScale: MediaQuery.textScalerOf(context).scale(18) / 18),
         body: SafeArea(
             child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 children: [
               if (reminders == null) ...[
-                const ProfileUnavailable(
+                ProfileUnavailable(
+                    simpleMode: profileFlowSimpleMode(context),
                     message:
                         'Các tùy chọn thông báo chưa khả dụng. Lịch nhắc hiện tại vẫn được giữ nguyên.'),
                 const SizedBox(height: 16),
               ] else if (!on) ...[
-                const ProfileUnavailable(
+                ProfileUnavailable(
+                    simpleMode: profileFlowSimpleMode(context),
                     message:
                         'Nhắc uống thuốc đang tắt: máy sẽ không báo khi đến giờ uống. Lịch uống vẫn được giữ nguyên.'),
                 const SizedBox(height: 16),
               ],
               if (silentNoVibrate) ...[
-                const CautionNote(
+                const ProfileFlowCaution(
                   text:
                       'Đang chọn âm Im lặng và tắt rung: thông báo nhắc thuốc sẽ không kêu và không rung.',
                 ),
                 const SizedBox(height: 16),
               ],
-              ProfileFlowSection('Nhắc uống thuốc', children: [
-                _toggle(
-                    'Bật nhắc nhở',
-                    Icons.notifications_none,
-                    reminders?.enabled,
-                    (v) => _edit((r) => r.copyWith(enabled: v))),
-                ProfileFlowRow('Âm thanh nhắc nhở',
-                    icon: Icons.volume_up_outlined,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (selectedSound != null) ...[
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 128),
-                            child: Text(
-                              selectedSound.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.caption,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        const Icon(Icons.chevron_right,
-                            size: 18, color: AppColors.inkMuted),
-                      ],
-                    ),
-                    onTap: () => Navigator.pushNamed(
-                        context, AppRoutes.profileReminderSound,
-                        arguments: _reminders?.vibrate)),
-                _toggle('Rung khi nhắc nhở', Icons.vibration, reminders?.vibrate,
-                    on ? (v) => _edit((r) => r.copyWith(vibrate: v)) : null),
-                _toggle(
-                    'Nhắc lại nếu bỏ lỡ liều',
-                    Icons.repeat,
-                    reminders?.repeatIfMissed,
-                    on
-                        ? (v) => _edit((r) => r.copyWith(repeatIfMissed: v))
-                        : null),
-              ]),
-              ProfileFlowSection('Cảnh báo', children: [
-                if (reminders != null) ...[
-                  const ProfileFlowRow(
-                    'Cảnh báo tương tác thuốc',
-                    icon: Icons.warning_amber_outlined,
-                    subtitle: 'Luôn bật để bảo đảm an toàn dùng thuốc',
-                    trailing: Switch(value: true, onChanged: null),
-                  ),
-                  _toggle(
-                    'Sắp hết thuốc',
-                    Icons.inventory_2_outlined,
-                    reminders.lowStockAlerts,
-                    (v) => _edit((r) => r.copyWith(lowStockAlerts: v)),
-                  ),
-                ] else ...[
-                  _toggle('Cảnh báo tương tác thuốc',
-                      Icons.warning_amber_outlined, null, null),
-                  _toggle(
-                      'Sắp hết thuốc', Icons.inventory_2_outlined, null, null),
-                ],
-              ]),
-              ProfileFlowSection('Người giám sát', children: _caregiverRows()),
+              ProfileFlowSection('Nhắc uống thuốc',
+                  simpleMode: profileFlowSimpleMode(context),
+                  children: [
+                    _toggle(
+                        'Bật nhắc nhở',
+                        Icons.notifications_none,
+                        reminders?.enabled,
+                        (v) => _edit((r) => r.copyWith(enabled: v))),
+                    ProfileFlowRow('Âm thanh nhắc nhở',
+                        simpleMode: simple,
+                        subtitle: simple ? selectedSound?.label : null,
+                        icon: Icons.volume_up_outlined,
+                        trailing: simple
+                            ? null
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (selectedSound != null) ...[
+                                    ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 128),
+                                      child: ProfileFlowText(
+                                        selectedSound.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.caption,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  const Icon(Icons.chevron_right,
+                                      size: 18, color: AppColors.inkMuted),
+                                ],
+                              ),
+                        onTap: () => Navigator.pushNamed(
+                            context, AppRoutes.profileReminderSound,
+                            arguments: _reminders?.vibrate)),
+                    _toggle(
+                        'Rung khi nhắc nhở',
+                        Icons.vibration,
+                        reminders?.vibrate,
+                        on
+                            ? (v) => _edit((r) => r.copyWith(vibrate: v))
+                            : null),
+                    _toggle(
+                        'Nhắc lại nếu bỏ lỡ liều',
+                        Icons.repeat,
+                        reminders?.repeatIfMissed,
+                        on
+                            ? (v) => _edit((r) => r.copyWith(repeatIfMissed: v))
+                            : null),
+                  ]),
+              ProfileFlowSection('Cảnh báo',
+                  simpleMode: profileFlowSimpleMode(context),
+                  children: [
+                    if (reminders != null) ...[
+                      ProfileFlowRow(
+                        'Cảnh báo tương tác thuốc',
+                        simpleMode: simple,
+                        icon: Icons.warning_amber_outlined,
+                        subtitle: 'Luôn bật để bảo đảm an toàn dùng thuốc',
+                        trailing: const Switch(value: true, onChanged: null),
+                      ),
+                      _toggle(
+                        'Sắp hết thuốc',
+                        Icons.inventory_2_outlined,
+                        reminders.lowStockAlerts,
+                        (v) => _edit((r) => r.copyWith(lowStockAlerts: v)),
+                      ),
+                    ] else ...[
+                      _toggle('Cảnh báo tương tác thuốc',
+                          Icons.warning_amber_outlined, null, null),
+                      _toggle('Sắp hết thuốc', Icons.inventory_2_outlined, null,
+                          null),
+                    ],
+                  ]),
+              ProfileFlowSection('Người giám sát',
+                  simpleMode: profileFlowSimpleMode(context),
+                  children: _caregiverRows()),
               ProfileFlowButton(
+                  simpleMode: profileFlowSimpleMode(context),
                   label: _saving ? 'Đang lưu…' : 'Lưu thay đổi',
                   onPressed: _dirty && !_saving ? _save : null),
             ])),

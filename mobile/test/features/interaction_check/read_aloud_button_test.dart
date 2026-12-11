@@ -74,6 +74,70 @@ double _scale(WidgetTester tester) => tester
     .value;
 
 void main() {
+  for (final insufficient in [false, true]) {
+    testWidgets(
+        'full-screen warning keeps read-aloud (insufficient: $insufficient)',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 740);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final reader = FakeSpeechReader();
+      final result = InteractionCheckResult(
+        status: insufficient
+            ? InteractionCheckStatus.insufficientData
+            : InteractionCheckStatus.found,
+        interactions: insufficient
+            ? const []
+            : const [
+                InteractionFinding(
+                  ingredientAId: 1,
+                  ingredientAName: 'Hoạt chất A',
+                  ingredientBName: 'Hoạt chất B',
+                  severityLevel: 2,
+                  interactionType: 't',
+                  handlingType: 'h',
+                  description: 'Nguy cơ mẫu',
+                  warningMessage: 'Khuyến nghị mẫu',
+                  source: 'Nguồn mẫu',
+                ),
+              ],
+      );
+      bool? decision = true;
+      await tester.pumpWidget(_host(
+        Builder(builder: (context) {
+          return TextButton(
+            onPressed: () async {
+              decision = await (insufficient
+                  ? showInsufficientDataDialog(context, result,
+                      fullScreen: true, speechReader: reader)
+                  : showInteractionWarningDialog(context, result,
+                      fullScreen: true, speechReader: reader));
+            },
+            child: const Text('Open warning'),
+          );
+        }),
+        disableAnimations: true,
+      ));
+      await tester.tap(find.text('Open warning'));
+      await tester.pumpAndSettle();
+      final banner =
+          tester.widget<ReadAloudBanner>(find.byType(ReadAloudBanner));
+      expect(banner.titleStyle?.fontSize, greaterThanOrEqualTo(18));
+      expect(banner.errorStyle?.fontSize, greaterThanOrEqualTo(18));
+      await tester.tap(find.byKey(const Key('read_aloud_button')));
+      await tester.pump();
+      expect(reader.spoken.single,
+          contains(insufficient ? 'Chưa đủ dữ liệu' : 'Nguy cơ mẫu'));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(reader.stopCalls, 1);
+      expect(decision, isNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('speaker icon sits in banner with label and 48dp target',
       (tester) async {
     await tester.pumpWidget(_host(_banner(FakeSpeechReader())));

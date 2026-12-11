@@ -9,6 +9,7 @@ import 'package:drugtime_mobile/features/medication/presentation/screens/add_med
 import 'package:drugtime_mobile/features/medication/presentation/screens/medication_added_screen.dart';
 import 'package:drugtime_mobile/features/medication/presentation/state/medication_controller.dart';
 import 'package:drugtime_mobile/features/medication/presentation/widgets/drug_info_sheet.dart';
+import 'package:drugtime_mobile/features/simple_mode/presentation/state/simple_mode_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -57,12 +58,46 @@ final _noFood = InMemoryFoodInteractionRepository(
       status: FoodInteractionStatus.noneFound, warnings: []),
 );
 
+const _foodWarning = FoodWarningItem(
+  id: 'food-warning',
+  medicationName: 'Paracetamol 500mg',
+  activeIngredient: 'Paracetamol',
+  foodName: 'Thực phẩm thử nghiệm',
+  foodCategory: 'Nhóm thực phẩm thử nghiệm',
+  severity: FoodInteractionSeverity.severe,
+  mechanismAndRisk: 'Mô tả nguy cơ mẫu',
+  recommendation: 'Hướng xử lý mẫu',
+  timingAdvice: 'Thời điểm mẫu',
+  source: 'Nguồn thử nghiệm',
+);
+
+const _foodInsufficient = DrugFoodInteractionResult(
+  status: FoodInteractionStatus.insufficientData,
+  warnings: [],
+  insufficientDataMedications: ['Thuốc thiếu dữ liệu thức ăn'],
+);
+
+const _drugInsufficient = InteractionCheckResult(
+  status: InteractionCheckStatus.insufficientData,
+  interactions: [],
+  insufficientDataMedications: [
+    InsufficientDataMedication(
+      medicationId: 1007,
+      medicationName: 'Thuốc thiếu dữ liệu đối soát',
+      reason: 'Chưa liên kết hoạt chất',
+    ),
+  ],
+);
+
 void main() {
   late RecordingRepository repo;
 
   Future<void> open(WidgetTester tester,
       {Future<InteractionCheckResult> Function()? interactions,
+      DrugFoodInteractionResult? food,
       bool scanned = true,
+      bool simpleMode = false,
+      TextScaler? textScaler,
       double width = 375}) async {
     await tester.binding.setSurfaceSize(Size(width, 812));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -72,22 +107,37 @@ void main() {
             _Interactions(interactions ?? () async => _none));
     addTearDown(controller.dispose);
     await controller.load();
+    final mode = SimpleModeController();
+    addTearDown(mode.dispose);
+    await mode.setEnabled(simpleMode);
     await tester.pumpWidget(MedicationScope(
       controller: controller,
-      child: MaterialApp(
-        routes: {
-          AppRoutes.home: (_) => const Scaffold(body: Text('HOME')),
-          AppRoutes.scanMedication: (_) => const Scaffold(body: Text('SCAN-ENTRY')),
-          AppRoutes.addMedication: (_) => const Scaffold(body: Text('ADD-ENTRY')),
-        },
-        initialRoute: AppRoutes.home,
-      ),
+      child: SimpleModeScope(
+          controller: mode,
+          child: MaterialApp(
+            builder: textScaler == null
+                ? null
+                : (context, child) => MediaQuery(
+                    data:
+                        MediaQuery.of(context).copyWith(textScaler: textScaler),
+                    child: child!),
+            routes: {
+              AppRoutes.home: (_) => const Scaffold(body: Text('HOME')),
+              AppRoutes.scanMedication: (_) =>
+                  const Scaffold(body: Text('SCAN-ENTRY')),
+              AppRoutes.addMedication: (_) =>
+                  const Scaffold(body: Text('ADD-ENTRY')),
+            },
+            initialRoute: AppRoutes.home,
+          )),
     ));
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     nav.push(MaterialPageRoute<void>(
         builder: (_) => AddMedicationScreen(
             scannedDrug: scanned ? _drug : null,
-            foodInteractionRepository: _noFood)));
+            foodInteractionRepository: food == null
+                ? _noFood
+                : InMemoryFoodInteractionRepository(stubResult: food))));
     await tester.pumpAndSettle();
   }
 
@@ -95,6 +145,185 @@ void main() {
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
   }
+
+  const backKey = Key('simple-warning-back');
+  const proceedKey = Key('simple-warning-continue');
+
+  Future<void> tapWarningAction(WidgetTester tester, Key key) async {
+    final action = find.byKey(key);
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('OCR tối giản giữ nút thông tin và bỏ nút Đổi ở bước 2',
+      (tester) async {
+    await open(tester, simpleMode: true);
+    expect(find.text('Bước 2/3 · Lịch uống'), findsOneWidget);
+    expect(find.text('Đổi'), findsNothing);
+    await tester.tap(find.byTooltip('Xem thông tin thuốc'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DrugInfoSheet), findsOneWidget);
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tăng liều'));
+    await tester.pumpAndSettle();
+    final timing = find.text('Trước ăn');
+    await tester.ensureVisible(timing);
+    await tester.tap(timing);
+    await tester.pumpAndSettle();
+    await toConfirm(tester);
+    expect(find.text('2 viên'), findsOneWidget);
+    expect(find.text('Trước ăn'), findsOneWidget);
+  });
+
+  testWidgets('OCR tối giản dùng chữ lớn và chỉ lưu khi xác nhận cảnh báo',
+      (tester) async {
+    await open(tester,
+        width: 320,
+        simpleMode: true,
+        textScaler: const TextScaler.linear(2),
+        interactions: () async => const InteractionCheckResult(
+            status: InteractionCheckStatus.found, interactions: [_finding]));
+    expect(tester.widget<Text>(find.text('Lịch uống')).style?.fontSize,
+        greaterThanOrEqualTo(18));
+    expect(tester.takeException(), isNull, reason: 'Bước 2');
+    await toConfirm(tester);
+    expect(tester.widget<Text>(find.text('Xác nhận')).style?.fontSize,
+        greaterThanOrEqualTo(18));
+    expect(tester.takeException(), isNull, reason: 'Bước 3');
+    final add = find.byKey(const Key('confirm-add'));
+    final warning = find.byKey(const Key('ocr-interaction-warning-screen'));
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(warning, findsOneWidget);
+    final source = find.text('Dược thư Quốc gia');
+    final list =
+        find.descendant(of: warning, matching: find.byType(Scrollable));
+    await tester.scrollUntilVisible(source, 160, scrollable: list);
+    expect(
+        tester.widget<Text>(source).style?.fontSize, greaterThanOrEqualTo(18));
+    final back = find.byKey(backKey);
+    await tester.scrollUntilVisible(back, 150, scrollable: list);
+    await tester.ensureVisible(back);
+    await tester.pumpAndSettle();
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(warning, findsNothing);
+    expect(add, findsOneWidget);
+    expect(repo.addCalls, isEmpty);
+    expect(find.byType(MedicationAddedScreen), findsNothing);
+    expect(tester.takeException(), isNull, reason: 'Cảnh báo và quay lại');
+  });
+
+  testWidgets('OCR tối giản lưu một lần khi tiếp tục từ cảnh báo',
+      (tester) async {
+    await open(tester,
+        simpleMode: true,
+        interactions: () async => const InteractionCheckResult(
+            status: InteractionCheckStatus.found, interactions: [_finding]));
+    await toConfirm(tester);
+    final add = find.byKey(const Key('confirm-add'));
+    final warning = find.byKey(const Key('ocr-interaction-warning-screen'));
+    final list =
+        find.descendant(of: warning, matching: find.byType(Scrollable));
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    final proceed = find.byKey(proceedKey);
+    await tester.scrollUntilVisible(proceed, 160, scrollable: list);
+    await tester.ensureVisible(proceed);
+    await tester.pumpAndSettle();
+    await tester.tap(proceed);
+    await tester.pumpAndSettle();
+    expect(find.byType(MedicationAddedScreen), findsOneWidget);
+    expect(repo.addCalls, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('OCR tối giản hiện đủ tương tác thức ăn với chữ 200%',
+      (tester) async {
+    await open(tester,
+        width: 320,
+        simpleMode: true,
+        textScaler: const TextScaler.linear(2),
+        food: const DrugFoodInteractionResult(
+            status: FoodInteractionStatus.found, warnings: [_foodWarning]));
+    await toConfirm(tester);
+    await tester.tap(find.byKey(const Key('confirm-add')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ocr-food-warning-screen')), findsOneWidget);
+    for (final detail in [
+      _foodWarning.mechanismAndRisk,
+      _foodWarning.recommendation,
+      _foodWarning.timingAdvice!,
+      _foodWarning.source,
+    ]) {
+      final field = find.text(detail);
+      await tester.ensureVisible(field);
+      expect(
+          tester.widget<Text>(field).style?.fontSize, greaterThanOrEqualTo(18));
+    }
+    await tapWarningAction(tester, backKey);
+    expect(repo.addCalls, isEmpty);
+    expect(find.byKey(const Key('confirm-add')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('OCR tối giản lưu đúng một lần khi chấp nhận tương tác thức ăn',
+      (tester) async {
+    await open(tester,
+        simpleMode: true,
+        food: const DrugFoodInteractionResult(
+            status: FoodInteractionStatus.found, warnings: [_foodWarning]));
+    await toConfirm(tester);
+    await tester.tap(find.byKey(const Key('confirm-add')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ocr-food-warning-screen')), findsOneWidget);
+    await tapWarningAction(tester, proceedKey);
+    expect(repo.addCalls, hasLength(1));
+  });
+
+  testWidgets(
+      'OCR tối giản chỉ báo thiếu dữ liệu một lần khi cả hai lượt thiếu',
+      (tester) async {
+    await open(tester,
+        simpleMode: true,
+        interactions: () async => _drugInsufficient,
+        food: _foodInsufficient);
+    await toConfirm(tester);
+    await tester.tap(find.byKey(const Key('confirm-add')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ocr-interaction-insufficient-screen')),
+        findsOneWidget);
+    expect(find.text('Chưa liên kết hoạt chất'), findsOneWidget);
+    expect(repo.addCalls, isEmpty);
+    await tapWarningAction(tester, proceedKey);
+    expect(find.byKey(const Key('ocr-food-insufficient-screen')), findsNothing);
+    expect(repo.addCalls, hasLength(1));
+  });
+
+  testWidgets('OCR tối giản hiện thiếu dữ liệu thức ăn và Back không lưu',
+      (tester) async {
+    await open(tester,
+        width: 320,
+        simpleMode: true,
+        textScaler: const TextScaler.linear(2),
+        food: _foodInsufficient);
+    await toConfirm(tester);
+    await tester.tap(find.byKey(const Key('confirm-add')));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const Key('ocr-food-insufficient-screen')), findsOneWidget);
+    final medication = find.text('Thuốc thiếu dữ liệu thức ăn');
+    expect(tester.widget<Text>(medication).style?.fontSize,
+        greaterThanOrEqualTo(18));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(repo.addCalls, isEmpty);
+    expect(find.byKey(const Key('confirm-add')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('bước 2 "Tiếp tục" sang M3, chưa lưu (AC9)', (tester) async {
     await open(tester);
@@ -105,7 +334,8 @@ void main() {
     expect(repo.addCalls, isEmpty);
   });
 
-  testWidgets('bước 2 không còn chip hàm lượng; nút (i) mở thông tin thuốc (AC6)',
+  testWidgets(
+      'bước 2 không còn chip hàm lượng; nút (i) mở thông tin thuốc (AC6)',
       (tester) async {
     await open(tester);
     expect(find.byType(Chip), findsNothing);
@@ -139,7 +369,8 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('bấm "Thêm thuốc" hai lần chỉ gửi một lần, cùng client_uuid (AC12)',
+  testWidgets(
+      'bấm "Thêm thuốc" hai lần chỉ gửi một lần, cùng client_uuid (AC12)',
       (tester) async {
     await open(tester);
     await toConfirm(tester);
@@ -153,7 +384,8 @@ void main() {
     expect(find.byType(MedicationAddedScreen), findsOneWidget);
   });
 
-  testWidgets('lưu lỗi ở lại M3, báo lỗi, giữ dữ liệu; lưu lại cùng client_uuid (AC15)',
+  testWidgets(
+      'lưu lỗi ở lại M3, báo lỗi, giữ dữ liệu; lưu lại cùng client_uuid (AC15)',
       (tester) async {
     await open(tester);
     await toConfirm(tester);
@@ -175,7 +407,8 @@ void main() {
       final chip = find.byKey(const Key('interaction-outcome'));
       expect(chip, findsOneWidget);
       return tester
-          .widgetList<Text>(find.descendant(of: chip, matching: find.byType(Text)))
+          .widgetList<Text>(
+              find.descendant(of: chip, matching: find.byType(Text)))
           .single
           .data!;
     }
@@ -237,14 +470,16 @@ void main() {
     });
   });
 
-  testWidgets('M4 "Về trang chủ" về Trang chủ; "Thêm thuốc khác" mở lại luồng (AC14)',
+  testWidgets(
+      'M4 "Về trang chủ" về Trang chủ; "Thêm thuốc khác" mở lại luồng (AC14)',
       (tester) async {
     await open(tester);
     await toConfirm(tester);
     await tester.tap(find.byKey(const Key('confirm-add')));
     await tester.pumpAndSettle();
     expect(find.text('Đã thêm thuốc!'), findsOneWidget);
-    expect(find.textContaining('Paracetamol 500mg · 2 lần mỗi ngày'), findsOneWidget);
+    expect(find.textContaining('Paracetamol 500mg · 2 lần mỗi ngày'),
+        findsOneWidget);
     await tester.tap(find.byKey(const Key('added-add-another')));
     await tester.pumpAndSettle();
     expect(find.text('SCAN-ENTRY'), findsOneWidget);
@@ -270,6 +505,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('HOME'), findsOneWidget);
     expect(find.byType(MedicationAddedScreen), findsNothing);
-    expect(tester.state<NavigatorState>(find.byType(Navigator)).canPop(), isFalse);
+    expect(
+        tester.state<NavigatorState>(find.byType(Navigator)).canPop(), isFalse);
   });
 }

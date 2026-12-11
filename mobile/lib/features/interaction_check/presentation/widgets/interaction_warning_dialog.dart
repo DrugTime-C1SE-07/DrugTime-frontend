@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
 import '../../../../core/speech/speech_reader.dart';
+import '../../../simple_mode/presentation/widgets/simple_mode_warning_page.dart';
 import '../../domain/entities/interaction_check_result.dart';
 import '../interaction_speech_text.dart';
 import 'read_aloud_button.dart';
@@ -15,8 +18,12 @@ const _minFontSize = 14.0;
 Future<bool?> showInteractionWarningDialog(
   BuildContext context,
   InteractionCheckResult result, {
+  bool fullScreen = false,
   SpeechReader? speechReader,
 }) {
+  if (fullScreen) {
+    return _fullScreenInteractionWarning(result, speechReader).show(context);
+  }
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -24,6 +31,92 @@ Future<bool?> showInteractionWarningDialog(
         InteractionWarningDialog(result: result, speechReader: speechReader),
   );
 }
+
+SimpleModeWarningPage _fullScreenInteractionWarning(
+    InteractionCheckResult result, SpeechReader? speechReader) {
+  final contraindicated = result.hasContraindication;
+  final summary = 'Phát hiện ${result.interactions.length} tương tác thuốc';
+  return SimpleModeWarningPage(
+    key: const Key('ocr-interaction-warning-screen'),
+    title: 'Tương tác thuốc',
+    summary: summary,
+    disclaimer: result.disclaimer,
+    proceedLabel:
+        contraindicated ? 'Xác nhận và tiếp tục' : 'Đã hiểu và tiếp tục',
+    summaryContent: _largeReadAloudBanner(
+      summary: summary,
+      text: buildInteractionSpeech(result),
+      icon: LucideIcons.triangleAlert,
+      reader: speechReader,
+      danger: contraindicated,
+    ),
+    proceedColor:
+        contraindicated ? SimpleModeColors.danger : SimpleModeColors.brand,
+    children: [
+      for (final finding in result.interactions)
+        SimpleModeWarningCard(
+          title: '${finding.medicationAName ?? finding.ingredientAName} và '
+              '${finding.medicationBName ?? finding.ingredientBName}',
+          status: interactionSeverityTitle(finding.severityLevel),
+          statusColor: switch (finding.severityLevel) {
+            4 => SimpleModeColors.danger,
+            2 || 3 => SimpleModeColors.caution,
+            _ => SimpleModeColors.info,
+          },
+          description:
+              'Hoạt chất: ${finding.ingredientAName} + ${finding.ingredientBName}',
+          details: [
+            ('Nguy cơ', finding.description),
+            ('Hướng xử lý', interactionAdvice(finding)),
+            if (finding.minIntervalHours case final hours?)
+              (
+                'Khoảng cách tối thiểu',
+                '${hours.toString().replaceFirst(RegExp(r'\.0$'), '')} giờ'
+              ),
+            ('Nguồn', finding.source),
+          ],
+        ),
+      if (result.insufficientDataMedications.isNotEmpty) ...[
+        const Text('Thuốc chưa đủ dữ liệu hoạt chất để đối soát',
+            style: SimpleModeTextStyles.heading),
+        ..._insufficientMedicationCards(result),
+      ],
+    ],
+  );
+}
+
+Widget _largeReadAloudBanner({
+  required String summary,
+  required String text,
+  required IconData icon,
+  required SpeechReader? reader,
+  bool danger = false,
+}) {
+  final color = danger ? SimpleModeColors.danger : SimpleModeColors.caution;
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(16),
+    child: ReadAloudBanner(
+      title: summary,
+      text: text,
+      icon: icon,
+      reader: reader,
+      foregroundColor: color,
+      backgroundColor:
+          danger ? SimpleModeColors.dangerBg : SimpleModeColors.cautionBg,
+      titleStyle: SimpleModeTextStyles.bodyStrong.copyWith(color: color),
+      errorStyle:
+          SimpleModeTextStyles.body.copyWith(color: SimpleModeColors.danger),
+    ),
+  );
+}
+
+Iterable<Widget> _insufficientMedicationCards(InteractionCheckResult result) =>
+    result.insufficientDataMedications
+        .map((medication) => SimpleModeWarningCard(
+              title: medication.medicationName,
+              description: medication.reason,
+              details: const [],
+            ));
 
 class InteractionWarningDialog extends StatelessWidget {
   const InteractionWarningDialog({
@@ -687,8 +780,33 @@ class _InteractionAccordionCardState extends State<InteractionAccordionCard> {
 Future<bool?> showInsufficientDataDialog(
   BuildContext context,
   InteractionCheckResult result, {
+  bool fullScreen = false,
   SpeechReader? speechReader,
 }) {
+  if (fullScreen) {
+    const summary = 'Chưa đủ dữ liệu kiểm tra tương tác';
+    return SimpleModeWarningPage(
+      key: const Key('ocr-interaction-insufficient-screen'),
+      title: 'Thiếu dữ liệu đối soát',
+      summary: summary,
+      summaryContent: _largeReadAloudBanner(
+        summary: summary,
+        text: buildInsufficientDataSpeech(result),
+        icon: LucideIcons.circleHelp,
+        reader: speechReader,
+      ),
+      disclaimer: result.disclaimer,
+      proceedLabel: 'Vẫn tiếp tục lưu',
+      proceedColor: SimpleModeColors.caution,
+      children: [
+        const Text(
+          'Chưa có đủ thông tin hoạt chất trong danh mục dược thư để đối soát tương tác thuốc.',
+          style: SimpleModeTextStyles.body,
+        ),
+        ..._insufficientMedicationCards(result),
+      ],
+    ).show(context);
+  }
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,

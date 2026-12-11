@@ -11,13 +11,14 @@ enum RecognitionStepState { done, active, pending }
 /// icon theo trạng thái (đã xong = tick trên nền đặc, đang chạy = vòng quay, chưa tới = vòng
 /// viền). Nhận xét 1 của adhoc-20261120-add-medication-ux và Figma S07-O2.
 class RecognitionSteps extends StatelessWidget {
-  const RecognitionSteps({super.key, required this.stage});
+  const RecognitionSteps(
+      {super.key, required this.stage, this.simpleMode = false});
 
   final OcrStage stage;
+  final bool simpleMode;
 
   /// Đọc chữ xong khi đã sang giai đoạn đối chiếu (hoặc có kết quả).
-  bool get _readDone =>
-      stage == OcrStage.matching || stage == OcrStage.result;
+  bool get _readDone => stage == OcrStage.matching || stage == OcrStage.result;
 
   List<(String, RecognitionStepState)> get steps => [
         ('Đã chụp ảnh vỏ thuốc', RecognitionStepState.done),
@@ -44,7 +45,8 @@ class RecognitionSteps extends StatelessWidget {
         for (final (label, state) in steps)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: RecognitionStepRow(label: label, state: state),
+            child: RecognitionStepRow(
+                label: label, state: state, simpleMode: simpleMode),
           ),
       ]);
 }
@@ -59,12 +61,17 @@ double recognitionProgress(OcrStage stage) => switch (stage) {
     };
 
 class RecognitionStepRow extends StatelessWidget {
-  const RecognitionStepRow({super.key, required this.label, required this.state});
+  const RecognitionStepRow(
+      {super.key,
+      required this.label,
+      required this.state,
+      this.simpleMode = false});
 
   static const double markSize = 32;
 
   final String label;
   final RecognitionStepState state;
+  final bool simpleMode;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +82,8 @@ class RecognitionStepRow extends StatelessWidget {
             color: AppColors.brand,
             shape: BoxShape.circle,
           ),
-          child: const Icon(LucideIcons.check, size: 17, color: AppColors.onBrand),
+          child:
+              const Icon(LucideIcons.check, size: 17, color: AppColors.onBrand),
         ),
       // Icon tĩnh: chuyển động của sheet do linh vật đảm nhận (animation hữu hạn).
       RecognitionStepState.active => Container(
@@ -106,13 +114,13 @@ class RecognitionStepRow extends StatelessWidget {
       }}',
       excludeSemantics: true,
       child: Row(children: [
-        SizedBox.square(dimension: markSize, child: mark),
+        SizedBox.square(dimension: simpleMode ? 40 : markSize, child: mark),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Text(
             label,
             style: AppTextStyles.body.copyWith(
-              fontSize: 17,
+              fontSize: simpleMode ? 20 : 17,
               color: switch (state) {
                 RecognitionStepState.done => AppColors.ink,
                 RecognitionStepState.active => AppColors.brand,

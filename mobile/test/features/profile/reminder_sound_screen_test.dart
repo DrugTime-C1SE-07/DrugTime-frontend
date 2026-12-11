@@ -10,6 +10,8 @@ import 'package:drugtime_mobile/core/notification/reminder_sound_store.dart';
 import 'package:drugtime_mobile/features/profile/presentation/screens/reminder_sound_screen.dart';
 
 import 'profile_widget_helpers.dart';
+import '../family_link/share_and_link_screen_test.dart'
+    show simpleProfileTestView;
 
 const _pdf = PickedAudio(path: '/t', size: 900, head: [0x25, 0x50, 0x44, 0x46]);
 
@@ -29,13 +31,14 @@ void main() {
       {ReminderSoundSettings settings = const ReminderSoundSettings(),
       Size size = const Size(375, 812),
       double textScale = 1,
-      bool? draftVibrationEnabled}) async {
+      bool? draftVibrationEnabled,
+      bool simpleMode = false}) async {
     await t.binding.setSurfaceSize(size);
     addTearDown(() => t.binding.setSurfaceSize(null));
     store = FakeReminderSoundStore(settings);
     controller = fakeReminderSoundController(store: store, native: native);
     await controller.load();
-    await t.pumpWidget(ReminderSoundScope(
+    final app = ReminderSoundScope(
       controller: controller,
       child: MaterialApp(
         theme: buildAppTheme(),
@@ -47,7 +50,8 @@ void main() {
           draftVibrationEnabled: draftVibrationEnabled,
         ),
       ),
-    ));
+    );
+    await t.pumpWidget(simpleMode ? await simpleProfileTestView(t, app) : app);
     await t.pumpAndSettle();
   }
 
@@ -62,6 +66,19 @@ void main() {
 
   setUp(() => native = FakeReminderSoundNative());
 
+  testWidgets('Simple Mode keeps the sound choice readable at 200 percent',
+      (t) async {
+    await pumpScreen(t,
+        size: const Size(320, 740), textScale: 2, simpleMode: true);
+    final sound = find.text('Nhẹ nhàng');
+    await scrollTo(t, sound);
+    expect(t.widget<Text>(sound).style?.fontSize, greaterThanOrEqualTo(18));
+    await t.tap(sound);
+    await t.pumpAndSettle();
+    expect(store.settings.selectedId, 'gentle');
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('tapping a sound selects it and keeps it on reopen__AC1',
       (t) async {
     await pumpScreen(t);
@@ -75,8 +92,7 @@ void main() {
         find.ancestor(of: find.text('Nhẹ nhàng'), matching: find.byType(Row));
     expect(
         find.descendant(
-            of: gentleRow.first,
-            matching: find.byIcon(Icons.check_circle)),
+            of: gentleRow.first, matching: find.byIcon(Icons.check_circle)),
         findsOneWidget);
   });
 

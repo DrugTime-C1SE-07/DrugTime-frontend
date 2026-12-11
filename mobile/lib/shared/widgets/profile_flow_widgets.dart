@@ -1,7 +1,44 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_theme.dart';
+import '../../app/theme/simple_mode_theme.dart';
+import '../../features/simple_mode/presentation/state/simple_mode_controller.dart';
+import '../../features/simple_mode/presentation/widgets/simple_mode_scaling.dart';
 
 const profileFlowCanvas = Color(0xFFF7F9F8);
+
+bool profileFlowSimpleMode(BuildContext context) =>
+    SimpleModeScope.maybeOf(context)?.enabled ?? false;
+
+TextStyle profileFlowLargeText(TextStyle style) {
+  final size = style.fontSize ?? 18.0;
+  return style.copyWith(fontSize: size < 18 ? 18 : size);
+}
+
+class ProfileFlowText extends StatelessWidget {
+  const ProfileFlowText(this.data,
+      {super.key, this.style, this.textAlign, this.maxLines, this.overflow});
+
+  final String data;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  @override
+  Widget build(BuildContext context) {
+    final simple = profileFlowSimpleMode(context);
+    return Text(
+      data,
+      style: simple
+          ? profileFlowLargeText(
+              DefaultTextStyle.of(context).style.merge(style))
+          : style,
+      textAlign: textAlign,
+      maxLines: simple ? null : maxLines,
+      overflow: simple ? TextOverflow.visible : overflow,
+    );
+  }
+}
 
 class ProfileFlowHeader extends StatelessWidget implements PreferredSizeWidget {
   const ProfileFlowHeader(this.title,
@@ -10,16 +47,20 @@ class ProfileFlowHeader extends StatelessWidget implements PreferredSizeWidget {
       this.leading,
       this.actions,
       this.titleScale = 1,
-      this.titleSize = 18});
+      this.titleSize = 18,
+      this.simpleMode = false});
   final String title;
   final double titleScale;
   final double titleSize;
   final Color backgroundColor;
   final Widget? leading;
   final List<Widget>? actions;
+  final bool simpleMode;
+  double get _simpleTitleSize => titleSize < 20 ? 20 : titleSize;
   @override
-  Size get preferredSize =>
-      Size.fromHeight(titleScale > 1.4 ? 18 * titleScale * 3 * 1.2 + 8 : 56);
+  Size get preferredSize => Size.fromHeight(simpleMode
+      ? (titleScale > 1.4 ? _simpleTitleSize * titleScale * 3 * 1.3 + 8 : 72)
+      : (titleScale > 1.4 ? 18 * titleScale * 3 * 1.2 + 8 : 56));
   @override
   Widget build(BuildContext context) => AppBar(
         backgroundColor: backgroundColor,
@@ -30,7 +71,7 @@ class ProfileFlowHeader extends StatelessWidget implements PreferredSizeWidget {
         leadingWidth: 72,
         title: Text(title,
             style: Theme.of(context).textTheme.titleMedium!.copyWith(
-                fontSize: titleSize,
+                fontSize: simpleMode ? _simpleTitleSize : titleSize,
                 fontWeight: FontWeight.w700,
                 color: AppColors.ink),
             maxLines: 3,
@@ -76,21 +117,55 @@ class ProfileFlowCard extends StatelessWidget {
       );
 }
 
+class ProfileFlowCaution extends StatelessWidget {
+  const ProfileFlowCaution({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.cautionBg,
+          borderRadius: BorderRadius.circular(AppRadius.field),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.warning_amber_rounded,
+                  size: 20, color: AppColors.cautionText),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: ProfileFlowText(text,
+                    style: AppTextStyles.caption
+                        .copyWith(color: AppColors.cautionText)),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
 class ProfileFlowSection extends StatelessWidget {
-  const ProfileFlowSection(this.title, {super.key, required this.children});
+  const ProfileFlowSection(this.title,
+      {super.key, required this.children, this.simpleMode = false});
   final String title;
   final List<Widget> children;
+  final bool simpleMode;
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 20),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(title,
-              style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.4,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF254A45))),
+              style: simpleMode
+                  ? SimpleModeTextStyles.heading
+                  : const TextStyle(
+                      fontSize: 14,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF254A45))),
           const SizedBox(height: 8),
           ProfileFlowCard(
               padding: EdgeInsets.zero,
@@ -116,6 +191,7 @@ class ProfileFlowRow extends StatelessWidget {
       this.onTap,
       this.trailing,
       this.unavailable = false,
+      this.simpleMode = false,
       this.color = AppColors.brand});
   final String title;
   final IconData? icon;
@@ -125,52 +201,80 @@ class ProfileFlowRow extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? trailing;
   final bool unavailable;
+  final bool simpleMode;
   final Color color;
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) {
+    final stackTrailing = simpleMode &&
+        trailing != null &&
+        SimpleModeScaling.isLargeTextScale(context);
+    return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: unavailable ? null : onTap,
         borderRadius: BorderRadius.circular(16),
         child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(children: [
-                if (icon != null) ...[
-                  Icon(icon,
-                      size: 18,
-                      color: unavailable ? AppColors.inkMuted : color),
-                  const SizedBox(width: 12)
-                ],
-                Expanded(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  if (icon != null) ...[
+                    Icon(icon,
+                        size: 18,
+                        color: unavailable ? AppColors.inkMuted : color),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
                     child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(title,
-                          style: const TextStyle(fontSize: 15, height: 1.45)),
-                      if (subtitle != null)
-                        Text(subtitle!,
-                            style: subtitleStyle ?? AppTextStyles.caption),
-                      if (unavailable)
-                        Text('Chưa khả dụng',
-                            style: unavailableStyle ?? AppTextStyles.caption),
-                    ])),
-                if (trailing != null) ...[
-                  const SizedBox(width: 8),
-                  trailing!
-                ] else if (onTap != null && !unavailable)
-                  const Icon(Icons.chevron_right,
-                      size: 18, color: AppColors.inkMuted),
-              ]),
-            )),
-      ));
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title,
+                            style: simpleMode
+                                ? SimpleModeTextStyles.bodyStrong
+                                : const TextStyle(fontSize: 15, height: 1.45)),
+                        if (subtitle != null)
+                          Text(subtitle!,
+                              style: simpleMode
+                                  ? profileFlowLargeText(subtitleStyle ??
+                                      SimpleModeTextStyles.caption)
+                                  : subtitleStyle ?? AppTextStyles.caption),
+                        if (unavailable)
+                          Text('Chưa khả dụng',
+                              style: simpleMode
+                                  ? profileFlowLargeText(unavailableStyle ??
+                                      SimpleModeTextStyles.caption)
+                                  : unavailableStyle ?? AppTextStyles.caption),
+                      ],
+                    ),
+                  ),
+                  if (trailing != null && !stackTrailing) ...[
+                    const SizedBox(width: 8),
+                    trailing!,
+                  ] else if (trailing == null && onTap != null && !unavailable)
+                    const Icon(Icons.chevron_right,
+                        size: 18, color: AppColors.inkMuted),
+                ]),
+                if (stackTrailing)
+                  Align(alignment: Alignment.centerRight, child: trailing),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ProfileUnavailable extends StatelessWidget {
   const ProfileUnavailable(
-      {super.key, this.message = 'Tính năng này chưa khả dụng.'});
+      {super.key,
+      this.message = 'Tính năng này chưa khả dụng.',
+      this.simpleMode = false});
   final String message;
+  final bool simpleMode;
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(12),
@@ -180,17 +284,26 @@ class ProfileUnavailable extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Icon(Icons.info_outline, size: 18, color: AppColors.inkMuted),
           const SizedBox(width: 8),
-          Expanded(child: Text(message, style: AppTextStyles.caption)),
+          Expanded(
+              child: Text(message,
+                  style: simpleMode
+                      ? SimpleModeTextStyles.caption
+                      : AppTextStyles.caption)),
         ]),
       );
 }
 
 class ProfileFlowButton extends StatelessWidget {
   const ProfileFlowButton(
-      {super.key, required this.label, this.onPressed, this.icon});
+      {super.key,
+      required this.label,
+      this.onPressed,
+      this.icon,
+      this.simpleMode = false});
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+  final bool simpleMode;
   @override
   Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(
@@ -217,7 +330,11 @@ class ProfileFlowButton extends StatelessWidget {
                   Icon(icon, size: 18),
                   const SizedBox(width: 8)
                 ],
-                Flexible(child: Text(label, textAlign: TextAlign.center)),
+                Flexible(
+                    child: Text(label,
+                        textAlign: TextAlign.center,
+                        style:
+                            simpleMode ? const TextStyle(fontSize: 18) : null)),
               ]),
         ),
       );

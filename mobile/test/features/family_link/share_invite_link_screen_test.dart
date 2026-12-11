@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'family_link_test_helpers.dart';
+import 'share_and_link_screen_test.dart' show simpleProfileTestView;
 
 const _link = 'https://drug-time-frontend.vercel.app/link#code=K7M2Q9XAR4';
 
@@ -21,10 +22,12 @@ void main() {
     WidgetTester tester, {
     Set<ConsentPurpose>? consents,
     List<Object>? codes,
+    bool simpleMode = false,
   }) async {
+    const screen = ShareInviteLinkScreen();
     await pumpFamilyLink(
       tester,
-      const ShareInviteLinkScreen(),
+      simpleMode ? await simpleProfileTestView(tester, screen) : screen,
       repository: InMemoryFamilyLinkRepository(),
       sharer: sharer,
       codeRepository: FakeFamilyLinkCodeRepository(codes),
@@ -35,8 +38,21 @@ void main() {
             ConsentPurpose.terms
           },
     );
+    if (simpleMode) tester.view.physicalSize = const Size(320, 740);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Simple Mode enlarges the sharing permission notice',
+      (tester) async {
+    await pumpShare(tester, simpleMode: true, consents: {ConsentPurpose.terms});
+    final notice = find.textContaining('Bạn chưa bật chia sẻ với gia đình');
+    expect(
+        tester.widget<Text>(notice).style?.fontSize, greaterThanOrEqualTo(18));
+    final open = find.byKey(const Key('invite-open-privacy'));
+    await tester.ensureVisible(open);
+    expect(tester.getSize(open).height, greaterThanOrEqualTo(48));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('AC22: từ tab Người thân mở Gửi link mời, hiện đúng link từ mã',
       (tester) async {

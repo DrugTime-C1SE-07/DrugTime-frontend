@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../family_link/share_and_link_screen_test.dart'
+    show simpleProfileTestView;
+
 class _FakeRepository implements FamilyLinkCodeRepository {
   final List<Object> results;
   int calls = 0;
@@ -23,17 +26,31 @@ class _FakeRepository implements FamilyLinkCodeRepository {
 }
 
 Future<void> pumpScreen(
-    WidgetTester tester, FamilyLinkCodeRepository repository) async {
+    WidgetTester tester, FamilyLinkCodeRepository repository,
+    {bool simpleMode = false}) async {
   final controller = FamilyLinkCodeController(repository);
-  await tester.pumpWidget(MaterialApp(
+  final app = MaterialApp(
     home: FamilyLinkCodeScope(
         controller: controller, child: const FamilyLinkCodeScreen()),
-  ));
+  );
+  await tester
+      .pumpWidget(simpleMode ? await simpleProfileTestView(tester, app) : app);
   await tester.pumpAndSettle();
   addTearDown(controller.dispose);
 }
 
 void main() {
+  testWidgets('Simple Mode keeps the QR payload and enlarges its instructions',
+      (tester) async {
+    const code = FamilyLinkCode(
+        code: 'A1B2C3D4E5', qrPayload: 'drugtime://link?code=A1B2C3D4E5');
+    await pumpScreen(tester, _FakeRepository([code]), simpleMode: true);
+    final hint = find.textContaining('Nhờ người thân mở DrugTime');
+    expect(tester.widget<Text>(hint).style?.fontSize, greaterThanOrEqualTo(18));
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text(code.code), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('hiển thị đúng code và QR dùng nguyên payload API',
       (tester) async {
     const payload = 'drugtime://link?code=A1B2C3D4E5';

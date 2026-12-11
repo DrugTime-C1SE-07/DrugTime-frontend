@@ -30,6 +30,7 @@ class ReadAloudBanner extends StatefulWidget {
     ),
     this.iconSize = 18,
     this.titleStyle,
+    this.errorStyle,
   });
 
   final String text;
@@ -40,6 +41,7 @@ class ReadAloudBanner extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final double iconSize;
   final TextStyle? titleStyle;
+  final TextStyle? errorStyle;
 
   /// Null thì tạo [FlutterTtsSpeechReader] và khởi động engine ngay khi banner hiện.
   final SpeechReader? reader;
@@ -202,10 +204,11 @@ class _ReadAloudBannerState extends State<ReadAloudBanner>
               child: Text(
                 message,
                 key: const Key('read_aloud_error'),
-                style: AppTextStyles.body.copyWith(
-                  color: AppColors.danger,
-                  fontSize: 14,
-                ),
+                style: widget.errorStyle ??
+                    AppTextStyles.body.copyWith(
+                      color: AppColors.danger,
+                      fontSize: 14,
+                    ),
               ),
             ),
         ],

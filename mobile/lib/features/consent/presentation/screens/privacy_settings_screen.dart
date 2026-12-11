@@ -54,8 +54,8 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(
-              SnackBar(content: Text(consentFailureMessage(failure))));
+          ..showSnackBar(SnackBar(
+              content: ProfileFlowText(consentFailureMessage(failure))));
       }
     } finally {
       if (mounted) setState(() => _pending.remove(purpose));
@@ -64,22 +64,29 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 
   Future<bool> _confirmWithdraw(ConsentPurpose purpose) async {
     final text = consentTexts[purpose]!;
+    final simple = profileFlowSimpleMode(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(text.withdrawTitle),
-        content: Text(text.withdrawConsequence),
+        scrollable: simple,
+        title: ProfileFlowText(text.withdrawTitle),
+        content: ProfileFlowText(text.withdrawConsequence),
         actions: [
           TextButton(
             key: const Key('consent-withdraw-cancel'),
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Hủy'),
+            style: simple
+                ? TextButton.styleFrom(minimumSize: const Size(48, 48))
+                : null,
+            child: const ProfileFlowText('Hủy'),
           ),
           FilledButton(
             key: const Key('consent-withdraw-confirm'),
             onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Rút đồng ý'),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.danger,
+                minimumSize: simple ? const Size(48, 48) : null),
+            child: const ProfileFlowText('Rút đồng ý'),
           ),
         ],
       ),
@@ -96,6 +103,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     return Scaffold(
       backgroundColor: profileFlowCanvas,
       appBar: ProfileFlowHeader('Quyền riêng tư & Bảo mật',
+          simpleMode: profileFlowSimpleMode(context),
           titleSize: 17,
           titleScale: MediaQuery.textScalerOf(context).scale(17) / 17,
           backgroundColor: profileFlowCanvas),
@@ -122,17 +130,19 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (!consents.isLoaded && loadError != null) ...[
-              Text(
+              ProfileFlowText(
                 consentFailureMessage(loadError),
                 key: const Key('privacy-load-error'),
                 style: AppTextStyles.body.copyWith(color: AppColors.danger),
               ),
               const SizedBox(height: AppSpacing.md),
               OutlinedButton(
-                  onPressed: consents.load, child: const Text('Thử lại')),
+                  onPressed: consents.load,
+                  child: const ProfileFlowText('Thử lại')),
             ] else
               for (final purpose in ConsentPurpose.toggleable) ...[
                 ConsentPurposeCard(
+                  simpleMode: profileFlowSimpleMode(context),
                   purpose: purpose,
                   value: consents.isGranted(purpose),
                   onChanged: _pending.contains(purpose)
@@ -175,7 +185,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(title,
+        ProfileFlowText(title,
             style: const TextStyle(
                 fontSize: 15,
                 height: 20 / 15,
@@ -215,7 +225,7 @@ class _Row extends StatelessWidget {
           child: Row(children: [
             Icon(icon, size: 16, color: _dataIcon),
             const SizedBox(width: 10),
-            Expanded(child: Text(title, style: _label)),
+            Expanded(child: ProfileFlowText(title, style: _label)),
             const SizedBox(width: 10),
             if (onTap != null)
               const Icon(Icons.chevron_right,
@@ -245,7 +255,7 @@ class _PrivacyNote extends StatelessWidget {
                   size: 15, color: _dataIcon)),
           const SizedBox(width: 10),
           Expanded(
-              child: Text(text,
+              child: ProfileFlowText(text,
                   style: _label.copyWith(color: const Color(0xFF2F534E)))),
         ]),
       );
@@ -263,7 +273,7 @@ class _LegalLink extends StatelessWidget {
         minTileHeight: AppSizes.tapTarget,
         leading:
             const Icon(Icons.description_outlined, color: AppColors.inkMuted),
-        title: Text(title, style: AppTextStyles.body),
+        title: ProfileFlowText(title, style: AppTextStyles.body),
         trailing: const Icon(Icons.chevron_right, color: AppColors.inkMuted),
         onTap: () => Navigator.of(context).pushNamed(route),
       );

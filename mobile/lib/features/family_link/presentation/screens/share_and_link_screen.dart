@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/profile_flow_widgets.dart';
 
 class ShareAndLinkScreen extends StatelessWidget {
   const ShareAndLinkScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final simple = profileFlowSimpleMode(context);
     Widget option(String title, String description, IconData icon, String route,
             Key key) =>
         Card(
@@ -18,17 +20,22 @@ class ShareAndLinkScreen extends StatelessWidget {
             leading: CircleAvatar(
                 backgroundColor: AppColors.brandTint,
                 child: Icon(icon, color: AppColors.brand)),
-            title: Text(title, style: AppTextStyles.bodyStrong),
-            subtitle: Text(description, style: AppTextStyles.caption),
+            title: ProfileFlowText(title, style: AppTextStyles.bodyStrong),
+            subtitle:
+                ProfileFlowText(description, style: AppTextStyles.caption),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).pushNamed(route),
           ),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('Mời người thân')),
+      appBar: simple
+          ? ProfileFlowHeader('Mời người thân',
+              simpleMode: true,
+              titleScale: MediaQuery.textScalerOf(context).scale(20) / 20)
+          : AppBar(title: const Text('Mời người thân')),
       body: SafeArea(
           child: ListView(padding: const EdgeInsets.all(20), children: [
-        const Text(
+        const ProfileFlowText(
             'Chọn cách kết nối. Người thân cần cài DrugTime để tiếp tục.'),
         const SizedBox(height: 14),
         option(
@@ -62,7 +69,7 @@ class ShareAndLinkScreen extends StatelessWidget {
                       Icon(Icons.shield_outlined, size: 20),
                       SizedBox(width: 8),
                       Expanded(
-                          child: Text(
+                          child: ProfileFlowText(
                               'Người thân chỉ có quyền xem thông tin được chia sẻ sau khi bạn xác nhận.')),
                     ]))),
       ])),

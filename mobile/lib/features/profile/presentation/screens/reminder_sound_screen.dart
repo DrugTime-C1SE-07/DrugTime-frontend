@@ -5,7 +5,6 @@ import '../../../../core/notification/notification_preferences.dart';
 import '../../../../core/notification/reminder_sound.dart';
 import '../../../../core/notification/reminder_sound_controller.dart';
 import '../../../../shared/widgets/profile_flow_widgets.dart';
-import '../../../medication/presentation/widgets/medication_form_fields.dart';
 
 class ReminderSoundScreen extends StatefulWidget {
   const ReminderSoundScreen({super.key, this.draftVibrationEnabled});
@@ -44,6 +43,7 @@ class _ReminderSoundScreenState extends State<ReminderSoundScreen> {
     return Scaffold(
       backgroundColor: profileFlowCanvas,
       appBar: ProfileFlowHeader('Âm thanh nhắc nhở',
+          simpleMode: profileFlowSimpleMode(context),
           titleScale: MediaQuery.textScalerOf(context).scale(18) / 18),
       body: SafeArea(
           child: available
@@ -62,69 +62,78 @@ class _SoundSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final silentNoVibrate =
         c.selected.kind == ReminderSoundKind.silent && !vibrationEnabled;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
-      if (!c.customSupported && c.error != null) ...[
-        _errorBanner,
-        const SizedBox(height: 12),
-      ],
-      if (c.fallbackNotice) ...[
-        _Banner('Âm thanh bạn chọn không còn, đã chuyển về chuông mặc định',
-            onClose: c.dismissFallbackNotice),
-        const SizedBox(height: 12),
-      ],
-      if (silentNoVibrate) ...[
-        const CautionNote(
-          text:
-              'Đang chọn âm Im lặng và tắt rung: thông báo nhắc thuốc sẽ không kêu và không rung.',
-        ),
-        const SizedBox(height: 12),
-      ],
-      ProfileFlowCard(
-          padding: EdgeInsets.zero,
-          child: ProfileFlowRow('Âm lượng nhắc nhở',
-              icon: Icons.volume_up_outlined,
-              onTap: c.openSoundSettings,
-              trailing: const Icon(Icons.open_in_new,
-                  size: 18, color: AppColors.inkMuted))),
-      const Padding(
-          padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-          child: Text('Âm lượng theo cài đặt âm thanh thông báo của máy.',
-              style: AppTextStyles.caption)),
-      const SizedBox(height: 20),
-      ProfileFlowSection('Chọn âm thanh', children: [
-        for (final sound in ReminderSounds.all) _SoundTile(c, sound),
-      ]),
-      if (c.customSupported) ...[
-        const SizedBox(height: 20),
-        ProfileFlowSection('Âm thanh của bạn', children: [
-          for (final sound in c.customSounds)
-            _SoundTile(c, sound,
-                onDelete: () => _confirmDelete(context, sound)),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        children: [
+          if (!c.customSupported && c.error != null) ...[
+            _errorBanner,
+            const SizedBox(height: 12),
+          ],
+          if (c.fallbackNotice) ...[
+            _Banner('Âm thanh bạn chọn không còn, đã chuyển về chuông mặc định',
+                onClose: c.dismissFallbackNotice),
+            const SizedBox(height: 12),
+          ],
+          if (silentNoVibrate) ...[
+            const ProfileFlowCaution(
+              text:
+                  'Đang chọn âm Im lặng và tắt rung: thông báo nhắc thuốc sẽ không kêu và không rung.',
+            ),
+            const SizedBox(height: 12),
+          ],
+          ProfileFlowCard(
+              padding: EdgeInsets.zero,
+              child: ProfileFlowRow('Âm lượng nhắc nhở',
+                  simpleMode: profileFlowSimpleMode(context),
+                  icon: Icons.volume_up_outlined,
+                  onTap: c.openSoundSettings,
+                  trailing: const Icon(Icons.open_in_new,
+                      size: 18, color: AppColors.inkMuted))),
+          const Padding(
+              padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+              child: ProfileFlowText(
+                  'Âm lượng theo cài đặt âm thanh thông báo của máy.',
+                  style: AppTextStyles.caption)),
+          const SizedBox(height: 20),
+          ProfileFlowSection('Chọn âm thanh',
+              simpleMode: profileFlowSimpleMode(context),
+              children: [
+                for (final sound in ReminderSounds.all) _SoundTile(c, sound),
+              ]),
+          if (c.customSupported) ...[
+            const SizedBox(height: 20),
+            ProfileFlowSection('Âm thanh của bạn',
+                simpleMode: profileFlowSimpleMode(context),
                 children: [
-                  // Lỗi thêm file hiện sát nút thêm, nơi người dùng đang nhìn.
-                  if (c.error != null) ...[
-                    _errorBanner,
-                    const SizedBox(height: 12),
-                  ],
-                  ProfileFlowButton(
-                      label: '+ Thêm âm thanh từ máy',
-                      onPressed:
-                          c.canAdd && !c.busy ? c.addFromDevice : null),
-                  const SizedBox(height: 8),
-                  Text(
-                      c.canAdd
-                          ? 'MP3, M4A, AAC, OGG hoặc WAV, tối đa 10 MB, dài 1 giây–5 phút.'
-                          : 'Đã đủ ${ReminderSoundController.maxCustom} âm thanh. Xóa một âm thanh để thêm mới.',
-                      style: AppTextStyles.caption),
+                  for (final sound in c.customSounds)
+                    _SoundTile(c, sound,
+                        onDelete: () => _confirmDelete(context, sound)),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Lỗi thêm file hiện sát nút thêm, nơi người dùng đang nhìn.
+                          if (c.error != null) ...[
+                            _errorBanner,
+                            const SizedBox(height: 12),
+                          ],
+                          ProfileFlowButton(
+                              simpleMode: profileFlowSimpleMode(context),
+                              label: '+ Thêm âm thanh từ máy',
+                              onPressed:
+                                  c.canAdd && !c.busy ? c.addFromDevice : null),
+                          const SizedBox(height: 8),
+                          ProfileFlowText(
+                              c.canAdd
+                                  ? 'MP3, M4A, AAC, OGG hoặc WAV, tối đa 10 MB, dài 1 giây–5 phút.'
+                                  : 'Đã đủ ${ReminderSoundController.maxCustom} âm thanh. Xóa một âm thanh để thêm mới.',
+                              style: AppTextStyles.caption),
+                        ]),
+                  ),
                 ]),
-          ),
-        ]),
-      ],
-    ]);
+          ],
+        ]);
   }
 
   Widget get _errorBanner =>
@@ -134,15 +143,16 @@ class _SoundSettings extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Xóa âm thanh?'),
-        content: Text('"${sound.label}" sẽ bị xóa khỏi máy.'),
+        scrollable: profileFlowSimpleMode(context),
+        title: const ProfileFlowText('Xóa âm thanh?'),
+        content: ProfileFlowText('"${sound.label}" sẽ bị xóa khỏi máy.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Hủy')),
+              child: const ProfileFlowText('Hủy')),
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Xóa')),
+              child: const ProfileFlowText('Xóa')),
         ],
       ),
     );
@@ -192,16 +202,16 @@ class _SoundTile extends StatelessWidget {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text(sound.label,
+                      ProfileFlowText(sound.label,
                           style: TextStyle(
                               fontSize: 15,
                               height: 1.4,
-                              fontWeight: selected
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
+                              fontWeight:
+                                  selected ? FontWeight.w600 : FontWeight.w400,
                               color: AppColors.ink)),
                       if (sound.subtitle != null)
-                        Text(sound.subtitle!, style: AppTextStyles.caption),
+                        ProfileFlowText(sound.subtitle!,
+                            style: AppTextStyles.caption),
                     ])),
                 if (onDelete != null)
                   IconButton(
@@ -241,7 +251,8 @@ class _Banner extends StatelessWidget {
           Icon(danger ? Icons.error_outline : Icons.info_outline,
               size: 18, color: danger ? AppColors.danger : AppColors.brand),
           const SizedBox(width: 8),
-          Expanded(child: Text(message, style: AppTextStyles.caption)),
+          Expanded(
+              child: ProfileFlowText(message, style: AppTextStyles.caption)),
           IconButton(
               tooltip: 'Đóng',
               onPressed: onClose,
@@ -255,17 +266,21 @@ class _UnavailableSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
-        const ProfileUnavailable(
+        ProfileUnavailable(
+            simpleMode: profileFlowSimpleMode(context),
             message: 'Chọn và nghe thử âm thanh chưa khả dụng.'),
         const SizedBox(height: 20),
-        ProfileFlowSection('Chọn âm thanh', children: [
-          for (final sound in ReminderSounds.all)
-            ProfileFlowRow(sound.label,
-                icon: Icons.play_circle_outline,
-                subtitle: sound.subtitle,
-                unavailable: true,
-                trailing: const Icon(Icons.radio_button_unchecked,
-                    size: 20, color: AppColors.inkDisabled)),
-        ]),
+        ProfileFlowSection('Chọn âm thanh',
+            simpleMode: profileFlowSimpleMode(context),
+            children: [
+              for (final sound in ReminderSounds.all)
+                ProfileFlowRow(sound.label,
+                    simpleMode: profileFlowSimpleMode(context),
+                    icon: Icons.play_circle_outline,
+                    subtitle: sound.subtitle,
+                    unavailable: true,
+                    trailing: const Icon(Icons.radio_button_unchecked,
+                        size: 20, color: AppColors.inkDisabled)),
+            ]),
       ]);
 }

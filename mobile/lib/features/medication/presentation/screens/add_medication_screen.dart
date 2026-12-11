@@ -5,6 +5,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/simple_mode_theme.dart';
+import '../../../simple_mode/presentation/state/simple_mode_controller.dart';
+import '../../../simple_mode/presentation/widgets/simple_mode_scaling.dart';
 import '../../../../core/storage/local_db/client_uuid.dart';
 import '../../../../shared/widgets/selectable_pill.dart';
 import '../../../../shared/widgets/two_column_grid.dart';
@@ -65,6 +68,9 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
   bool _dirty = false;
   bool _showDrugError = false;
   bool _saving = false;
+  bool get _simpleOcr =>
+      widget.scannedDrug != null &&
+      SimpleModeScope.maybeOf(context)?.enabled == true;
 
   @override
   void initState() {
@@ -88,7 +94,9 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
   void _toast(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(
+          content: Text(message,
+              style: _simpleOcr ? const TextStyle(fontSize: 18) : null)));
   }
 
   Future<void> _pickDrug() async {
@@ -118,10 +126,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       helpText: 'Giờ uống lần ${index + 1}',
       cancelText: 'Huỷ',
       confirmText: 'Chọn',
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
+      builder: _timePickerContent,
     );
     if (picked == null || !mounted) return;
 
@@ -132,6 +137,56 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       return;
     }
     _update(() => _times = ([..._times]..[index] = next)..sort());
+  }
+
+  Widget _timePickerContent(BuildContext context, Widget? child) {
+    final content = MediaQuery(
+      data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+      child: child!,
+    );
+    if (!_simpleOcr) return content;
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        timePickerTheme: theme.timePickerTheme.copyWith(
+          helpTextStyle: SimpleModeTextStyles.body,
+          dialTextStyle: SimpleModeTextStyles.bodyStrong,
+          hourMinuteTextStyle: SimpleModeTextStyles.display,
+          dayPeriodTextStyle: SimpleModeTextStyles.bodyStrong,
+        ),
+        inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+          labelStyle: SimpleModeTextStyles.body,
+          helperStyle: SimpleModeTextStyles.body,
+          errorStyle: const TextStyle(fontSize: 18),
+        ),
+      ),
+      child: content,
+    );
+  }
+
+  Future<void> _addScanTime() async {
+    final selected = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 12, minute: 0),
+      builder: _simpleOcr ? _timePickerContent : null,
+    );
+    if (!mounted || selected == null) return;
+    final time = DoseTime(selected.hour, selected.minute);
+    if (_times.contains(time)) {
+      _toast('Giờ uống đã tồn tại.');
+      return;
+    }
+    _update(() {
+      _times = [..._times, time]..sort();
+      _frequency = DoseFrequency.forTimeCount(_times.length);
+    });
+  }
+
+  void _removeScanTime(int index) {
+    _update(() {
+      _times = [..._times]..removeAt(index);
+      _frequency = DoseFrequency.forTimeCount(_times.length);
+    });
   }
 
   void _nextStep() {
@@ -208,8 +263,9 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
         if (checkResult.hasInteractions) {
           if (!mounted) return;
           setState(() => _saving = false);
-          final proceed =
-              await showInteractionWarningDialog(context, checkResult);
+          final proceed = await showInteractionWarningDialog(
+              context, checkResult,
+              fullScreen: _simpleOcr);
           if (proceed != true) {
             return;
           }
@@ -219,8 +275,8 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
             checkResult.insufficientDataMedications.isNotEmpty) {
           if (!mounted) return;
           setState(() => _saving = false);
-          final proceed =
-              await showInsufficientDataDialog(context, checkResult);
+          final proceed = await showInsufficientDataDialog(context, checkResult,
+              fullScreen: _simpleOcr);
           if (proceed != true) {
             return;
           }
@@ -260,7 +316,8 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
         if (foodResult.hasWarnings) {
           if (!mounted) return;
           setState(() => _saving = false);
-          final proceed = await showFoodWarningDialog(context, foodResult);
+          final proceed = await showFoodWarningDialog(context, foodResult,
+              fullScreen: _simpleOcr);
           if (proceed != true) {
             return;
           }
@@ -269,8 +326,9 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
             !drugCheckReportedInsufficient) {
           if (!mounted) return;
           setState(() => _saving = false);
-          final proceed =
-              await showFoodInsufficientDataDialog(context, foodResult);
+          final proceed = await showFoodInsufficientDataDialog(
+              context, foodResult,
+              fullScreen: _simpleOcr);
           if (proceed != true) {
             return;
           }
@@ -587,6 +645,33 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
 
   /// S07-M3, dùng chung cho luồng quét và luồng tìm tay.
   Widget _buildConfirmScaffold(DrugCatalogItem drug, bool inUse) {
+    final simple = _simpleOcr;
+    final stack = simple &&
+        (MediaQuery.sizeOf(context).width < 360 ||
+            MediaQuery.textScalerOf(context).scale(18) > 23);
+    final edit = OutlinedButton(
+      key: const Key('confirm-edit'),
+      style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(AppSizes.primaryButton)),
+      onPressed: _saving ? null : () => setState(() => _currentStep = 1),
+      child:
+          Text('Sửa', style: simple ? SimpleModeTextStyles.bodyStrong : null),
+    );
+    final add = FilledButton.icon(
+      key: const Key('confirm-add'),
+      style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(AppSizes.primaryButton)),
+      onPressed: _saving ? null : _save,
+      icon: _saving
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2.5, color: AppColors.onBrand))
+          : const Icon(LucideIcons.check),
+      label: Text(_saving ? 'Đang thêm…' : 'Thêm thuốc',
+          textAlign: TextAlign.center,
+          style: simple ? SimpleModeTextStyles.buttonLabel : null),
+    );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -594,8 +679,9 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       },
       child: Scaffold(
         backgroundColor: AddFlowColors.background,
-        appBar: addFlowAppBar(context, 'Xác nhận'),
+        appBar: addFlowAppBar(context, 'Xác nhận', simpleMode: simple),
         body: MedicationConfirmView(
+          simpleMode: simple,
           drug: drug,
           dose: _dose,
           frequency: _frequency,
@@ -608,34 +694,16 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
           onInfo: _showInfo,
           onChangeAppearance: _changeAppearance,
         ),
-        bottomNavigationBar: AddFlowBottomBar(children: [
-          Expanded(
-            child: OutlinedButton(
-              key: const Key('confirm-edit'),
-              style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(AppSizes.primaryButton)),
-              onPressed: _saving ? null : () => setState(() => _currentStep = 1),
-              child: const Text('Sửa'),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 2,
-            child: FilledButton.icon(
-              key: const Key('confirm-add'),
-              style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(AppSizes.primaryButton)),
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: AppColors.onBrand))
-                  : const Icon(LucideIcons.check),
-              label: Text(_saving ? 'Đang thêm…' : 'Thêm thuốc'),
-            ),
-          ),
-        ]),
+        bottomNavigationBar: AddFlowBottomBar(
+          stacked: stack,
+          children: stack
+              ? [edit, const SizedBox(height: 8), add]
+              : [
+                  Expanded(child: edit),
+                  const SizedBox(width: 12),
+                  Expanded(flex: 2, child: add),
+                ],
+        ),
       ),
     );
   }
@@ -653,6 +721,173 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     );
   }
 
+  Widget _simpleScanScheduleBody(DrugCatalogItem drug, bool inUse) {
+    final unit = drug.unit.trim().isEmpty ? 'viên' : drug.unit;
+    final largeText = SimpleModeScaling.isLargeTextScale(context);
+    return ListView(
+      key: const Key('simple-ocr-schedule'),
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'Bước 2/3 · Lịch uống',
+          style: SimpleModeTextStyles.bodyStrong
+              .copyWith(color: SimpleModeColors.brand),
+        ),
+        const SizedBox(height: 12),
+        AddFlowDrugCard(
+          simpleMode: true,
+          name: drug.name,
+          subtitle: strengthAndForm(drug.strength, drug.dosageForm),
+          dosageForm: drug.dosageForm,
+          onInfo: _showInfo,
+        ),
+        if (inUse)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'Thuốc này đã có trong danh sách đang dùng. Hãy kiểm tra để tránh trùng liều.',
+              style: SimpleModeTextStyles.body,
+            ),
+          ),
+        const SizedBox(height: 16),
+        const Text('Mỗi lần uống', style: SimpleModeTextStyles.bodyStrong),
+        const SizedBox(height: 8),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: SimpleModeColors.surface,
+            borderRadius: BorderRadius.circular(36),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                _simpleDoseButton(
+                    Icons.remove,
+                    'Giảm liều',
+                    _dose - 1 >= (_dose < 1 ? _dose : 1)
+                        ? () => _update(() => _dose -= 1)
+                        : null),
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text('${formatQuantity(_dose)} $unit',
+                        style: SimpleModeTextStyles.title,
+                        textAlign: TextAlign.center),
+                  ),
+                ),
+                _simpleDoseButton(Icons.add, 'Tăng liều',
+                    _dose + 1 <= 10 ? () => _update(() => _dose += 1) : null),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('Giờ uống', style: SimpleModeTextStyles.bodyStrong),
+        const SizedBox(height: 8),
+        LayoutBuilder(builder: (context, bounds) {
+          final width = largeText ? bounds.maxWidth : (bounds.maxWidth - 8) / 2;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (index, time) in _times.indexed)
+                SizedBox(
+                  width: width,
+                  child: InputChip(
+                    backgroundColor: SimpleModeColors.surface,
+                    shape: const StadiumBorder(),
+                    side: BorderSide.none,
+                    label: Text(time.format(),
+                        style: SimpleModeTextStyles.heading),
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    onPressed: () => _editTime(index),
+                    onDeleted: _times.length <= 1
+                        ? null
+                        : () => _removeScanTime(index),
+                  ),
+                ),
+            ],
+          );
+        }),
+        if (_times.length < 6) ...[
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _addScanTime,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              backgroundColor: AddFlowColors.chip,
+              foregroundColor: SimpleModeColors.brand,
+              shape: const StadiumBorder(),
+            ),
+            icon: const Icon(LucideIcons.plus),
+            label: Text('Thêm giờ',
+                style: SimpleModeTextStyles.bodyStrong
+                    .copyWith(color: SimpleModeColors.brand)),
+          ),
+        ],
+        const SizedBox(height: 16),
+        const Text('Uống khi nào', style: SimpleModeTextStyles.bodyStrong),
+        const SizedBox(height: 8),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: SimpleModeColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: LayoutBuilder(builder: (context, bounds) {
+              final width = largeText ? bounds.maxWidth : bounds.maxWidth / 3;
+              return Wrap(
+                children: [
+                  for (final timing in IntakeTiming.values)
+                    SizedBox(
+                      width: width,
+                      child: Semantics(
+                        selected: timing == _timing,
+                        child: TextButton(
+                          onPressed: () => _update(() => _timing = timing),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 8),
+                            backgroundColor: timing == _timing
+                                ? SimpleModeColors.surface
+                                : null,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Text(
+                            timing == IntakeTiming.anytime
+                                ? 'Bất kỳ'
+                                : timing.label,
+                            style: SimpleModeTextStyles.bodyStrong,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _simpleDoseButton(
+          IconData icon, String tooltip, VoidCallback? onPressed) =>
+      IconButton.filledTonal(
+        tooltip: tooltip,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(52, 52),
+          backgroundColor: AddFlowColors.chip,
+          foregroundColor: SimpleModeColors.brand,
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon),
+      );
+
   Widget _buildScanSchedule(DrugCatalogItem drug, bool inUse) {
     return PopScope(
       canPop: !_dirty || _saving,
@@ -662,8 +897,12 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF4F6F5),
         appBar: AppBar(
-            title: const Text('Lịch uống'),
-            centerTitle: true,
+            title: Text('Lịch uống',
+                style: _simpleOcr ? SimpleModeTextStyles.title : null),
+            toolbarHeight: _simpleOcr
+                ? SimpleModeScaling.scaledTapTarget(context, base: 64)
+                : null,
+            centerTitle: !_simpleOcr,
             leading: Padding(
                 padding: const EdgeInsets.all(6),
                 child: IconButton.filled(
@@ -674,225 +913,231 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(LucideIcons.chevronLeft))),
             backgroundColor: const Color(0xFFF4F6F5)),
-        body: ListView(padding: const EdgeInsets.all(20), children: [
-          const Text('Bước 2/3 · Lịch uống',
-              style: TextStyle(
-                  color: AppColors.brand, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          Row(
-              children: List.generate(
-                  3,
-                  (index) => Expanded(
-                      child: Container(
-                          height: 5,
-                          margin: EdgeInsets.only(right: index == 2 ? 0 : 6),
-                          decoration: BoxDecoration(
-                              color: index < 2
-                                  ? AppColors.brand
-                                  : const Color(0xFFE1E5E3),
-                              borderRadius: BorderRadius.circular(4)))))),
-          const SizedBox(height: 20),
-          // Hàm lượng nằm ở dòng phụ của thẻ thay cho chip "500mg" đứng riêng; nút (i) mở
-          // S07-M2i (nhận xét 4).
-          AddFlowDrugCard(
-              name: drug.name,
-              subtitle: strengthAndForm(drug.strength, drug.dosageForm),
-              dosageForm: drug.dosageForm,
-              onInfo: _showInfo,
-              actionLabel: 'Đổi',
-              onAction: _pickDrug),
-          if (inUse)
-            const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                    'Thuốc này đã có trong danh sách đang dùng. Hãy kiểm tra để tránh trùng liều.')),
-          const SizedBox(height: 16),
-          Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                  color: Colors.white, borderRadius: BorderRadius.circular(16)),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
+        body: _simpleOcr
+            ? _simpleScanScheduleBody(drug, inUse)
+            : ListView(padding: const EdgeInsets.all(20), children: [
+                const Text('Bước 2/3 · Lịch uống',
+                    style: TextStyle(
+                        color: AppColors.brand, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                Row(
+                    children: List.generate(
+                        3,
+                        (index) => Expanded(
+                            child: Container(
+                                height: 5,
+                                margin:
+                                    EdgeInsets.only(right: index == 2 ? 0 : 6),
+                                decoration: BoxDecoration(
+                                    color: index < 2
+                                        ? AppColors.brand
+                                        : const Color(0xFFE1E5E3),
+                                    borderRadius: BorderRadius.circular(4)))))),
+                const SizedBox(height: 20),
+                // Hàm lượng nằm ở dòng phụ của thẻ thay cho chip "500mg" đứng riêng; nút (i) mở
+                // S07-M2i (nhận xét 4).
+                AddFlowDrugCard(
+                    name: drug.name,
+                    subtitle: strengthAndForm(drug.strength, drug.dosageForm),
+                    dosageForm: drug.dosageForm,
+                    onInfo: _showInfo,
+                    actionLabel: 'Đổi',
+                    onAction: _pickDrug),
+                if (inUse)
+                  const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                          'Thuốc này đã có trong danh sách đang dùng. Hãy kiểm tra để tránh trùng liều.')),
+                const SizedBox(height: 16),
+                Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16)),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Flexible(
-                              child: Text('Mỗi lần uống',
-                                  style: AppTextStyles.bodyStrong)),
-                          const SizedBox(width: 8),
-                          Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(
-                                  color: const Color(0xFFF2F2F0),
-                                  borderRadius: BorderRadius.circular(40)),
-                              child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                        tooltip: 'Giảm liều',
-                                        onPressed: _dose - 1 >=
-                                                (_dose < 1 ? _dose : 1)
-                                            ? () => _update(() => _dose -= 1)
-                                            : null,
-                                        style: IconButton.styleFrom(
-                                            backgroundColor: Colors.white,
-                                            foregroundColor: AppColors.brand,
-                                            disabledBackgroundColor:
-                                                Colors.white),
-                                        icon: const Icon(Icons.remove)),
-                                    Padding(
+                          Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                const Flexible(
+                                    child: Text('Mỗi lần uống',
+                                        style: AppTextStyles.bodyStrong)),
+                                const SizedBox(width: 8),
+                                Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(
+                                        color: const Color(0xFFF2F2F0),
+                                        borderRadius:
+                                            BorderRadius.circular(40)),
+                                    child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                              tooltip: 'Giảm liều',
+                                              onPressed: _dose - 1 >=
+                                                      (_dose < 1 ? _dose : 1)
+                                                  ? () =>
+                                                      _update(() => _dose -= 1)
+                                                  : null,
+                                              style: IconButton.styleFrom(
+                                                  backgroundColor: Colors.white,
+                                                  foregroundColor:
+                                                      AppColors.brand,
+                                                  disabledBackgroundColor:
+                                                      Colors.white),
+                                              icon: const Icon(Icons.remove)),
+                                          Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 12),
+                                              child: Semantics(
+                                                  liveRegion: true,
+                                                  child: Text(
+                                                      '${formatQuantity(_dose)} ${drug.unit}',
+                                                      style: AppTextStyles
+                                                          .bodyStrong))),
+                                          IconButton(
+                                              tooltip: 'Tăng liều',
+                                              onPressed: _dose + 1 <= 10
+                                                  ? () =>
+                                                      _update(() => _dose += 1)
+                                                  : null,
+                                              style: IconButton.styleFrom(
+                                                  backgroundColor:
+                                                      AppColors.brand,
+                                                  foregroundColor:
+                                                      Colors.white),
+                                              icon: const Icon(Icons.add)),
+                                        ])),
+                              ]),
+                          const Divider(height: 32),
+                          const Text('Giờ uống',
+                              style: TextStyle(
+                                  color: Color(0xFF6B737D),
+                                  fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 8),
+                          Wrap(spacing: 8, runSpacing: 8, children: [
+                            for (final (i, t) in _times.indexed)
+                              SizedBox(
+                                  height: 48,
+                                  child: InputChip(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4, vertical: 8),
+                                      backgroundColor: const Color(0xFFE5F3F0),
+                                      side: BorderSide.none,
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8)),
+                                      labelStyle: const TextStyle(
+                                          color: AppColors.brand,
+                                          fontWeight: FontWeight.bold),
+                                      deleteIconColor: AppColors.brand,
+                                      label: Text(t.format()),
+                                      onPressed: () => _editTime(i),
+                                      onDeleted: _times.length <= 1
+                                          ? null
+                                          : () => _removeScanTime(i))),
+                            if (_times.length < 6)
+                              SizedBox(
+                                  height: 48,
+                                  child: ActionChip(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4, vertical: 8),
+                                      backgroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8)),
+                                      label: const Text('+ Thêm giờ'),
+                                      onPressed: _addScanTime)),
+                          ]),
+                          const SizedBox(height: 20),
+                          const Text('Uống khi nào',
+                              style: TextStyle(
+                                  color: Color(0xFF6B737D),
+                                  fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 8),
+                          Row(children: [
+                            for (final (index, timing)
+                                in IntakeTiming.values.indexed) ...[
+                              if (index > 0) const SizedBox(width: 8),
+                              Expanded(
+                                  child: SizedBox(
+                                      height: 48,
+                                      child: ChoiceChip(
+                                        visualDensity: VisualDensity.compact,
+                                        showCheckmark: false,
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 12),
-                                        child: Semantics(
-                                            liveRegion: true,
-                                            child: Text(
-                                                '${formatQuantity(_dose)} ${drug.unit}',
-                                                style:
-                                                    AppTextStyles.bodyStrong))),
-                                    IconButton(
-                                        tooltip: 'Tăng liều',
-                                        onPressed: _dose + 1 <= 10
-                                            ? () => _update(() => _dose += 1)
-                                            : null,
-                                        style: IconButton.styleFrom(
-                                            backgroundColor: AppColors.brand,
-                                            foregroundColor: Colors.white),
-                                        icon: const Icon(Icons.add)),
-                                  ])),
-                        ]),
-                    const Divider(height: 32),
-                    const Text('Giờ uống',
-                        style: TextStyle(
-                            color: Color(0xFF6B737D),
-                            fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (final (i, t) in _times.indexed)
-                        SizedBox(
-                            height: 48,
-                            child: InputChip(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 4, vertical: 8),
-                                backgroundColor: const Color(0xFFE5F3F0),
-                                side: BorderSide.none,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8)),
-                                labelStyle: const TextStyle(
-                                    color: AppColors.brand,
-                                    fontWeight: FontWeight.bold),
-                                deleteIconColor: AppColors.brand,
-                                label: Text(t.format()),
-                                onPressed: () => _editTime(i),
-                                onDeleted: _times.length <= 1
-                                    ? null
-                                    : () => _update(() {
-                                          _times = [..._times]..removeAt(i);
-                                          _frequency =
-                                              DoseFrequency.forTimeCount(
-                                                  _times.length);
-                                        }))),
-                      if (_times.length < 6)
-                        SizedBox(
-                            height: 48,
-                            child: ActionChip(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 4, vertical: 8),
-                                backgroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8)),
-                                label: const Text('+ Thêm giờ'),
-                                onPressed: () async {
-                                  final selected = await showTimePicker(
-                                      context: context,
-                                      initialTime:
-                                          const TimeOfDay(hour: 12, minute: 0));
-                                  if (!mounted || selected == null) return;
-                                  final t =
-                                      DoseTime(selected.hour, selected.minute);
-                                  if (_times.contains(t)) {
-                                    _toast('Giờ uống đã tồn tại.');
-                                    return;
-                                  }
-                                  _update(() {
-                                    _times = [..._times, t]..sort();
-                                    _frequency = DoseFrequency.forTimeCount(
-                                        _times.length);
-                                  });
-                                })),
-                    ]),
-                    const SizedBox(height: 20),
-                    const Text('Uống khi nào',
-                        style: TextStyle(
-                            color: Color(0xFF6B737D),
-                            fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 8),
-                    Row(children: [
-                      for (final (index, timing)
-                          in IntakeTiming.values.indexed) ...[
-                        if (index > 0) const SizedBox(width: 8),
-                        Expanded(
-                            child: SizedBox(
-                                height: 48,
-                                child: ChoiceChip(
-                                  visualDensity: VisualDensity.compact,
-                                  showCheckmark: false,
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 2),
-                                  labelPadding: const EdgeInsets.symmetric(
-                                      horizontal: 4, vertical: 2),
-                                  label: Center(
-                                      heightFactor: 1,
-                                      child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                if (_timing == timing) ...[
-                                                  const Icon(Icons.check,
-                                                      color: Colors.white,
-                                                      size: 17),
-                                                  const SizedBox(width: 5)
-                                                ],
-                                                Text(timing ==
-                                                        IntakeTiming.anytime
-                                                    ? 'Bất kỳ'
-                                                    : timing.label),
-                                              ]))),
-                                  selected: _timing == timing,
-                                  selectedColor: AppColors.brand,
-                                  backgroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      side: const BorderSide(
-                                          color: Color(0xFFE1E5E3))),
-                                  labelStyle: TextStyle(
-                                      color: _timing == timing
-                                          ? Colors.white
-                                          : Colors.black87),
-                                  checkmarkColor: Colors.white,
-                                  onSelected: (_) =>
-                                      _update(() => _timing = timing),
-                                ))),
-                      ],
-                    ]),
-                  ])),
-        ]),
+                                            vertical: 2),
+                                        labelPadding:
+                                            const EdgeInsets.symmetric(
+                                                horizontal: 4, vertical: 2),
+                                        label: Center(
+                                            heightFactor: 1,
+                                            child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      if (_timing ==
+                                                          timing) ...[
+                                                        const Icon(Icons.check,
+                                                            color: Colors.white,
+                                                            size: 17),
+                                                        const SizedBox(width: 5)
+                                                      ],
+                                                      Text(timing ==
+                                                              IntakeTiming
+                                                                  .anytime
+                                                          ? 'Bất kỳ'
+                                                          : timing.label),
+                                                    ]))),
+                                        selected: _timing == timing,
+                                        selectedColor: AppColors.brand,
+                                        backgroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            side: const BorderSide(
+                                                color: Color(0xFFE1E5E3))),
+                                        labelStyle: TextStyle(
+                                            color: _timing == timing
+                                                ? Colors.white
+                                                : Colors.black87),
+                                        checkmarkColor: Colors.white,
+                                        onSelected: (_) =>
+                                            _update(() => _timing = timing),
+                                      ))),
+                            ],
+                          ]),
+                        ])),
+              ]),
         bottomNavigationBar: ColoredBox(
             color: Colors.white,
             child: SafeArea(
                 child: Padding(
                     padding: const EdgeInsets.all(20),
-                    child: FilledButton.icon(
-                        key: const Key('schedule-continue'),
-                        onPressed: () => setState(() => _currentStep = 2),
-                        style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52)),
-                        icon: const Icon(LucideIcons.arrowRight),
-                        label: const Text('Tiếp tục'))))),
+                    child: _simpleOcr
+                        ? FilledButton(
+                            key: const Key('schedule-continue'),
+                            onPressed: () => setState(() => _currentStep = 2),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(56),
+                              shape: const StadiumBorder(),
+                            ),
+                            child: const Text('Tiếp tục',
+                                style: SimpleModeTextStyles.buttonLabel))
+                        : FilledButton.icon(
+                            key: const Key('schedule-continue'),
+                            onPressed: () => setState(() => _currentStep = 2),
+                            style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(52)),
+                            icon: const Icon(LucideIcons.arrowRight),
+                            label: const Text('Tiếp tục'))))),
       ),
     );
   }
