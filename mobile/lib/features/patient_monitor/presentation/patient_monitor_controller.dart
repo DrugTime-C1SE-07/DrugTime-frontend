@@ -32,6 +32,9 @@ class PatientMonitorController extends ChangeNotifier {
       _hubRevision = 0,
       _rangeRevision = 0;
   String? _session, patientId;
+
+  /// Người mà màn chi tiết đang xem: giữ qua lúc ra nền / mất mạng để đọc lại (không giữ dữ liệu).
+  String? _watchId;
   bool ready = false, loadingHub = false, loading = false, denied = false;
   bool _hubActive = false, _disposed = false;
   String? hubError, error, rangeError, interactionError;
@@ -55,6 +58,7 @@ class PatientMonitorController extends ChangeNotifier {
   void setSession(String? session, {required bool available}) {
     if (_disposed) return;
     if (_session == session && ready == available) return;
+    if (_session != session) _watchId = null;
     _session = session;
     ready = available;
     _sessionRevision++;
@@ -78,9 +82,30 @@ class PatientMonitorController extends ChangeNotifier {
     loadingHub = false;
     hubError =
         available ? null : 'Cần kết nối và phiên đăng nhập để xem thông tin.';
+    final watched = available ? _watchId : null;
+    if (watched != null) {
+      patientId = watched;
+      reminders.select(watched);
+      loading = true;
+    }
     notifyListeners();
-    if (available && _hubActive) unawaited(loadHub());
+    if (watched != null) {
+      unawaited(_restore(watched));
+    } else if (available && _hubActive) {
+      unawaited(loadHub());
+    }
   }
+
+  /// Đọc lại danh sách trước (người đã bị gỡ sẽ bị [revoke]) rồi mới đọc dữ liệu.
+  Future<void> _restore(String id) async {
+    final session = _sessionRevision, selection = ++_selectionRevision;
+    await loadHub();
+    if (_current(session, selection, id)) await refresh();
+  }
+
+  /// Màn chi tiết đã đóng: lần quay lại app sau không đọc dữ liệu người này nữa.
+  /// Không báo listener để màn đang đóng không nháy sang "Không còn xem được".
+  void stopWatching() => _watchId = null;
 
   void setHubActive(bool active) {
     _hubActive = active;
@@ -154,6 +179,7 @@ class PatientMonitorController extends ChangeNotifier {
   Future<void> select(String id) async {
     if (!ready || !linked.hasPatient(id) || _disposed) return;
     patientId = id;
+    _watchId = id;
     denied = false;
     reminders.select(id);
     await refresh();
@@ -382,6 +408,7 @@ class PatientMonitorController extends ChangeNotifier {
       interactions = null;
       food = null;
       denied = true;
+      _watchId = null;
       loading = false;
       reminders.select(null);
     }
@@ -393,6 +420,7 @@ class PatientMonitorController extends ChangeNotifier {
     _selectionRevision++;
     _rangeRevision++;
     patientId = null;
+    _watchId = null;
     snapshot = null;
     range = null;
     interactions = null;

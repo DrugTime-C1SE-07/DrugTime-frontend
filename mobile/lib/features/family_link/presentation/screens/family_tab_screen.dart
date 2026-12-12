@@ -281,6 +281,7 @@ class _FamilyTabScreenState extends State<FamilyTabScreen> {
     Navigator.of(context)
         .pushNamed(AppRoutes.patientMonitor, arguments: id)
         .then((_) {
+      monitor.stopWatching();
       if (mounted) monitor.setHubActive(widget.active && _tab == 0);
     });
   }

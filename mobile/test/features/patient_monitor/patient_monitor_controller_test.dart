@@ -274,6 +274,27 @@ void main() {
     }
   });
 
+  test('quay lại khả dụng chỉ đọc lại người màn chi tiết còn đang xem (AC6)',
+      () async {
+    for (final forget in <void Function(PatientMonitorController)>[
+      (c) => c.setSession('Minh', available: false),
+      (c) => c.setSession(null, available: false),
+      (c) => c.leave(),
+      (c) => c.stopWatching(),
+    ]) {
+      final controller =
+          PatientMonitorController(MonitorRepo(), clock: () => now);
+      controller.setSession('Nam', available: true);
+      await controller.loadHub();
+      await controller.select('mother');
+      forget(controller);
+      controller.setSession('Nam', available: false);
+      controller.setSession('Nam', available: true);
+      expect(controller.patientId, isNull);
+      controller.dispose();
+    }
+  });
+
   test(
       '503 list error preserves existing directory and is not an empty success',
       () async {
@@ -361,7 +382,8 @@ void main() {
     test('TC-FE-05a: 403 từ drug-drug interaction gọi revoke ngay lập tức',
         () async {
       final repo = MonitorRepo()
-        ..interactionError = const ApiException('khong_co_quyen', statusCode: 403);
+        ..interactionError =
+            const ApiException('khong_co_quyen', statusCode: 403);
       final c = PatientMonitorController(repo, clock: () => now);
       c.setSession('Nam', available: true);
       await c.loadHub();
@@ -392,9 +414,11 @@ void main() {
       c.dispose();
     });
 
-    test('TC-FE-06a: lỗi 500 gán interactionError và giữ nguyên phiên', () async {
+    test('TC-FE-06a: lỗi 500 gán interactionError và giữ nguyên phiên',
+        () async {
       final repo = MonitorRepo()
-        ..interactionError = const ApiException('server_error', statusCode: 500);
+        ..interactionError =
+            const ApiException('server_error', statusCode: 500);
       final c = PatientMonitorController(repo, clock: () => now);
       c.setSession('Nam', available: true);
       await c.loadHub();
