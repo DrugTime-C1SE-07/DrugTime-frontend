@@ -133,4 +133,41 @@ void main() {
       }
     });
   });
+
+  group('early confirmation (3.23, AC7)', () {
+    Map<String, dynamic> earlyConfirmed() {
+      final j = copyFixture(historyFixture(statuses: const ['da_uong']));
+      j['from'] = '2026-10-19';
+      j['to'] = '2026-10-19';
+      j['as_of'] = '2026-10-19T07:30:00+07:00';
+      j['groups'][0]['doses'][0]
+        ..['scheduled_at'] = '2026-10-19T08:00:00+07:00'
+        ..['taken_at'] = '2026-10-19T07:30:00+07:00'
+        ..['status'] = 'da_uong'
+        ..['status_source'] = 'recorded';
+      return j;
+    }
+
+    test('parses early-confirmed dose with scheduled_at after as_of', () {
+      final result = AdherenceHistoryApiMapper.parse(earlyConfirmed());
+      expect(result.dates.single.doses.single.status, HistoryDoseStatus.taken);
+      expect(result.summary.taken, 1);
+      expect(result.summary.rate, 100);
+    });
+
+    test('rejects future unconfirmed, missed or unverified dose after as_of', () {
+      for (final status in const ['cho_xac_nhan', 'bo_lo', 'chua_xac_minh']) {
+        final j = copyFixture(historyFixture(statuses: [status]));
+        j['from'] = '2026-10-19';
+        j['to'] = '2026-10-19';
+        j['as_of'] = '2026-10-19T07:30:00+07:00';
+        j['groups'][0]['doses'][0]
+          ..['scheduled_at'] = '2026-10-19T08:00:00+07:00'
+          ..['taken_at'] = null
+          ..['status'] = status
+          ..['status_source'] = status == 'bo_lo' ? 'recorded' : 'inferred';
+        expect(() => AdherenceHistoryApiMapper.parse(j), throwsFormatException);
+      }
+    });
+  });
 }
