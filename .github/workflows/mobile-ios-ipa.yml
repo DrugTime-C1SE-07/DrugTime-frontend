@@ -1,0 +1,113 @@
+name: Mobile iOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Backend API base URL (leave blank to use repository variable DRUGTIME_API_BASE_URL)'
+        required: false
+        type: string
+        default: ''
+      invite_link_host:
+        description: 'Family invite link host (optional; leave blank to use variable DRUGTIME_INVITE_LINK_HOST or app default)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-unsigned-ipa:
+    name: Build unsigned iOS IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      # Keep all iOS plugins on CocoaPods so Firebase and Google ML Kit resolve shared pods cleanly.
+      FLUTTER_SWIFT_PACKAGE_MANAGER: 'false'
+      COCOAPODS_DISABLE_STATS: 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve and validate build config
+        id: config
+        env:
+          INPUT_API_BASE_URL: ${{ inputs.api_base_url }}
+          VAR_API_BASE_URL: ${{ vars.DRUGTIME_API_BASE_URL }}
+          INPUT_INVITE_LINK_HOST: ${{ inputs.invite_link_host }}
+          VAR_INVITE_LINK_HOST: ${{ vars.DRUGTIME_INVITE_LINK_HOST }}
+        run: bash .github/scripts/resolve-ios-build-config.sh
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: 'stable'
+          cache: true
+
+      - name: Fetch Flutter dependencies and iOS engine artifacts
+        working-directory: mobile
+        run: |
+          flutter precache --ios
+          flutter pub get
+
+      - name: Install CocoaPods dependencies
+        working-directory: mobile/ios
+        run: pod install --repo-update
+
+      - name: Build unsigned iOS app (Release)
+        working-directory: mobile
+        env:
+          API_BASE_URL: ${{ steps.config.outputs.api_base_url }}
+          INVITE_LINK_HOST: ${{ steps.config.outputs.invite_link_host }}
+        run: |
+          ARGS=(
+            build ios --release --no-codesign
+            "--dart-define=DRUGTIME_API_BASE_URL=${API_BASE_URL}"
+          )
+          if [ -n "${INVITE_LINK_HOST}" ]; then
+            ARGS+=("--dart-define=DRUGTIME_INVITE_LINK_HOST=${INVITE_LINK_HOST}")
+          fi
+          flutter "${ARGS[@]}"
+
+      - name: Package unsigned IPA
+        id: package
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          APP_PATH="build/ios/iphoneos/Runner.app"
+          if [ ! -d "${APP_PATH}" ]; then
+            echo "::error::Expected Runner.app not found at ${APP_PATH}" >&2
+            exit 1
+          fi
+
+          IPA_DIR="build/ios/ipa"
+          IPA_NAME="DrugTime-ios-unsigned-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}.ipa"
+          rm -rf "${IPA_DIR}"
+          mkdir -p "${IPA_DIR}/Payload"
+          ditto "${APP_PATH}" "${IPA_DIR}/Payload/Runner.app"
+          (cd "${IPA_DIR}" && zip -qry "${IPA_NAME}" Payload)
+          rm -rf "${IPA_DIR}/Payload"
+
+          if [ ! -s "${IPA_DIR}/${IPA_NAME}" ]; then
+            echo "::error::Packaged IPA is missing or empty: mobile/${IPA_DIR}/${IPA_NAME}" >&2
+            exit 1
+          fi
+
+          ls -lh "${IPA_DIR}/${IPA_NAME}"
+          echo "ipa_path=mobile/${IPA_DIR}/${IPA_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "ipa_name=${IPA_NAME}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: drugtime-ios-unsigned-ipa-${{ github.run_number }}
+          path: ${{ steps.package.outputs.ipa_path }}
+          retention-days: 14
+          if-no-files-found: error

@@ -30,6 +30,8 @@
 	<string>DrugTime dùng camera để quét mã QR liên kết của người thân.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>DrugTime dùng Face ID để mở khóa ứng dụng, bảo vệ thông tin sức khỏe của bạn.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>DrugTime dùng thư viện ảnh để chọn ảnh đơn thuốc hoặc vỏ thuốc khi thêm thuốc mới.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
