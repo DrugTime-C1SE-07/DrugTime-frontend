@@ -25,51 +25,48 @@ class OtpHeader extends StatelessWidget {
         ? AuthValidator.maskPhone(targetIdentifier)
         : AuthValidator.maskEmail(targetIdentifier);
 
-    return SizedBox(
-      width: 327.0,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // heading (20px bold)
-          const Text(
-            'Nhập mã xác thực',
-            style: TextStyle(
-              fontSize: 28.0,
-              fontWeight: FontWeight.w700,
-              height: 34.0 / 28.0,
-              color: AppColors.ink,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // heading (28px bold)
+        const Text(
+          'Nhập mã xác thực',
+          style: TextStyle(
+            fontSize: 28.0,
+            fontWeight: FontWeight.w700,
+            height: 34.0 / 28.0,
+            color: AppColors.ink,
+            fontFamily: 'Inter',
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 6.0),
+
+        // subheading (17px regular with masked target)
+        Text.rich(
+          TextSpan(
+            text: isPhone ? 'Mã 6 số đã gửi tới số ' : 'Mã 6 số đã gửi tới ',
+            style: const TextStyle(
+              fontSize: 17.0,
+              fontWeight: FontWeight.w400,
+              height: 24.0 / 17.0,
+              color: AppColors.inkMuted,
               fontFamily: 'Inter',
             ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 6.0),
-
-          // subheading (13px regular with masked target)
-          Text.rich(
-            TextSpan(
-              text: isPhone ? 'Mã 6 số đã gửi tới số ' : 'Mã 6 số đã gửi tới ',
-              style: const TextStyle(
-                fontSize: 17.0,
-                fontWeight: FontWeight.w400,
-                height: 24.0 / 17.0,
-                color: AppColors.inkMuted,
-                fontFamily: 'Inter',
-              ),
-              children: [
-                TextSpan(
-                  text: maskedTarget,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ink,
-                  ),
+            children: [
+              TextSpan(
+                text: maskedTarget,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ink,
                 ),
-              ],
-            ),
-            textAlign: TextAlign.center,
+              ),
+            ],
           ),
-        ],
-      ),
+          textAlign: TextAlign.center,
+        ),
+      ],
     );
   }
 }

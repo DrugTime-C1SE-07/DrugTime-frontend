@@ -128,6 +128,52 @@ void main() {
   });
 
   testWidgets(
+      'no bottom overflow when keyboard opens on wider phones with wrapping subtitle',
+      (tester) async {
+    await tester.runAsync(() async {
+      final fonts = FontLoader('Inter');
+      for (final style in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+        fonts.addFont(rootBundle.load('assets/fonts/Inter-$style.ttf'));
+      }
+      await fonts.load();
+    });
+
+    for (final viewportSize in const [Size(412, 915), Size(600, 800)]) {
+      for (final email in const [
+        'phuc1234@gmail.com',
+        'nguyenvanphuc12345@longdomain.example.com',
+      ]) {
+        setScreen(tester, viewportSize);
+        reduceMotion(tester);
+        await tester.pumpWidget(AuthScope(
+          controller: auth,
+          child: MaterialApp(
+            home: OtpVerificationScreen.email(email: email),
+          ),
+        ));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 380);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+    }
+
+    // Màn cao không mở bàn phím: dòng "Đổi email" vẫn bám gần đáy sheet.
+    setScreen(tester, const Size(412, 915));
+    tester.view.viewInsets = FakeViewPadding.zero;
+    reduceMotion(tester);
+    await tester.pumpWidget(AuthScope(
+      controller: auth,
+      child: const MaterialApp(
+        home: OtpVerificationScreen.email(email: 'phuc1234@gmail.com'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.text('Đổi email')).dy,
+        greaterThan(915 - 80));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
       'AC14: focus → che mắt; gõ → hé mắt rồi che lại; bỏ focus → đứng chờ',
       (tester) async {
     setScreen(tester);
