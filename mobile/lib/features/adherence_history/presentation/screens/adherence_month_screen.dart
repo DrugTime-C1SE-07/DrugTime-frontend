@@ -205,7 +205,10 @@ class _SelectedDayCard extends StatelessWidget {
     final summary = group?.summary;
     final taken = (summary?.taken ?? 0) + (summary?.late ?? 0);
     final remaining = group?.doses
-            .where((dose) => dose.scheduledAt.isAfter(controller.history!.asOf))
+            .where((dose) =>
+                dose.scheduledAt.isAfter(controller.history!.asOf) &&
+                dose.status != HistoryDoseStatus.taken &&
+                dose.status != HistoryDoseStatus.late)
             .length ??
         0;
     final weekday = day.weekday == 7 ? 'Chủ nhật' : 'Thứ ${day.weekday + 1}';

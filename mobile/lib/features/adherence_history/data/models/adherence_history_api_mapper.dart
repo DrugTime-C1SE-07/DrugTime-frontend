@@ -118,9 +118,13 @@ abstract final class AdherenceHistoryApiMapper {
         return _invalid();
       }
       for (final dose in doses) {
+        final confirmed = (dose.status == HistoryDoseStatus.taken ||
+                dose.status == HistoryDoseStatus.late) &&
+            dose.statusSource == 'recorded' &&
+            dose.takenAt != null;
         if (!keys.add(
                 '${dose.scheduleId}/${dose.scheduledAt.toIso8601String()}') ||
-            dose.scheduledAt.isAfter(asOf)) {
+            (dose.scheduledAt.isAfter(asOf) && !confirmed)) {
           return _invalid();
         }
         counts[dose.status.index]++;

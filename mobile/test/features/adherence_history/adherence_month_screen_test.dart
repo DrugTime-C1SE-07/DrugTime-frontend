@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drugtime_mobile/features/adherence_history/domain/entities/adherence_history.dart';
 import 'package:drugtime_mobile/features/adherence_history/presentation/widgets/reminder_scene_header.dart';
 import 'package:drugtime_mobile/features/home/presentation/scene/living_banner.dart';
 import 'adherence_history_test_helpers.dart';
@@ -31,5 +32,52 @@ void main() {
     expect(controller.selectedDay, DateTime.utc(2026, 10, 19));
     expect(find.text('Thứ 2, 19/10/2026'), findsOneWidget);
     expect(find.text('2/4 liều đã uống'), findsOneWidget);
+  });
+
+  testWidgets('month screen does not count early-confirmed dose as remaining',
+      (tester) async {
+    final repo = FakeHistoryRepository()
+      ..statuses = ['da_uong']
+      ..transform = (history) {
+        final asOf = DateTime.utc(2026, 10, 21, 0, 30); // 07:30 +07:00
+        final scheduledAt = DateTime.utc(2026, 10, 21, 1, 0); // 08:00 +07:00
+        const summary = AdherenceSummary(
+          total: 1,
+          taken: 1,
+          late: 0,
+          missed: 0,
+          pending: 0,
+          counted: 1,
+          rate: 100,
+        );
+        final dose = HistoryDose(
+          medicationId: 7,
+          medicationName: 'Metformin 500 mg',
+          scheduleId: 1,
+          scheduledAt: scheduledAt,
+          takenAt: asOf,
+          status: HistoryDoseStatus.taken,
+          statusSource: 'recorded',
+        );
+        return AdherenceHistory(
+          patientId: history.patientId,
+          from: history.from,
+          to: history.to,
+          asOf: asOf,
+          mode: history.mode,
+          summary: summary,
+          dates: [
+            DateHistoryGroup(DateTime.utc(2026, 10, 21), summary, [dose]),
+          ],
+          medications: const [],
+        );
+      };
+
+    await pumpHistory(tester, repo);
+    await tapHistoryMonthMenu(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('1/1 liều đã uống'), findsOneWidget);
+    expect(find.textContaining('liều tới'), findsNothing);
   });
 }
