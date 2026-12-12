@@ -41,7 +41,6 @@ const sidebarGroups: SidebarGroup[] = [
     label: "Tuân thủ",
     items: [
       { label: "Nhật ký truy cập", href: "/dashboard/access-logs", icon: ShieldCheck },
-      { label: "Yêu cầu xóa dữ liệu", href: "/dashboard/deletion-requests", icon: UserRound },
     ],
   },
 ];
