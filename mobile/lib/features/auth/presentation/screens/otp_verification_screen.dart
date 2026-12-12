@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -312,49 +313,51 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     required bool isPhone,
   }) {
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: IntrinsicHeight(
-            child: Column(
-              children: [
-                // phần đầu dùng chung với màn đăng nhập, thấp hơn để vừa bàn phím
-                SizedBox(
-                  height: (constraints.maxHeight * .30).clamp(220.0, 280.0),
-                  width: double.infinity,
-                  child: Stack(children: [
-                    Positioned.fill(
-                      child: LoginHero(
-                        entrance: kAlwaysCompleteAnimation,
-                        mascot: _mascot,
-                        showBrand: false,
-                        entranceMood: MascotMood.idle,
-                      ),
-                    ),
-                    Positioned(
-                        top: 4,
-                        left: 20,
-                        child: _buildBackRow(context, isLoading)),
-                  ]),
-                ),
-                Expanded(
-                  child: ColoredBox(
-                    color: PillSkyScenePainter.skyBottom,
-                    child: _buildSheet(
-                      context: context,
-                      controller: controller,
-                      isLoading: isLoading,
-                      errorMessage: errorMessage,
-                      isPhone: isPhone,
+      builder: (context, constraints) {
+        final heroHeight = (constraints.maxHeight * .30).clamp(220.0, 280.0);
+        final minSheetHeight =
+            math.max(0.0, constraints.maxHeight - heroHeight);
+        // 26 (padding trên) + 36 (padding dưới) = 62
+        final minInnerHeight = math.max(0.0, minSheetHeight - 62.0);
+        return SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Column(
+            children: [
+              // phần đầu dùng chung với màn đăng nhập, thấp hơn để vừa bàn phím
+              SizedBox(
+                height: heroHeight,
+                width: double.infinity,
+                child: Stack(children: [
+                  Positioned.fill(
+                    child: LoginHero(
+                      entrance: kAlwaysCompleteAnimation,
+                      mascot: _mascot,
+                      showBrand: false,
+                      entranceMood: MascotMood.idle,
                     ),
                   ),
+                  Positioned(
+                      top: 4,
+                      left: 20,
+                      child: _buildBackRow(context, isLoading)),
+                ]),
+              ),
+              ColoredBox(
+                color: PillSkyScenePainter.skyBottom,
+                child: _buildSheet(
+                  context: context,
+                  controller: controller,
+                  isLoading: isLoading,
+                  errorMessage: errorMessage,
+                  isPhone: isPhone,
+                  minSheetHeight: minSheetHeight,
+                  minInnerHeight: minInnerHeight,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -364,9 +367,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     required bool isLoading,
     required String? errorMessage,
     required bool isPhone,
+    required double minSheetHeight,
+    required double minInnerHeight,
   }) {
     return Container(
       width: double.infinity,
+      constraints: BoxConstraints(minHeight: minSheetHeight),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
@@ -375,58 +381,73 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
+          constraints: BoxConstraints(
+            maxWidth: 430,
+            minHeight: minInnerHeight,
+          ),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              OtpHeader(
-                  method: widget.method,
-                  targetIdentifier: widget.targetIdentifier),
-              const SizedBox(height: 20),
-              OtpPinInput(
-                controller: _pinController,
-                focusNode: _pinFocusNode,
-                hasError: _localHasError,
-                enabled: !isLoading,
-                onChanged: (_) {
-                  _peek();
-                  if (_localHasError) {
-                    setState(() {
-                      _localHasError = false;
-                      _localErrorMessage = null;
-                    });
-                  }
-                },
-                onCompleted: (_) => _handleVerify(controller),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  OtpHeader(
+                      method: widget.method,
+                      targetIdentifier: widget.targetIdentifier),
+                  const SizedBox(height: 20),
+                  OtpPinInput(
+                    controller: _pinController,
+                    focusNode: _pinFocusNode,
+                    hasError: _localHasError,
+                    enabled: !isLoading,
+                    onChanged: (_) {
+                      _peek();
+                      if (_localHasError) {
+                        setState(() {
+                          _localHasError = false;
+                          _localErrorMessage = null;
+                        });
+                      }
+                    },
+                    onCompleted: (_) => _handleVerify(controller),
+                  ),
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 8),
+                    Text(errorMessage,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.danger)),
+                  ],
+                  const SizedBox(height: 20),
+                  if (isLoading)
+                    const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                          SizedBox(width: 8),
+                          Text('Đang xác thực…'),
+                        ])
+                  else
+                    OtpResendRow(
+                        initialCountdown: 60,
+                        onResend: () => _handleResend(controller)),
+                ],
               ),
-              if (errorMessage != null) ...[
-                const SizedBox(height: 8),
-                Text(errorMessage,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.danger)),
-              ],
-              const SizedBox(height: 20),
-              if (isLoading)
-                const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2)),
-                      SizedBox(width: 8),
-                      Text('Đang xác thực…'),
-                    ])
-              else
-                OtpResendRow(
-                    initialCountdown: 60,
-                    onResend: () => _handleResend(controller)),
               // cụm nút và dòng đổi email/số bám đáy sheet
-              const Spacer(),
-              const SizedBox(height: 20),
-              if (!isLoading && _localHasError)
-                _buildVerifyButton(context, isLoading, controller),
-              const SizedBox(height: 12),
-              _buildWrongRow(isPhone, isLoading),
+              Padding(
+                padding: const EdgeInsets.only(top: 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!isLoading && _localHasError)
+                      _buildVerifyButton(context, isLoading, controller),
+                    const SizedBox(height: 12),
+                    _buildWrongRow(isPhone, isLoading),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
