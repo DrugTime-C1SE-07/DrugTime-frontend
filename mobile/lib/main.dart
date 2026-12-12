@@ -181,6 +181,11 @@ Future<void> main() async {
         await notificationService.showReceivedReminder(id, body);
       }
     },
+    showMissedForeground: (id) async {
+      if (authController.isAuthenticated && !authController.isSigningOut) {
+        await notificationService.showMissedFamily(id, missedFamilyBody);
+      }
+    },
     showCatalogRemovedForeground: (id, body) async {
       if (authController.isAuthenticated && !authController.isSigningOut) {
         await notificationService.showCatalogRemoved(id, body);

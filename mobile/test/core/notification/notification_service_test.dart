@@ -32,6 +32,15 @@ class CatalogRemovedPlatform extends FamilyPlatform
   }
 }
 
+class MissedFamilyPlatform extends FamilyPlatform
+    implements MissedFamilyNotificationPlatform {
+  final shown = <(int, String)>[];
+  @override
+  Future<void> showMissedFamily(int id, String body) async {
+    shown.add((id, body));
+  }
+}
+
 class ReceivedReminderPlatform extends FamilyPlatform
     implements DoseReminderNotificationPlatform {
   final received = <int>[];
@@ -176,6 +185,43 @@ void main() {
     expect(service.consumeInvalidFamilyPayload(), isFalse);
     expect(service.pendingPayload, isNull);
   });
+  test('missed_dose: chuyển tới nền tảng và bấm vào mở hộp thư như family',
+      () async {
+    final platform = MissedFamilyPlatform();
+    final service = NotificationService(platform: platform);
+    await service.init();
+
+    await service.showMissedFamily(51, 'Bạn có cảnh báo mới về người thân');
+    platform.onResponseCallback!(const NotificationResponse(
+        notificationResponseType: NotificationResponseType.selectedNotification,
+        payload: 'family:51'));
+
+    expect(platform.shown, [(51, 'Bạn có cảnh báo mới về người thân')]);
+    expect(service.consumeFamilyId(), 51);
+  });
+
+  test('missed family details: full-screen, max importance, private, tag', () {
+    final android = missedFamilyNotificationDetails(51).android!;
+
+    expect(android.channelId, missedFamilyChannelId);
+    expect(android.importance, Importance.max);
+    expect(android.priority, Priority.high);
+    expect(android.fullScreenIntent, isTrue);
+    expect(android.category, AndroidNotificationCategory.alarm);
+    expect(android.visibility, NotificationVisibility.private);
+    expect(android.tag, 'family_alert_51');
+  });
+
+  test('init creates the high-importance missed family channel', () async {
+    final platform = MockNotificationPlatform();
+    final service = NotificationService(platform: platform);
+    await service.init();
+
+    final channel = platform.createdChannels
+        .singleWhere((c) => c.id == missedFamilyChannelId);
+    expect(channel.importance, Importance.max);
+  });
+
   group('NotificationService.requestNotificationsPermission (M1)', () {
     test('forwards to a platform that can request the permission', () async {
       final platform = _PermissionPlatform();
@@ -225,7 +271,7 @@ void main() {
       expect(settings.iOS?.requestSoundPermission, isFalse);
 
       // Verify Android notification channel
-      expect(mockPlatform.createdChannels.length, 1);
+      expect(mockPlatform.createdChannels.length, 2);
       final channel = mockPlatform.createdChannels.first;
       expect(channel.id, 'drugtime_reminder_channel');
       expect(channel.name, 'Nhắc uống thuốc');
@@ -237,12 +283,12 @@ void main() {
 
       await service.init();
       expect(mockPlatform.initializeCallCount, 1);
-      expect(mockPlatform.createdChannels.length, 1);
+      expect(mockPlatform.createdChannels.length, 2);
 
       // Call init again: must not duplicate calls or throw errors
       await service.init();
       expect(mockPlatform.initializeCallCount, 1);
-      expect(mockPlatform.createdChannels.length, 1);
+      expect(mockPlatform.createdChannels.length, 2);
       expect(service.isInitialized, isTrue);
     });
   });
