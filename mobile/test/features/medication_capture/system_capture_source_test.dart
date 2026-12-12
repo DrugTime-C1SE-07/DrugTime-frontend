@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:drugtime_mobile/features/medication_capture/data/system_capture_source.dart';
 import 'package:drugtime_mobile/features/medication_capture/domain/capture_models.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('status read and explicit request are distinguished; settings delegated',
       () async {
     final requests = <bool>[];
@@ -50,5 +53,43 @@ void main() {
     expect(await original.exists(), isTrue);
     source.dispose();
     await root.delete(recursive: true);
+  });
+  test('iOS delegates camera permission check/request and accepts limited',
+      () async {
+    const channel = MethodChannel('flutter.baseflow.com/permissions/methods');
+    final calls = <String>[];
+    var statusCode = 1; // PermissionStatus.granted
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'checkPermissionStatus') {
+        return statusCode;
+      }
+      if (call.method == 'requestPermissions') {
+        return <int, int>{1: statusCode};
+      }
+      return null;
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final source = SystemCaptureSource();
+    try {
+      expect(await source.permission(), CapturePermission.granted);
+      statusCode = 3; // PermissionStatus.limited
+      expect(
+          await source.permission(request: true), CapturePermission.granted);
+      statusCode = 4; // PermissionStatus.permanentlyDenied
+      expect(await source.permission(request: true),
+          CapturePermission.permanentlyDenied);
+      expect(calls, [
+        'checkPermissionStatus',
+        'requestPermissions',
+        'requestPermissions',
+      ]);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+      source.dispose();
+    }
   });
 }

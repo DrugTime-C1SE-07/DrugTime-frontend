@@ -63,13 +63,13 @@ class SystemCaptureSource extends CaptureSource {
   @override
   Future<CapturePermission> permission({bool request = false}) async {
     if (_permissionCheck != null) return _permissionCheck(request);
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (kIsWeb) {
       return CapturePermission.denied;
     }
     final status = request
         ? await Permission.camera.request()
         : await Permission.camera.status;
-    if (status.isGranted) return CapturePermission.granted;
+    if (status.isGranted || status.isLimited) return CapturePermission.granted;
     if (status.isPermanentlyDenied || status.isRestricted) {
       return CapturePermission.permanentlyDenied;
     }
@@ -90,9 +90,9 @@ class SystemCaptureSource extends CaptureSource {
   @override
   Future<void> initialize() async {
     if (ready) return;
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (kIsWeb) {
       throw const CaptureFailure(
-          'Camera hiện hỗ trợ Android. Bạn có thể chọn ảnh.');
+          'Camera không hỗ trợ trên trình duyệt. Bạn có thể chọn ảnh.');
     }
     final generation = ++_generation;
     final cameras = await availableCameras();

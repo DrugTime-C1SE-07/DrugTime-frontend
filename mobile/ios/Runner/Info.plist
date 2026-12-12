@@ -27,7 +27,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>DrugTime dùng camera để quét mã QR liên kết của người thân.</string>
+	<string>DrugTime dùng camera để quét mã QR liên kết người thân và chụp ảnh đơn thuốc hoặc vỏ thuốc.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>DrugTime dùng Face ID để mở khóa ứng dụng, bảo vệ thông tin sức khỏe của bạn.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
