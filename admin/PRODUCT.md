@@ -8,7 +8,7 @@ Admin Web chỉ gọi Backend API, không truy cập Supabase trực tiếp.
 ## Ai dùng, trong bối cảnh nào
 
 - **Quản trị viên dữ liệu / dược sĩ** duy trì danh mục thuốc và quy tắc tương tác thuốc. Họ làm việc nhiều giờ trên màn hình desktop (1280–1920px) và đọc bảng dày đặc.
-- **Người phụ trách tuân thủ (PDPL)** tra cứu nhật ký truy cập dữ liệu sức khỏe và hàng chờ yêu cầu xóa dữ liệu.
+- **Người phụ trách tuân thủ (PDPL)** tra cứu nhật ký truy cập dữ liệu sức khỏe. Yêu cầu xóa tài khoản do người bệnh tự xác nhận qua OTP email và được hệ thống tự xóa khi tới hạn, admin không duyệt.
 - Phiên đăng nhập tự hết hạn sau 20 phút không thao tác. Mật khẩu được cấp trong DB, không có luồng quên mật khẩu.
 
 ## Chức năng
@@ -21,7 +21,6 @@ Admin Web chỉ gọi Backend API, không truy cập Supabase trực tiếp.
 | Quy tắc tương tác | Lọc theo loại/mức độ/phân loại, thêm, sửa (có phiên bản), xóa mềm, xuất JSON |
 | Nhật ký đồng bộ | Các lượt cào/cập nhật danh mục, lọc theo nguồn và trạng thái |
 | Nhật ký truy cập | Bảng kiểm toán chỉ đọc theo PDPL, lọc theo người bệnh, người thực hiện, vai trò, phạm vi, kết quả, ngày |
-| Yêu cầu xóa dữ liệu | Hàng chờ chỉ đọc, cũ nhất ở trên |
 
 ## Điều không được sai
 
