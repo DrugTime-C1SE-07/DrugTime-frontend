@@ -93,7 +93,7 @@ class ScreenRepo extends PatientMonitorRepository {
   Object? foodError;
   Completer<void>? interactionsGate;
   int interactionCalls = 0;
-  int sends = 0, statusCalls = 0;
+  int sends = 0, statusCalls = 0, mealCalls = 0;
   static ScreenRepo? _active;
   DateTime? historyFrom, historyTo;
 
@@ -147,6 +147,7 @@ class ScreenRepo extends PatientMonitorRepository {
     }
     if (r.method == 'POST' &&
         r.url.path == '/patients/mother/meal-suggestions') {
+      mealCalls++;
       final body = jsonDecode(r.body) as Map<String, dynamic>;
       return _json({
         'suggestion_id': 0,
@@ -369,6 +370,43 @@ Future<PatientMonitorController> pumpMonitor(
 
 GardenMood gardenMood(WidgetTester tester) =>
     tester.widget<CareGarden>(find.byKey(const Key('today-garden'))).mood;
+
+class _ResumeRepo extends ScreenRepo {
+  _ResumeRepo() : super(day: Day.missed);
+  bool revoked = false;
+  int todayCalls = 0, historyCalls = 0;
+
+  @override
+  Future<List<LinkedPatient>> patients() async =>
+      revoked ? const [] : await super.patients();
+
+  @override
+  Future<MonitorSnapshot> today(String patientId,
+      {required DateTime now, bool includeMedications = true}) {
+    todayCalls++;
+    return super
+        .today(patientId, now: now, includeMedications: includeMedications);
+  }
+
+  @override
+  Future<MonitorHistory> history(String patientId, DateTime from, DateTime to) {
+    historyCalls++;
+    return super.history(patientId, from, to);
+  }
+}
+
+/// Đúng hai lời gọi `app.dart` thực hiện khi app ra nền (hoặc mất mạng) rồi quay lại.
+Future<void> _background(
+    WidgetTester tester, PatientMonitorController controller) async {
+  controller.setSession('Nam', available: false);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _resume(
+    WidgetTester tester, PatientMonitorController controller) async {
+  controller.setSession('Nam', available: true);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets(
@@ -618,7 +656,8 @@ void main() {
     expect(find.text('Cảnh báo tương tác'), findsOneWidget);
     expect(find.textContaining('Mẹ Hoa · chỉ xem'), findsOneWidget);
     expect(find.text('MỨC 2'), findsOneWidget);
-    expect(find.text('Dùng cách giờ theo hướng dẫn chuyên môn'), findsOneWidget);
+    expect(
+        find.text('Dùng cách giờ theo hướng dẫn chuyên môn'), findsOneWidget);
     expect(find.text('Ciprofloxacin ⇄ Canxi'), findsOneWidget);
     expect(find.text('Cách nhau ít nhất 2 giờ'), findsOneWidget);
     expect(find.text('Thảo dược X: Chưa có dữ liệu hoạt chất chuẩn'),
@@ -634,10 +673,12 @@ void main() {
     for (final failFood in [false, true]) {
       final repo = ScreenRepo(
         day: Day.ok,
-        drugError:
-            failFood ? null : const ApiException('khong_co_quyen', statusCode: 403),
-        foodError:
-            failFood ? const ApiException('khong_co_quyen', statusCode: 403) : null,
+        drugError: failFood
+            ? null
+            : const ApiException('khong_co_quyen', statusCode: 403),
+        foodError: failFood
+            ? const ApiException('khong_co_quyen', statusCode: 403)
+            : null,
       );
       await pumpMonitor(tester, repo);
       await tester.tap(find.byKey(const Key('quick-cabinet')));
@@ -772,5 +813,70 @@ void main() {
     controller.dispose();
     consent.dispose();
     invites.dispose();
+  });
+
+  testWidgets('T1: ra nền rồi quay lại hai lần vẫn giữ màn và tải lại (AC1)',
+      (tester) async {
+    final repo = _ResumeRepo();
+    final controller = await pumpMonitor(tester, repo);
+    for (var i = 0; i < 2; i++) {
+      final before = repo.todayCalls;
+      await _background(tester, controller);
+      await _resume(tester, controller);
+      expect(find.byKey(const Key('monitor-lost')), findsNothing);
+      expect(find.text('Mẹ Hoa'), findsOneWidget);
+      expect(repo.todayCalls, greaterThan(before));
+      expect(controller.snapshot, isNotNull);
+    }
+  });
+
+  testWidgets(
+      'T3: bị rút quyền lúc ở nền → R8 đúng tên, không đọc dữ liệu (AC3)',
+      (tester) async {
+    final repo = _ResumeRepo();
+    final controller = await pumpMonitor(tester, repo);
+    await _background(tester, controller);
+    repo.revoked = true;
+    final before = repo.todayCalls;
+    await _resume(tester, controller);
+    expect(find.text('Không còn xem được'), findsOneWidget);
+    expect(
+        find.text('Mẹ Hoa đã dừng chia sẻ hoặc hủy liên kết.'), findsOneWidget);
+    expect(repo.todayCalls, before);
+    expect(controller.snapshot, isNull);
+  });
+
+  testWidgets('T4: mất mạng rồi có lại → cần kết nối, rồi đúng người (AC4)',
+      (tester) async {
+    final controller = await pumpMonitor(tester, _ResumeRepo());
+    await _background(tester, controller);
+    expect(find.text('Cần kết nối lại'), findsOneWidget);
+    await _resume(tester, controller);
+    expect(find.text('Cần kết nối lại'), findsNothing);
+    expect(controller.patientId, 'mother');
+    expect(find.text('Mẹ Hoa'), findsOneWidget);
+  });
+
+  testWidgets('T5: tab Lịch sử và Tương tác được tải lại sau resume (AC5)',
+      (tester) async {
+    final repo = _ResumeRepo();
+    final controller = await pumpMonitor(tester, repo);
+    await tester.tap(find.text('Xem 7 ngày ›'));
+    await tester.pumpAndSettle();
+    final historyBefore = repo.historyCalls;
+    await _background(tester, controller);
+    await _resume(tester, controller);
+    expect(repo.historyCalls, greaterThan(historyBefore));
+    expect(controller.range, isNotNull);
+
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-interactions')));
+    await tester.pumpAndSettle();
+    final interactionsBefore = repo.interactionCalls;
+    await _background(tester, controller);
+    await _resume(tester, controller);
+    expect(repo.interactionCalls, greaterThan(interactionsBefore));
+    expect(controller.interactions, isNotNull);
   });
 }

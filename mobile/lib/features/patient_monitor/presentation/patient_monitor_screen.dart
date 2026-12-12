@@ -27,6 +27,7 @@ import 'widgets/dose_detail_view.dart';
 import 'widgets/dose_row.dart';
 import 'widgets/history_view.dart';
 import 'widgets/interaction_detail_view.dart';
+import 'widgets/family_meal_route.dart';
 import 'widgets/lost_access_view.dart';
 import 'widgets/monitor_palette.dart';
 import 'widgets/today_header.dart';
@@ -86,6 +87,9 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
   Timer? _ticker;
   _PatientMealHost? _mealHost;
   PatientMonitorController? _observedController;
+
+  /// Phiên khả dụng đã nạp dữ liệu cho tab đang mở.
+  int? _loadedRevision;
   bool _lookupModalOpen = false;
   ModalRoute<Object?>? _ownRoute;
 
@@ -111,6 +115,7 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
     if (!identical(_observedController, next)) {
       _observedController?.removeListener(_onControllerChanged);
       _observedController = next;
+      _loadedRevision = next?.sessionRevision;
       _observedController?.addListener(_onControllerChanged);
       _onControllerChanged();
     }
@@ -135,10 +140,12 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
   void _onControllerChanged() {
     _syncMealHostAccess();
     final c = _observedController;
-    final valid = c != null &&
-        c.ready &&
-        !c.denied &&
-        c.patientId == widget.patientId;
+    final valid =
+        c != null && c.ready && !c.denied && c.patientId == widget.patientId;
+    if (valid && c.snapshot != null && c.sessionRevision != _loadedRevision) {
+      _loadedRevision = c.sessionRevision;
+      _reloadView(c);
+    }
     if (!valid && _lookupModalOpen && mounted) {
       _lookupModalOpen = false;
       final route = _ownRoute ?? ModalRoute.of(context);
@@ -163,6 +170,18 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
     }
   }
 
+  /// Sau khi ra nền, dữ liệu riêng của tab đang mở đã bị xóa: đọc lại.
+  void _reloadView(PatientMonitorController controller) {
+    if (_view == 'history') _loadRange();
+    if (_view == 'interactions' || _view == 'medications') {
+      unawaited(controller.loadInteractions());
+    }
+    final key = _doseKey;
+    if (_view == 'dose' && key != null) {
+      unawaited(controller.reminders.loadStatus(key));
+    }
+  }
+
   void _clearMealHost() {
     _mealHost?.dispose();
     _mealHost = null;
@@ -177,10 +196,11 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
     }
     _clearMealHost();
     final id = widget.patientId;
-    MealFailureKind? checkAccess(String targetId) =>
-        (!controller.ready || controller.denied || controller.patientId != targetId)
-            ? MealFailureKind.forbidden
-            : null;
+    MealFailureKind? checkAccess(String targetId) => (!controller.ready ||
+            controller.denied ||
+            controller.patientId != targetId)
+        ? MealFailureKind.forbidden
+        : null;
     final session = DietarySession.isolated();
     final repo = widget.mealRepositoryBuilder?.call(controller) ??
         FamilyMealSuggestionRepository.fromApi(
@@ -221,35 +241,46 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
         controller.patientId != widget.patientId) {
       return;
     }
-    final host = _ensureMealHost(controller);
     unawaited(Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => MealPlanScope(
-          plan: host.plan,
-          choices: host.choices,
-          child: MealSuggestionScreen(
-            patientId: widget.patientId,
-            patientName: controller.patientName,
-            caregiverMode: true,
-            accessRevokedListenable: controller,
-            isAccessRevoked: () =>
-                !controller.ready ||
-                controller.denied ||
-                controller.patientId != widget.patientId,
-            onAccessDenied: (failure) {
-              if (identical(_mealHost, host)) {
-                _mealHost = null;
-              }
-              scheduleMicrotask(host.dispose);
-              if (failure.kind == MealFailureKind.forbidden) {
-                controller.revoke(widget.patientId);
-              }
-            },
-            onDeclareAllergy: (_) async => false,
-          ),
+        builder: (_) => FamilyMealRoute(
+          controller: controller,
+          name: _lastName,
+          builder: () => _mealScreen(controller),
         ),
       ),
     ));
+  }
+
+  Widget _mealScreen(PatientMonitorController controller) {
+    final host = _ensureMealHost(controller);
+    return MealPlanScope(
+      plan: host.plan,
+      choices: host.choices,
+      child: MealSuggestionScreen(
+        patientId: widget.patientId,
+        patientName: _lastName,
+        caregiverMode: true,
+        accessRevokedListenable: controller,
+        // Tạm không khả dụng (ra nền, mất mạng) không phải bị thu hồi.
+        isAccessRevoked: () =>
+            controller.denied ||
+            (controller.ready && controller.patientId != widget.patientId),
+        onAccessDenied: (failure) {
+          if (identical(_mealHost, host)) {
+            _mealHost = null;
+          }
+          scheduleMicrotask(host.dispose);
+          // Request dở dang lúc ra nền bị chặn ở phía máy, không phải server từ chối.
+          if (failure.kind == MealFailureKind.forbidden &&
+              controller.ready &&
+              controller.sessionRevision == host.sessionRevision) {
+            controller.revoke(widget.patientId);
+          }
+        },
+        onDeclareAllergy: (_) async => false,
+      ),
+    );
   }
 
   void _backToHub() {
@@ -329,7 +360,9 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
           final valid = controller.ready &&
               !controller.denied &&
               controller.patientId == widget.patientId;
-          if (valid) _lastName = controller.patientName;
+          if (valid && controller.linked.hasPatient(widget.patientId)) {
+            _lastName = controller.patientName;
+          }
           final today = _view == 'today';
           return PopScope(
             canPop: today || !valid,

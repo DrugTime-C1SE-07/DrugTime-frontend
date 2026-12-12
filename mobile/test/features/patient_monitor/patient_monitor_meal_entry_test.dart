@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drugtime_mobile/app/theme/app_theme.dart';
@@ -8,6 +9,8 @@ import 'package:drugtime_mobile/features/family_link/presentation/state/family_l
 import 'package:drugtime_mobile/features/family_link/presentation/state/invite_link_controller.dart';
 import 'package:drugtime_mobile/features/family_link/presentation/state/linked_patients_controller.dart';
 import 'package:drugtime_mobile/features/meal_suggestion/domain/entities/meal_suggestion.dart';
+import 'package:drugtime_mobile/features/meal_suggestion/presentation/analyzing/analyzing_view.dart';
+import 'package:drugtime_mobile/features/meal_suggestion/presentation/screens/meal_detail_screens.dart';
 import 'package:drugtime_mobile/features/meal_suggestion/presentation/state/dietary_session.dart';
 import 'package:drugtime_mobile/features/meal_suggestion/presentation/state/meal_plan_controller.dart';
 import 'package:drugtime_mobile/features/patient_monitor/presentation/patient_monitor_controller.dart';
@@ -55,6 +58,25 @@ class _TwoPatientMealRepo extends FakeMealRepository {
     );
   }
 }
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+  await tester.pumpAndSettle();
+}
+
+class _RevocableRepo extends ScreenRepo {
+  _RevocableRepo() : super(day: Day.ok);
+  bool revoked = false;
+
+  @override
+  Future<List<LinkedPatient>> patients() async =>
+      revoked ? const [] : await super.patients();
+}
+
+const _chip = ValueKey('fm-meal-readonly-chip');
+const _disclaimer = ValueKey('meal-disclaimer');
 
 void main() {
   testWidgets(
@@ -184,7 +206,8 @@ void main() {
     final repo = _HttpMealRepo(
       onRequest: (req) async {
         requests.add(req);
-        if (req.method == 'GET' && req.url.path == '/patients/mother/health-setup') {
+        if (req.method == 'GET' &&
+            req.url.path == '/patients/mother/health-setup') {
           return http.Response(
             jsonEncode({
               'revision': 'v1',
@@ -235,7 +258,10 @@ void main() {
                   ],
                 }
               ],
-              'food_check': {'status': 'da_kiem_tra_khong_thay', 'warnings': []},
+              'food_check': {
+                'status': 'da_kiem_tra_khong_thay',
+                'warnings': []
+              },
               'disclaimer': disclaimer,
               'refreshes_remaining': 0,
               'created_at': '2026-11-19T09:00:00+07:00',
@@ -361,7 +387,10 @@ void main() {
                   'ingredients': [],
                 }
               ],
-              'food_check': {'status': 'da_kiem_tra_khong_thay', 'warnings': []},
+              'food_check': {
+                'status': 'da_kiem_tra_khong_thay',
+                'warnings': []
+              },
               'disclaimer': disclaimer,
               'refreshes_remaining': 0,
               'created_at': '2026-11-19T09:00:00+07:00',
@@ -493,7 +522,10 @@ void main() {
                   'ingredients': [],
                 }
               ],
-              'food_check': {'status': 'da_kiem_tra_khong_thay', 'warnings': []},
+              'food_check': {
+                'status': 'da_kiem_tra_khong_thay',
+                'warnings': []
+              },
               'disclaimer': disclaimer,
               'refreshes_remaining': 0,
               'created_at': '2026-11-19T09:00:00+07:00',
@@ -547,8 +579,7 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    expect(
-        requests.where((r) => r.url.path == '/patients/father/health-setup'),
+    expect(requests.where((r) => r.url.path == '/patients/father/health-setup'),
         hasLength(1));
     expect(
         requests
@@ -558,6 +589,119 @@ void main() {
     expect(find.text('Mẹ Hoa · chỉ xem'), findsNothing);
     expect(find.text('Cơm của Bố'), findsOneWidget);
     expect(find.text('Cháo của Mẹ'), findsNothing);
+  });
+
+  testWidgets('T8: màn bữa ăn giữ qua lúc ra nền và đọc lại từ server (AC7)',
+      (tester) async {
+    final repo = ScreenRepo(day: Day.ok);
+    final controller = await pumpMonitor(tester, repo);
+    await tester.tap(find.byKey(const Key('open-meal-suggestion')));
+    await _settle(tester);
+    expect(find.byKey(_disclaimer), findsOneWidget);
+    var calls = repo.mealCalls;
+
+    controller.setSession('Nam', available: false);
+    await _settle(tester);
+    expect(find.text('Cần kết nối lại'), findsOneWidget);
+    expect(find.byKey(_disclaimer), findsNothing);
+
+    controller.setSession('Nam', available: true);
+    await _settle(tester);
+    expect(find.byKey(_chip), findsOneWidget);
+    expect(find.byKey(_disclaimer), findsOneWidget);
+    expect(repo.mealCalls, greaterThan(calls));
+
+    // ra nền thật: không có khung hình nào giữa hai lần đổi trạng thái
+    calls = repo.mealCalls;
+    controller.setSession('Nam', available: false);
+    controller.setSession('Nam', available: true);
+    await _settle(tester);
+    expect(find.byKey(_disclaimer), findsOneWidget);
+    expect(repo.mealCalls, greaterThan(calls));
+  });
+
+  testWidgets(
+      'T9: ra nền lúc màn phân tích đang mở không đóng màn bữa ăn (AC7)',
+      (tester) async {
+    final controller = await pumpMonitor(tester, ScreenRepo(day: Day.ok));
+    await tester.tap(find.byKey(const Key('open-meal-suggestion')));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(AnalyzingView), findsOneWidget);
+
+    controller.setSession('Nam', available: false);
+    await tester.pump();
+    controller.setSession('Nam', available: true);
+    await _settle(tester);
+
+    expect(find.byType(AnalyzingView), findsNothing);
+    expect(find.byKey(_chip), findsOneWidget);
+    expect(find.byKey(_disclaimer), findsOneWidget);
+    expect(controller.denied, isFalse);
+  });
+
+  testWidgets('T9b: ra nền lúc chi tiết món đang mở → về màn gợi ý (AC7)',
+      (tester) async {
+    final controller = await pumpMonitor(tester, ScreenRepo(day: Day.ok));
+    await tester.tap(find.byKey(const Key('open-meal-suggestion')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('detail-0')));
+    await _settle(tester);
+    expect(find.byType(MealDetailScreen), findsOneWidget);
+
+    controller.setSession('Nam', available: false);
+    await tester.pump();
+    controller.setSession('Nam', available: true);
+    await _settle(tester);
+
+    expect(find.byType(MealDetailScreen), findsNothing);
+    expect(find.byKey(_chip), findsOneWidget);
+    expect(controller.denied, isFalse);
+  });
+
+  testWidgets('T11: ra nền không đóng màn khác đang mở trên màn bữa ăn (AC7)',
+      (tester) async {
+    final controller = await pumpMonitor(tester, ScreenRepo(day: Day.ok));
+    await tester.tap(find.byKey(const Key('open-meal-suggestion')));
+    await _settle(tester);
+    final navigator =
+        tester.state<NavigatorState>(find.byType(Navigator).first);
+    // như màn nhắc liều: app mở bằng route có tên
+    unawaited(navigator.push(MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/dose-reminder'),
+        builder: (_) => const Scaffold(body: Text('Nhắc liều')))));
+    await _settle(tester);
+
+    controller.setSession('Nam', available: false);
+    await tester.pump();
+    controller.setSession('Nam', available: true);
+    await _settle(tester);
+
+    expect(find.text('Nhắc liều'), findsOneWidget);
+    navigator.pop();
+    await _settle(tester);
+    expect(find.byKey(_chip), findsOneWidget);
+    expect(find.byKey(_disclaimer), findsOneWidget);
+  });
+
+  testWidgets(
+      'T10: bị rút quyền lúc ở nền → đóng màn bữa ăn, hiện R8 (AC7, AC3)',
+      (tester) async {
+    final repo = _RevocableRepo();
+    final controller = await pumpMonitor(tester, repo);
+    await tester.tap(find.byKey(const Key('open-meal-suggestion')));
+    await _settle(tester);
+
+    controller.setSession('Nam', available: false);
+    await _settle(tester);
+    repo.revoked = true;
+    controller.setSession('Nam', available: true);
+    await _settle(tester);
+
+    expect(find.byKey(const Key('monitor-lost')), findsOneWidget);
+    expect(find.text('Không còn xem được'), findsOneWidget);
+    expect(find.byKey(_chip), findsNothing);
   });
 }
 

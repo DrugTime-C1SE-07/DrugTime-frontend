@@ -177,6 +177,27 @@ void main() {
     }
 
     testWidgets(
+        'T7: đóng màn bằng pop hệ thống rồi resume → không đọc lại người đó',
+        (tester) async {
+      final controller = await pumpHub(tester,
+          patients: const [LinkedPatient(id: 'mother', name: 'Mẹ Hoa')]);
+      await tester.tap(find.byKey(const ValueKey('patient-mother')));
+      await tester.pumpAndSettle();
+      // nút/vuốt quay lại của hệ thống: không đi qua `_backToHub`
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('monitor-lost')), findsNothing);
+      await tester.pumpAndSettle();
+
+      controller.setSession('Nam', available: false);
+      controller.setSession('Nam', available: true);
+      await tester.pumpAndSettle();
+      expect(controller.patientId, isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets(
         'R1e: chưa theo dõi ai → cảnh vườn trống, 3 bước, Quét / Nhập mã (AC1)',
         (tester) async {
       await pumpHub(tester, patients: const []);
