@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'package:drugtime_mobile/core/notification/notification_service.dart';
@@ -7,6 +9,10 @@ enum ReminderSoundKind { builtin, system, silent, custom }
 /// Âm thanh nhắc uống thuốc. Mỗi âm một Android channel vì channel không đổi
 /// được âm sau khi tạo.
 class ReminderSound {
+  /// Mẫu rung báo thức tường minh (ms): trễ 0, rung 600, nghỉ 400, rung 600, nghỉ 400.
+  static final Int64List defaultVibrationPattern =
+      Int64List.fromList([0, 600, 400, 600, 400]);
+
   const ReminderSound._(this.id, this.label, this.kind,
       {this.rawName, this.uri, this.subtitle});
 
@@ -33,9 +39,14 @@ class ReminderSound {
 
   String get channelId => switch (kind) {
         ReminderSoundKind.system => NotificationService.reminderChannelId,
-        ReminderSoundKind.custom => 'drugtime_reminder_$id',
-        _ => 'drugtime_reminder_${id}_v1',
+        ReminderSoundKind.custom => 'drugtime_reminder_${id}_v2',
+        _ => 'drugtime_reminder_${id}_v2',
       };
+
+  /// Danh sách channel ID cũ (trước v2) để dọn sạch khi xóa âm tự thêm.
+  List<String> get legacyChannelIds => kind == ReminderSoundKind.custom
+      ? ['drugtime_reminder_$id', 'drugtime_reminder_${id}_no_vibration']
+      : const [];
 
   String channelIdFor({bool vibrate = true}) =>
       vibrate ? channelId : '${channelId}_no_vibration';
@@ -62,7 +73,9 @@ class ReminderSound {
         importance: Importance.max,
         playSound: playsSound,
         sound: androidSound,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: vibrate,
+        vibrationPattern: vibrate ? defaultVibrationPattern : null,
       );
 
   AndroidNotificationChannel get channel => channelFor(vibrate: true);

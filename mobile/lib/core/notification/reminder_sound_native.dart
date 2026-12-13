@@ -33,6 +33,17 @@ abstract class ReminderSoundNative {
   Future<bool> exists({required String path, required String uri});
   Future<void> play(ReminderSound sound);
   Future<void> stop();
+
+  /// Phát lặp báo thức (âm thanh + rung theo `USAGE_ALARM`) tối đa [maxDuration].
+  Future<void> startAlarm({
+    required ReminderSound sound,
+    required bool vibrate,
+    required Duration maxDuration,
+  });
+
+  /// Dừng ngay âm thanh lặp, rung và hẹn giờ tự tắt của báo thức.
+  Future<void> stopAlarm();
+
   Future<void> openSoundSettings();
 
   /// Gọi khi một lượt nghe thử phát hết.
@@ -101,6 +112,23 @@ class MethodChannelReminderSoundNative implements ReminderSoundNative {
 
   @override
   Future<void> stop() => _channel.invokeMethod<void>('stop');
+
+  @override
+  Future<void> startAlarm({
+    required ReminderSound sound,
+    required bool vibrate,
+    required Duration maxDuration,
+  }) =>
+      _channel.invokeMethod<void>('startAlarm', {
+        'raw': sound.rawName,
+        'uri': sound.uri,
+        'playSound': sound.playsSound,
+        'vibrate': vibrate,
+        'maxDurationMs': maxDuration.inMilliseconds,
+      });
+
+  @override
+  Future<void> stopAlarm() => _channel.invokeMethod<void>('stopAlarm');
 
   @override
   Future<void> openSoundSettings() =>

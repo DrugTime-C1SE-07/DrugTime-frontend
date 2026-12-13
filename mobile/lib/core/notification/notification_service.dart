@@ -3,6 +3,7 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:drugtime_mobile/core/notification/notification_id.dart';
 import 'package:drugtime_mobile/core/notification/reminder_action_background.dart';
+import 'package:drugtime_mobile/core/notification/reminder_sound.dart';
 import '../../features/family/domain/entities/family_alert.dart';
 
 const catalogRemovedTagPrefix = 'catalog_removed_';
@@ -466,7 +467,7 @@ class NotificationService {
     return loc;
   }
 
-  static const String reminderChannelId = 'drugtime_reminder_channel';
+  static const String reminderChannelId = 'drugtime_reminder_channel_v2';
   static const String reminderChannelName = 'Nhắc uống thuốc';
   static const String reminderChannelDescription =
       'Thông báo nhắc uống thuốc đúng giờ';
@@ -498,11 +499,14 @@ class NotificationService {
       onDidReceiveNotificationResponse: _handleNotificationResponse,
     );
 
-    const androidChannel = AndroidNotificationChannel(
+    final androidChannel = AndroidNotificationChannel(
       reminderChannelId,
       reminderChannelName,
       description: reminderChannelDescription,
       importance: Importance.max,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      enableVibration: true,
+      vibrationPattern: ReminderSound.defaultVibrationPattern,
     );
     await _platform.createNotificationChannel(androidChannel);
     await _platform.createNotificationChannel(const AndroidNotificationChannel(

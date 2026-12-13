@@ -54,6 +54,7 @@ class ReminderSoundController extends ChangeNotifier {
   String? _error;
 
   bool get customSupported => _customSupported;
+  ReminderSoundNative get native => _native;
   bool get busy => _busy;
   String? get playingId => _playingId;
   String? get error => _error;
@@ -204,6 +205,15 @@ class ReminderSoundController extends ChangeNotifier {
     }
   }
 
+  /// Dừng báo thức nhắc thuốc đang kêu (ví dụ khi bấm "Đã uống" trên thanh thông báo).
+  Future<void> stopAlarm() async {
+    try {
+      await _native.stopAlarm();
+    } on Object catch (e) {
+      _onLog('[ReminderSound] stopAlarm failed: $e');
+    }
+  }
+
   Future<void> openSoundSettings() async {
     try {
       await _native.openSoundSettings();
@@ -282,6 +292,9 @@ class ReminderSoundController extends ChangeNotifier {
         await _notifications.deleteNotificationChannel(custom.sound.channelId);
         await _notifications.deleteNotificationChannel(
             custom.sound.channelIdFor(vibrate: false));
+        for (final legacyId in custom.sound.legacyChannelIds) {
+          await _notifications.deleteNotificationChannel(legacyId);
+        }
       }
       await _native.delete(path: custom.path, uri: custom.uri);
     } on Exception catch (e) {

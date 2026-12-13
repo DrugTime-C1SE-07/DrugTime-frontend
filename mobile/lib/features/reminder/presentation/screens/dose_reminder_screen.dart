@@ -75,11 +75,15 @@ class _DoseReminderScreenState extends State<DoseReminderScreen> {
     super.initState();
     _selectedScheduleIds
         .addAll(_group.items.map((i) => i.medicationScheduleId));
+    unawaited(widget.arguments.alarm?.start(
+      isManualCaregiverReminder: widget.arguments.sender != null,
+    ));
   }
 
   @override
   void dispose() {
     _closeTimer?.cancel();
+    unawaited(widget.arguments.alarm?.stop());
     _controller
       ..removeListener(_onChanged)
       ..dispose();
@@ -128,12 +132,14 @@ class _DoseReminderScreenState extends State<DoseReminderScreen> {
   }
 
   Future<void> _confirmItem(DoseReminderItem item) async {
+    unawaited(widget.arguments.alarm?.stop());
     await _controller.confirmItem(item);
     // Tồn kho đổi sau khi liều được ghi: lần vào Thuốc của tôi tải lại.
     if (mounted) MedicationScope.maybeOf(context)?.markStale();
   }
 
   Future<void> _snooze() async {
+    unawaited(widget.arguments.alarm?.stop());
     final succeeded = await _controller.snooze();
     if (mounted && succeeded) {
       Navigator.of(context).pop(DoseReminderResult.snoozed);
@@ -141,11 +147,13 @@ class _DoseReminderScreenState extends State<DoseReminderScreen> {
   }
 
   void _skip() {
+    unawaited(widget.arguments.alarm?.stop());
     final result = _controller.skip();
     if (result != null) Navigator.of(context).pop(result);
   }
 
   void _closeConfirmed() {
+    unawaited(widget.arguments.alarm?.stop());
     _closeTimer?.cancel();
     Navigator.of(context).pop(DoseReminderResult.confirmed);
   }
@@ -603,6 +611,7 @@ class _DoseReminderScreenState extends State<DoseReminderScreen> {
         (itemCount == 1 || selectedUnconfirmed.isNotEmpty);
 
     Future<void> handleConfirm() async {
+      unawaited(widget.arguments.alarm?.stop());
       if (itemCount == 1) {
         await _confirmItem(_group.items.first);
       } else if (selectedUnconfirmed.length == unconfirmedItems.length) {

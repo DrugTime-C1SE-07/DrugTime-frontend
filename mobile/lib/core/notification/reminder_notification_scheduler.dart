@@ -58,9 +58,16 @@ class ReminderNotificationScheduler implements ReminderScheduler {
   static const String defaultBody = 'Đã đến giờ uống thuốc theo lịch';
   static const String repeatBody = 'Bạn chưa xác nhận liều thuốc theo lịch';
 
+  /// Android `Notification.FLAG_INSISTENT` (4): lặp âm/rung tới khi người dùng tương tác hoặc hết hạn.
+  static const int flagInsistent = 4;
+
+  /// Giới hạn tự tắt thông báo/báo thức sau 5 phút nếu không có xác nhận.
+  static const Duration alarmMaxDuration = Duration(minutes: 5);
+
   NotificationDetails get _notificationDetails {
     final sound = _soundChannel();
     final vibrate = _preferences().vibrate;
+    final insistent = sound.playsSound || vibrate;
     // Channel Android không đổi được rung sau khi tạo: tắt rung dùng channel riêng.
     return NotificationDetails(
       android: AndroidNotificationDetails(
@@ -74,7 +81,13 @@ class ReminderNotificationScheduler implements ReminderScheduler {
         color: const Color(0xFF004D40),
         playSound: sound.playsSound,
         sound: sound.androidSound,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: vibrate,
+        vibrationPattern:
+            vibrate ? ReminderSound.defaultVibrationPattern : null,
+        additionalFlags:
+            insistent ? Int32List.fromList([flagInsistent]) : null,
+        timeoutAfter: alarmMaxDuration.inMilliseconds,
         // Bấm trên màn khóa: ghi liều ở isolate nền, không mở app (AC6a).
         actions: const [
           AndroidNotificationAction(
