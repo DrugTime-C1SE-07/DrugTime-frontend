@@ -58,7 +58,7 @@ const BACKDROP_ALLOW = /^\.(modal-backdrop|admin-topbar|admin-login-card)$/;
 const PILL_ALLOW =
   /badge|pill|dot|tag|chip|avatar|status|ring|track|fill|progress|thumb|indicator|spinner|toggle|scrollbar|legend|summary|skeleton|session|notice|__sync\b|__total\b|__icon\b|-icon\b/;
 const CARD_SELECTOR =
-  /\.(dashboard-kpi|dashboard-panel|catalog-panel|medication-table-card|interaction-frame3-card|access-logs-filters-card|access-logs-error-banner|modal-dialog|toast-item|medication-sync-banner|interaction-guideline-card|sync-chart|sync-donut|state-block|live-picker|live-details|deletion-queue__status|admin-login-card|admin-sidebar__account|admin-notifications__panel)(?![\w-])/;
+  /\.(dashboard-kpi|dashboard-panel|catalog-panel|medication-table-card|interaction-frame3-card|access-logs-filters-card|access-logs-error-banner|modal-dialog|toast-item|medication-sync-banner|interaction-guideline-card|sync-chart|sync-donut|state-block|live-picker|live-details|admin-login-card|admin-sidebar__account|admin-notifications__panel)(?![\w-])/;
 
 // Cặp token chữ/nền mà mọi trang dùng. [chữ, nền, ngưỡng, mô tả]
 export const TOKEN_PAIRS = [

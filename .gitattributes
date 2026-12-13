@@ -1,0 +1,7 @@
+# Files checked byte-for-byte by mobile/test/core/config/ios_unsigned_ipa_ci_test.dart
+# and run on macOS/Linux CI: keep LF even when core.autocrlf=true on Windows.
+.github/scripts/resolve-ios-build-config.sh text eol=lf
+.github/workflows/mobile-ios-ipa.yml text eol=lf
+mobile/ios/Podfile text eol=lf
+mobile/ios/Flutter/Debug.xcconfig text eol=lf
+mobile/ios/Flutter/Release.xcconfig text eol=lf
