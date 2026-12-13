@@ -227,9 +227,12 @@ void main() {
       // Verify Android notification channel
       expect(mockPlatform.createdChannels.length, 1);
       final channel = mockPlatform.createdChannels.first;
-      expect(channel.id, 'drugtime_reminder_channel');
+      expect(channel.id, 'drugtime_reminder_channel_v2');
       expect(channel.name, 'Nhắc uống thuốc');
       expect(channel.importance, Importance.max);
+      expect(channel.enableVibration, isTrue);
+      expect(channel.vibrationPattern, isNotNull);
+      expect(channel.audioAttributesUsage, AudioAttributesUsage.alarm);
     });
 
     test('AC8: is idempotent when called repeatedly', () async {

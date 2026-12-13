@@ -66,6 +66,9 @@ class _LockscreenPrivacyGateState extends State<LockscreenPrivacyGate>
     super.initState();
     _platform = widget.platform ?? const DefaultKeyguardPlatform();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(widget.arguments?.alarm?.start(
+      isManualCaregiverReminder: widget.arguments?.sender != null,
+    ));
     if (_isChecking) _checkLockStatus();
   }
 
@@ -73,6 +76,7 @@ class _LockscreenPrivacyGateState extends State<LockscreenPrivacyGate>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _leaveTimer?.cancel();
+    unawaited(widget.arguments?.alarm?.stop());
     _controller?.dispose();
     super.dispose();
   }
@@ -98,6 +102,7 @@ class _LockscreenPrivacyGateState extends State<LockscreenPrivacyGate>
   Future<void> _confirmLocked() async {
     final controller = _controller;
     if (controller == null || controller.isBusy || _confirmed) return;
+    unawaited(widget.arguments?.alarm?.stop());
     setState(() => _error = null);
     final ok = await controller.confirmAll();
     if (!mounted) return;
@@ -119,6 +124,8 @@ class _LockscreenPrivacyGateState extends State<LockscreenPrivacyGate>
   }
 
   Future<void> _handleUnlockRequest() async {
+    // Q2-A: dừng âm thanh và rung ngay khi người dùng chạm nút trên màn khóa / mở khóa.
+    unawaited(widget.arguments?.alarm?.stop());
     final success = await _platform.requestDismissKeyguard();
     if (success) {
       await _checkLockStatus();

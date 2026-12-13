@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import '../core/notification/notification_id.dart';
 import '../core/notification/notification_preferences.dart';
 import '../core/notification/notification_service.dart';
+import '../core/notification/reminder_alarm_controller.dart';
 import '../core/notification/reminder_notification_scheduler.dart';
 import '../core/notification/reminder_sound_controller.dart';
 import '../core/notification/reminder_sound_native.dart';
@@ -87,6 +88,12 @@ Future<void> runReminderLaunch() async {
       outbox: SqliteDoseOutbox(localDb: localDb),
       scheduler: scheduler,
       initialLocked: await keyguard.isKeyguardLocked(),
+      alarm: ReminderAlarmController(
+        native: sounds.native,
+        soundProvider: () => sounds.selected,
+        vibrateProvider: () => preferences.vibrate,
+        onLog: debugPrint,
+      ),
     );
   }
 

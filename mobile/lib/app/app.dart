@@ -29,6 +29,7 @@ import '../core/notification/notification_service.dart';
 import '../core/notification/reminder_scheduler.dart';
 import '../core/notification/reminder_sync_coordinator.dart';
 import '../core/notification/notification_preferences.dart';
+import '../core/notification/reminder_alarm_controller.dart';
 import '../core/notification/reminder_sound_controller.dart';
 import '../core/platform/keyguard_service.dart';
 import '../core/security/app_lock_controller.dart';
@@ -376,16 +377,17 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       debugPrint('Không dọn được tùy chọn nhắc cũ: $e');
     }
     try {
-      // AC7: âm đã chọn bị xóa từ ngoài app thì về chuông mặc định khi mở app.
-      await widget.reminderSoundController?.load();
-    } on Exception catch (e) {
-      debugPrint('Không đọc được âm nhắc đã chọn: $e');
-    }
-    try {
+      // Nạp tùy chọn rung/nhắc trước để lần tạo channel đầu tiên dùng đúng cờ vibrate.
       await (widget.notificationPreferencesController ?? _fallbackPreferences)
           .load();
     } on Exception catch (e) {
       debugPrint('Không đọc được tùy chọn nhắc: $e');
+    }
+    try {
+      // AC7: âm đã chọn bị xóa từ ngoài app thì về chuông mặc định khi mở app.
+      await widget.reminderSoundController?.load();
+    } on Exception catch (e) {
+      debugPrint('Không đọc được âm nhắc đã chọn: $e');
     }
     await widget.reminderSyncCoordinator?.refresh(userId);
   }
@@ -892,6 +894,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
   }
 
   Future<void> _handleTakeDoseAction(NotificationPayload payload) async {
+    unawaited(widget.reminderSoundController?.stopAlarm());
     final outbox = widget.doseOutbox ?? _FallbackDoseOutbox();
     final scheduler = widget.reminderScheduler ?? _FallbackReminderScheduler();
     final now = (widget.clock ?? DateTime.now)();
@@ -956,6 +959,17 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       return null;
     }
     final keyguard = widget.keyguardPlatform ?? const DefaultKeyguardPlatform();
+    final sounds = widget.reminderSoundController;
+    final prefs =
+        widget.notificationPreferencesController ?? _fallbackPreferences;
+    final alarm = sounds == null
+        ? null
+        : ReminderAlarmController(
+            native: sounds.native,
+            soundProvider: () => sounds.selected,
+            vibrateProvider: () => prefs.reminders.vibrate,
+            onLog: debugPrint,
+          );
     return DoseReminderRouteArguments(
       group: group,
       outbox: widget.doseOutbox ?? _FallbackDoseOutbox(),
@@ -963,6 +977,7 @@ class _DrugTimeAppState extends State<DrugTimeApp> with WidgetsBindingObserver {
       clock: widget.clock,
       keyguardPlatform: widget.keyguardPlatform,
       initialLocked: await keyguard.isKeyguardLocked(),
+      alarm: alarm,
     );
   }
 

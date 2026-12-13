@@ -43,6 +43,9 @@ class _SimpleModeReminderScreenState extends State<SimpleModeReminderScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(widget.arguments.alarm?.start(
+      isManualCaregiverReminder: widget.arguments.sender != null,
+    ));
     if (widget.autoConfirmOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_confirm());
@@ -53,6 +56,7 @@ class _SimpleModeReminderScreenState extends State<SimpleModeReminderScreen> {
   @override
   void dispose() {
     _closeTimer?.cancel();
+    unawaited(widget.arguments.alarm?.stop());
     _controller
       ..removeListener(_onChanged)
       ..dispose();
@@ -74,6 +78,7 @@ class _SimpleModeReminderScreenState extends State<SimpleModeReminderScreen> {
   }
 
   Future<void> _confirm() async {
+    unawaited(widget.arguments.alarm?.stop());
     final group = widget.arguments.group;
     final ok = group.hasMultipleItems
         ? await _controller.confirmAll()
@@ -203,11 +208,14 @@ class _SimpleModeReminderScreenState extends State<SimpleModeReminderScreen> {
                 key: const Key('simple-mode-reminder-close'),
                 onPressed: busy
                     ? null
-                    : () => Navigator.of(context).pop(
+                    : () {
+                        unawaited(widget.arguments.alarm?.stop());
+                        Navigator.of(context).pop(
                           allConfirmed
                               ? DoseReminderResult.confirmed
                               : DoseReminderResult.skipped,
-                        ),
+                        );
+                      },
                 style: OutlinedButton.styleFrom(
                   foregroundColor: SimpleModeColors.ink,
                   backgroundColor: SimpleModeColors.surface,

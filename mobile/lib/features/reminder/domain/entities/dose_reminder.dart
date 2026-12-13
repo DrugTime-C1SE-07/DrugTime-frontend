@@ -1,4 +1,5 @@
 import '../../../../core/contracts/dose_outbox.dart';
+import '../../../../core/notification/reminder_alarm_controller.dart';
 import '../../../../core/notification/reminder_scheduler.dart';
 import '../../../../core/platform/keyguard_service.dart';
 
@@ -72,6 +73,7 @@ class DoseReminderRouteArguments {
     this.keyguardPlatform,
     this.sender,
     this.initialLocked,
+    this.alarm,
   });
 
   final DoseReminderGroup group;
@@ -85,6 +87,9 @@ class DoseReminderRouteArguments {
 
   /// Trạng thái khóa máy đọc trước khi mở màn; `null` thì cổng tự hỏi nền tảng.
   final bool? initialLocked;
+
+  /// Bộ điều khiển chuông báo thức lặp và rung cho màn nhắc toàn màn hình.
+  final ReminderAlarmController? alarm;
 }
 
 enum DoseReminderResult { confirmed, snoozed, skipped }

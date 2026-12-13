@@ -20,12 +20,12 @@ void main() {
     expect([
       for (final s in ReminderSounds.all) s.channelId
     ], [
-      'drugtime_reminder_chime_v1',
-      'drugtime_reminder_gentle_v1',
-      'drugtime_reminder_friendly_v1',
-      'drugtime_reminder_urgent_v1',
+      'drugtime_reminder_chime_v2',
+      'drugtime_reminder_gentle_v2',
+      'drugtime_reminder_friendly_v2',
+      'drugtime_reminder_urgent_v2',
       NotificationService.reminderChannelId,
-      'drugtime_reminder_silent_v1',
+      'drugtime_reminder_silent_v2',
     ]);
     expect(ReminderSounds.fallback, same(ReminderSounds.chime));
     expect(ReminderSounds.builtinById('gentle'), same(ReminderSounds.gentle));
@@ -61,10 +61,12 @@ void main() {
     const sound = ReminderSound.custom(
         'custom_abc', 'DrugTime nhắc nhở 1', 'content://media/1');
     final channel = sound.channel;
-    expect(channel.id, 'drugtime_reminder_custom_abc');
+    expect(channel.id, 'drugtime_reminder_custom_abc_v2');
     expect((channel.sound! as UriAndroidNotificationSound).sound,
         'content://media/1');
     expect(channel.importance, Importance.max);
+    expect(channel.audioAttributesUsage, AudioAttributesUsage.alarm);
+    expect(channel.vibrationPattern, ReminderSound.defaultVibrationPattern);
   });
 
   test('TC-606-12: first 4 built-in sounds have subtitles and channelFor(vibrate: false) uses _no_vibration',
@@ -73,9 +75,16 @@ void main() {
       expect(s.subtitle, isNotNull);
       expect(s.subtitle, isNotEmpty);
     }
+    final vibCh = ReminderSounds.chime.channelFor(vibrate: true);
+    expect(vibCh.id, 'drugtime_reminder_chime_v2');
+    expect(vibCh.enableVibration, isTrue);
+    expect(vibCh.vibrationPattern, ReminderSound.defaultVibrationPattern);
+    expect(vibCh.audioAttributesUsage, AudioAttributesUsage.alarm);
+
     final ch = ReminderSounds.chime.channelFor(vibrate: false);
-    expect(ch.id, 'drugtime_reminder_chime_v1_no_vibration');
+    expect(ch.id, 'drugtime_reminder_chime_v2_no_vibration');
     expect(ch.enableVibration, isFalse);
+    expect(ch.vibrationPattern, isNull);
     expect(ch.playSound, isTrue);
   });
 }

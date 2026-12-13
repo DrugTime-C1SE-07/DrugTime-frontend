@@ -52,7 +52,7 @@ void main() {
     await controller.select('gentle');
     expect(store.settings.selectedId, 'gentle');
     expect(controller.selected, ReminderSounds.gentle);
-    expect(channels.created.last, 'drugtime_reminder_gentle_v1');
+    expect(channels.created.last, 'drugtime_reminder_gentle_v2');
     expect(changes, 1);
   });
 
@@ -100,7 +100,7 @@ void main() {
     expect(added.sound.label, 'DrugTime nhắc nhở 2');
     expect(native.committed.single.ext, 'mp3');
     expect(added.path, isNot(contains('reminder_pick')));
-    expect(channels.created.last, 'drugtime_reminder_${added.id}');
+    expect(channels.created.last, 'drugtime_reminder_${added.id}_v2');
     expect(store.settings.selectedId, 'chime', reason: 'not auto-selected');
     expect(controller.error, isNull);
     expect(native.calls, isNot(contains('discard')));
@@ -171,6 +171,8 @@ void main() {
     expect(store.settings.selectedId, 'chime');
     expect(store.settings.customs, isEmpty);
     expect(channels.deleted, [
+      'drugtime_reminder_custom_2_v2',
+      'drugtime_reminder_custom_2_v2_no_vibration',
       'drugtime_reminder_custom_2',
       'drugtime_reminder_custom_2_no_vibration',
     ]);
@@ -196,7 +198,7 @@ void main() {
     expect(controller.selected, isNot(ReminderSounds.silent));
     expect(controller.fallbackNotice, isTrue);
     expect(store.settings.fallbackNotice, isTrue);
-    expect(channels.created.last, 'drugtime_reminder_chime_v1');
+    expect(channels.created.last, 'drugtime_reminder_chime_v2');
     await controller.dismissFallbackNotice();
     expect(store.settings.fallbackNotice, isFalse);
   });
@@ -224,7 +226,7 @@ void main() {
         store: store, native: native, notifications: channels);
     await controller.ensureValid();
     expect(controller.selectedId, 'gentle');
-    expect(channels.created, ['drugtime_reminder_gentle_v1']);
+    expect(channels.created, ['drugtime_reminder_gentle_v2']);
   });
 
   test('clearAll removes every custom and resets to chime__Q1', () async {
@@ -236,8 +238,12 @@ void main() {
     expect(controller.customSounds, isEmpty);
     expect(controller.playingId, isNull);
     expect(channels.deleted, [
+      'drugtime_reminder_custom_1_v2',
+      'drugtime_reminder_custom_1_v2_no_vibration',
       'drugtime_reminder_custom_1',
       'drugtime_reminder_custom_1_no_vibration',
+      'drugtime_reminder_custom_2_v2',
+      'drugtime_reminder_custom_2_v2_no_vibration',
       'drugtime_reminder_custom_2',
       'drugtime_reminder_custom_2_no_vibration',
     ]);
@@ -277,7 +283,7 @@ void main() {
       TargetPlatform.android,
       () => false,
     );
-    expect(channels.created.last, 'drugtime_reminder_chime_v1_no_vibration');
+    expect(channels.created.last, 'drugtime_reminder_chime_v2_no_vibration');
   });
 }
 

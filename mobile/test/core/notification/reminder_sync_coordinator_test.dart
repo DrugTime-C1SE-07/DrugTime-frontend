@@ -110,7 +110,7 @@ void main() {
     expect(
         platform.zonedScheduleCalls
             .map((c) => c.notificationDetails.android!.channelId),
-        everyElement('drugtime_reminder_chime_v1'));
+        everyElement('drugtime_reminder_chime_v2'));
   });
 
   test(

@@ -1,8 +1,10 @@
 package vn.drugtime.drugtime_mobile
 
 import android.app.Activity
+import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
@@ -13,6 +15,10 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.annotation.RequiresApi
@@ -22,7 +28,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
-/** Reminder sound picking, validation probe, MediaStore copy and preview playback. */
+/** Reminder sound picking, validation probe, MediaStore copy, preview and alarm playback. */
 class ReminderSoundChannel(
     private val activity: Activity,
     private val channel: MethodChannel,
@@ -32,12 +38,18 @@ class ReminderSoundChannel(
         private const val PICK_REQUEST = 4107
         private const val MAX_BYTES = 10L * 1024 * 1024
         private const val HEAD_BYTES = 16
+        private const val DEFAULT_ALARM_MAX_DURATION_MS = 300_000L
+        private const val FALLBACK_RAW_SOUND = "reminder_chime"
+        private const val REMINDER_CHANNEL_PREFIX = "drugtime_reminder_"
+        private val ALARM_VIBRATION_PATTERN = longArrayOf(0L, 600L, 400L, 600L, 400L)
     }
 
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var pendingPick: MethodChannel.Result? = null
     private var player: MediaPlayer? = null
+    private var alarmPlayer: MediaPlayer? = null
+    private var alarmTimeoutRunnable: Runnable? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -73,6 +85,22 @@ class ReminderSoundChannel(
                 result.error("play_failed", e.message, null)
             }
             "stop" -> { stop(); result.success(null) }
+            "startAlarm" -> try {
+                val maxDurationMs = (call.argument<Number>("maxDurationMs")?.toLong()
+                    ?: DEFAULT_ALARM_MAX_DURATION_MS).coerceAtLeast(1000L)
+                startAlarm(
+                    raw = call.argument<String>("raw"),
+                    uri = call.argument<String>("uri"),
+                    playSound = call.argument<Boolean>("playSound") ?: true,
+                    vibrate = call.argument<Boolean>("vibrate") ?: true,
+                    maxDurationMs = maxDurationMs,
+                )
+                result.success(null)
+            } catch (e: Exception) {
+                stopAlarm()
+                result.error("alarm_failed", e.message, null)
+            }
+            "stopAlarm" -> { stopAlarm(); result.success(null) }
             "openSoundSettings" -> {
                 activity.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
                 result.success(null)
@@ -259,11 +287,149 @@ class ReminderSoundChannel(
         mediaPlayer.start()
     }
 
+    private fun startAlarm(
+        raw: String?,
+        uri: String?,
+        playSound: Boolean,
+        vibrate: Boolean,
+        maxDurationMs: Long,
+    ) {
+        stop()
+        dismissActiveReminderNotifications()
+        if (!playSound && !vibrate) return
+        if (playSound) {
+            startAlarmAudio(raw, uri)
+        }
+        if (vibrate) {
+            startAlarmVibration()
+        }
+        val timeout = Runnable {
+            stopAlarm()
+            runCatching { channel.invokeMethod("alarmTimedOut", null) }
+        }
+        alarmTimeoutRunnable = timeout
+        main.postDelayed(timeout, maxDurationMs)
+    }
+
+    private fun dismissActiveReminderNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        runCatching {
+            val manager = activity.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                ?: return
+            for (sbn in manager.activeNotifications) {
+                val isReminder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    sbn.notification.channelId?.startsWith(REMINDER_CHANNEL_PREFIX) == true
+                } else {
+                    sbn.tag == null
+                }
+                if (isReminder) {
+                    manager.cancel(sbn.tag, sbn.id)
+                }
+            }
+        }
+    }
+
+    private fun startAlarmAudio(raw: String?, uri: String?) {
+        val fallbackRawUri = Uri.parse("android.resource://${activity.packageName}/raw/$FALLBACK_RAW_SOUND")
+        val defaultAlarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val primaryUri = when {
+            raw != null -> Uri.parse("android.resource://${activity.packageName}/raw/$raw")
+            uri != null -> Uri.parse(uri)
+            else -> defaultAlarmUri
+        }
+        val candidates = listOfNotNull(primaryUri, fallbackRawUri, defaultAlarmUri).distinct()
+        for (candidate in candidates) {
+            if (tryStartLoopingPlayer(candidate, fallbackRawUri)) return
+        }
+    }
+
+    private fun tryStartLoopingPlayer(source: Uri, fallbackUri: Uri): Boolean {
+        val mediaPlayer = MediaPlayer()
+        return try {
+            mediaPlayer.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            mediaPlayer.setDataSource(activity, source)
+            mediaPlayer.isLooping = true
+            mediaPlayer.setOnErrorListener { mp, _, _ ->
+                if (alarmPlayer === mp) {
+                    alarmPlayer = null
+                    runCatching { mp.release() }
+                    if (source != fallbackUri) {
+                        tryStartLoopingPlayer(fallbackUri, fallbackUri)
+                    }
+                } else {
+                    runCatching { mp.release() }
+                }
+                true
+            }
+            mediaPlayer.prepare()
+            mediaPlayer.start()
+            alarmPlayer = mediaPlayer
+            true
+        } catch (_: Exception) {
+            runCatching { mediaPlayer.release() }
+            false
+        }
+    }
+
+    private fun startAlarmVibration() {
+        val vib = vibrator() ?: return
+        if (!vib.hasVibrator()) return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val effect = VibrationEffect.createWaveform(ALARM_VIBRATION_PATTERN, 0)
+                val attrs = VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_ALARM)
+                    .build()
+                vib.vibrate(effect, attrs)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effect = VibrationEffect.createWaveform(ALARM_VIBRATION_PATTERN, 0)
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                @Suppress("DEPRECATION")
+                vib.vibrate(effect, attrs)
+            } else {
+                @Suppress("DEPRECATION")
+                vib.vibrate(ALARM_VIBRATION_PATTERN, 0)
+            }
+        }
+    }
+
+    private fun vibrator(): Vibrator? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (activity.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            activity.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+    }
+
+    fun stopAlarm() {
+        alarmTimeoutRunnable?.let {
+            main.removeCallbacks(it)
+            alarmTimeoutRunnable = null
+        }
+        alarmPlayer?.let {
+            alarmPlayer = null
+            runCatching { it.stop() }
+            runCatching { it.release() }
+        }
+        runCatching { vibrator()?.cancel() }
+    }
+
     fun stop() {
         player?.let {
             player = null
             runCatching { it.stop() }
             it.release()
         }
+        stopAlarm()
     }
 }

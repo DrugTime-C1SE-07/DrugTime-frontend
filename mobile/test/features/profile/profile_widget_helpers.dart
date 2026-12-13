@@ -143,11 +143,33 @@ class FakeReminderSoundNative implements ReminderSoundNative {
   Future<bool> exists({required String path, required String uri}) async =>
       !missing.contains(path);
 
+  final alarmStarts =
+      <({ReminderSound sound, bool vibrate, Duration maxDuration})>[];
+  int alarmStops = 0;
+
   @override
   Future<void> play(ReminderSound sound) async => calls.add('play ${sound.id}');
 
   @override
   Future<void> stop() async => calls.add('stop');
+
+  @override
+  Future<void> startAlarm({
+    required ReminderSound sound,
+    required bool vibrate,
+    required Duration maxDuration,
+  }) async {
+    calls.add('startAlarm ${sound.id} vibrate=$vibrate '
+        'max=${maxDuration.inMilliseconds}');
+    alarmStarts
+        .add((sound: sound, vibrate: vibrate, maxDuration: maxDuration));
+  }
+
+  @override
+  Future<void> stopAlarm() async {
+    alarmStops++;
+    calls.add('stopAlarm');
+  }
 
   @override
   Future<void> openSoundSettings() async => calls.add('openSoundSettings');

@@ -656,9 +656,15 @@ void main() {
     test('occurrences and snooze use the selected channel__AC1 AC9', () async {
       final details = await scheduleBoth(() => ReminderSounds.gentle);
       expect(details.map((d) => d.channelId),
-          everyElement('drugtime_reminder_gentle_v1'));
+          everyElement('drugtime_reminder_gentle_v2'));
       expect(details.first.sound, isA<RawResourceAndroidNotificationSound>());
       expect(details.first.sound!.sound, 'reminder_gentle');
+      expect(details.first.audioAttributesUsage, AudioAttributesUsage.alarm);
+      expect(
+          details.first.vibrationPattern, ReminderSound.defaultVibrationPattern);
+      expect(details.first.timeoutAfter, const Duration(minutes: 5).inMilliseconds);
+      expect(details.first.additionalFlags,
+          contains(ReminderNotificationScheduler.flagInsistent));
     });
 
     test('changing the selection applies to the next schedule__AC1', () async {
@@ -675,7 +681,7 @@ void main() {
       expect(
           mockPlatform.zonedScheduleCalls
               .map((c) => c.notificationDetails.android!.channelId),
-          ['drugtime_reminder_chime_v1', 'drugtime_reminder_urgent_v1']);
+          ['drugtime_reminder_chime_v2', 'drugtime_reminder_urgent_v2']);
     });
 
     test('silent keeps vibration and plays no sound__AC8', () async {
@@ -683,6 +689,9 @@ void main() {
       for (final d in details) {
         expect(d.playSound, isFalse);
         expect(d.enableVibration, isTrue);
+        expect(d.vibrationPattern, ReminderSound.defaultVibrationPattern);
+        expect(d.additionalFlags,
+            contains(ReminderNotificationScheduler.flagInsistent));
       }
     });
 
@@ -789,9 +798,27 @@ void main() {
       for (final call in mockPlatform.zonedScheduleCalls) {
         final details = android(call);
         expect(details.enableVibration, isFalse);
+        expect(details.vibrationPattern, isNull);
         expect(details.channelId,
             '${ReminderSounds.system.channelId}_no_vibration');
       }
+    });
+
+    test('AC6: im lặng và tắt rung không gắn FLAG_INSISTENT và không có vibrationPattern',
+        () async {
+      final scheduler = ReminderNotificationScheduler(
+        platform: mockPlatform,
+        location: vnLocation,
+        clockProvider: () => now,
+        soundChannel: () => ReminderSounds.silent,
+        preferences: () => const ReminderPreferences(vibrate: false),
+      );
+      await scheduler.scheduleOccurrences([occ]);
+      final details = android(mockPlatform.zonedScheduleCalls.first);
+      expect(details.playSound, isFalse);
+      expect(details.enableVibration, isFalse);
+      expect(details.vibrationPattern, isNull);
+      expect(details.additionalFlags, isNull);
     });
 
     test(
