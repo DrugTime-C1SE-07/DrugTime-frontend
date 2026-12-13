@@ -7,6 +7,7 @@ import 'package:drugtime_mobile/features/patient_dose_reminders/data/patient_dos
 import 'package:flutter_test/flutter_test.dart';
 
 final scheduledAt = DateTime.utc(2026, 11, 18, 23, 30);
+DateTime inWindow() => scheduledAt.add(const Duration(minutes: 40));
 
 class FakeReminderRepo extends PatientDoseReminderRepository {
   FakeReminderRepo(
@@ -84,7 +85,9 @@ void main() {
       () async {
     final repo = FakeReminderRepo();
     final launch = await CaregiverReminderLauncher(
-            repository: repo, store: FakeStore(schedule: losartan))
+            clock: inWindow,
+            repository: repo,
+            store: FakeStore(schedule: losartan))
         .prepare(7);
     expect(launch, isA<OpenDoseReminder>());
     final open = launch as OpenDoseReminder;
@@ -102,6 +105,7 @@ void main() {
       'liều đã ghi nhận → hộp thư (hiện "Bạn đã uống lúc"), không mở màn xác nhận (AC12)',
       () async {
     final launch = await CaregiverReminderLauncher(
+            clock: inWindow,
             repository: FakeReminderRepo(),
             store: FakeStore(schedule: losartan, recorded: true))
         .prepare(7);
@@ -111,11 +115,11 @@ void main() {
 
   test('chưa có lịch trên máy → hộp thư', () async {
     final launch = await CaregiverReminderLauncher(
-            repository: FakeReminderRepo(), store: FakeStore())
+            clock: inWindow, repository: FakeReminderRepo(), store: FakeStore())
         .prepare(7);
     expect((launch as OpenReceivedReminder).reason, 'no_local_schedule');
     final noStore = await CaregiverReminderLauncher(
-            repository: FakeReminderRepo(), store: null)
+            clock: inWindow, repository: FakeReminderRepo(), store: null)
         .prepare(7);
     expect((noStore as OpenReceivedReminder).reason, 'no_store');
   });
@@ -130,7 +134,9 @@ void main() {
     ]) {
       final repo = FakeReminderRepo(detailError: error);
       final launch = await CaregiverReminderLauncher(
-              repository: repo, store: FakeStore(schedule: losartan))
+              clock: inWindow,
+              repository: repo,
+              store: FakeStore(schedule: losartan))
           .prepare(7);
       expect(launch, isA<OpenReceivedReminder>(), reason: '$error');
       expect(repo.marked, isEmpty);
@@ -138,7 +144,9 @@ void main() {
     final odd = FakeReminderRepo(detail: {'schedule_id': 'x'});
     expect(
         await CaregiverReminderLauncher(
-                repository: odd, store: FakeStore(schedule: losartan))
+                clock: inWindow,
+                repository: odd,
+                store: FakeStore(schedule: losartan))
             .prepare(7),
         isA<OpenReceivedReminder>());
   });
@@ -154,7 +162,9 @@ void main() {
           'sender_name': '  ',
         });
     final launch = await CaregiverReminderLauncher(
-            repository: repo, store: FakeStore(schedule: losartan))
+            clock: inWindow,
+            repository: repo,
+            store: FakeStore(schedule: losartan))
         .prepare(7);
     expect((launch as OpenDoseReminder).sender, 'Người thân');
     expect(repo.marked, [7]);
@@ -164,7 +174,9 @@ void main() {
       () async {
     final repo = FakeReminderRepo(detailError: TypeError());
     final launch = await CaregiverReminderLauncher(
-            repository: repo, store: FakeStore(schedule: losartan))
+            clock: inWindow,
+            repository: repo,
+            store: FakeStore(schedule: losartan))
         .prepare(7);
     expect((launch as OpenReceivedReminder).reason, 'detail_invalid');
     expect(repo.marked, isEmpty);
@@ -175,7 +187,9 @@ void main() {
     });
     expect(
         (await CaregiverReminderLauncher(
-                    repository: oddSender, store: FakeStore(schedule: losartan))
+                    clock: inWindow,
+                    repository: oddSender,
+                    store: FakeStore(schedule: losartan))
                 .prepare(7) as OpenDoseReminder)
             .sender,
         'Người thân');
@@ -184,10 +198,43 @@ void main() {
   test('DB cục bộ lỗi → hộp thư, không đoán trạng thái liều (review M1)',
       () async {
     final launch = await CaregiverReminderLauncher(
+            clock: inWindow,
             repository: FakeReminderRepo(),
             store: FakeStore(
                 schedule: losartan, failure: Exception('database is locked')))
         .prepare(7);
     expect((launch as OpenReceivedReminder).reason, 'local_store_failed');
+  });
+
+  test('đúng 120 phút vẫn mở màn nhắc; quá 1 µs → hộp thư (AC9, biên)',
+      () async {
+    Future<CaregiverReminderLaunch> at(Duration after) =>
+        CaregiverReminderLauncher(
+                clock: () => scheduledAt.add(after),
+                repository: FakeReminderRepo(),
+                store: FakeStore(schedule: losartan))
+            .prepare(7);
+    expect(await at(const Duration(minutes: 120)), isA<OpenDoseReminder>());
+    final late = await at(const Duration(minutes: 120, microseconds: 1));
+    expect((late as OpenReceivedReminder).reason, 'expired');
+  });
+
+  test('liều đã quá 120 phút → hộp thư (expired), không bung màn nhắc (AC9)',
+      () async {
+    final old = DateTime.now().toUtc().subtract(const Duration(hours: 3));
+    final repo = FakeReminderRepo(detail: {
+      'id': 7,
+      'patient_id': 'me',
+      'schedule_id': 1,
+      'scheduled_at': old.toIso8601String(),
+      'medication_name': 'Losartan',
+      'sender_name': 'Con Nam',
+    });
+    final launch = await CaregiverReminderLauncher(
+            repository: repo, store: FakeStore(schedule: losartan))
+        .prepare(7);
+    expect(launch, isA<OpenReceivedReminder>());
+    expect((launch as OpenReceivedReminder).reason, 'expired');
+    expect(repo.marked, [7]);
   });
 }

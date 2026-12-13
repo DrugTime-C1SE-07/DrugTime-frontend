@@ -18,6 +18,7 @@ import '../../medication/domain/entities/medication.dart';
 import '../../medication/presentation/widgets/drug_catalog_sheet.dart';
 import '../../medication/presentation/widgets/drug_info_sheet.dart';
 import '../../patient_dose_reminders/data/patient_dose_reminder_repository.dart';
+import '../../patient_dose_reminders/presentation/patient_dose_reminder_controller.dart';
 import '../domain/monitor_digest.dart';
 import '../domain/monitor_models.dart';
 import 'patient_monitor_controller.dart';
@@ -308,6 +309,22 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
     }
   }
 
+  /// Câu giải thích khi không thể nhắc: chỉ nhắc từ phút 30 đến phút 120 sau giờ uống,
+  /// tối đa 3 lần; quá 120 phút liều chỉ còn trong lịch sử.
+  String? _blockedText(PatientMonitorController controller, OccurrenceKey key) {
+    final block = controller.reminders.blocked(key);
+    if (block == null) return null;
+    final opensAt = block.opensAt;
+    return switch (block.kind) {
+      ReminderBlockKind.notOpen => opensAt == null
+          ? 'Chưa tới thời gian nhắc.'
+          : 'Có thể nhắc từ ${monitorTime(opensAt)}.',
+      ReminderBlockKind.closed =>
+        'Đã qua thời gian nhắc. Liều được ghi nhận trong lịch sử.',
+      ReminderBlockKind.limitReached => 'Đã nhắc đủ 3 lần cho liều này.',
+    };
+  }
+
   Future<void> _nudge(
       PatientMonitorController controller, OccurrenceKey key) async {
     final reminders = controller.reminders;
@@ -508,6 +525,7 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
     final key =
         focus == null ? null : (focus.scheduleId, focus.scheduledAt.toUtc());
     final reminders = controller.reminders;
+    final blockedText = key == null ? null : _blockedText(controller, key);
     return [
       Row(children: [
         Expanded(
@@ -518,7 +536,9 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
             color: const Color(0xFFB4561E),
             onTap: attention.isEmpty || key == null
                 ? null
-                : reminders.busy(key) || reminders.wait(key) > Duration.zero
+                : reminders.busy(key) ||
+                        reminders.wait(key) > Duration.zero ||
+                        blockedText != null
                     ? null
                     : () => _nudge(controller, key),
           ),
@@ -543,7 +563,9 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
         receipt: key == null ? null : reminders.receipt(key),
         wait: key == null ? Duration.zero : reminders.wait(key),
         busy: key != null && reminders.busy(key),
-        message: key == null ? null : reminders.message(key),
+        message:
+            key == null || blockedText != null ? null : reminders.message(key),
+        blockedText: blockedText,
         onNudge: key == null ? null : () => _nudge(controller, key),
       ),
       const SizedBox(height: 16),
@@ -615,6 +637,8 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
     final canRemind = dose.takenAt == null &&
         dose.scheduledAt.isBefore(now) &&
         dose.scheduledAt.isAfter(now.subtract(const Duration(days: 30)));
+    final blockedText = canRemind ? _blockedText(controller, key) : null;
+
     return [
       DoseDetailView(
         dose: dose,
@@ -625,7 +649,8 @@ class _PatientMonitorScreenState extends State<PatientMonitorScreen> {
         canRemind: canRemind,
         wait: reminder.wait(key),
         busy: reminder.busy(key),
-        message: reminder.message(key),
+        message: blockedText == null ? reminder.message(key) : null,
+        blockedText: blockedText,
         onNudge: () => _nudge(controller, key),
       ),
     ];

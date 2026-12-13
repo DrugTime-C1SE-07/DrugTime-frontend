@@ -80,6 +80,10 @@ class ScreenRepo extends PatientMonitorRepository {
     this.drugError,
     this.foodError,
     this.interactionsGate,
+    this.realWindow = false,
+    this.windowStart,
+    this.remaining = 3,
+    this.sendDetail,
   }) : super(ApiClient(
             baseUrl: Uri.parse('https://test.invalid'),
             httpClient: MockClient((r) async => _respond(r))));
@@ -92,6 +96,13 @@ class ScreenRepo extends PatientMonitorRepository {
   Object? drugError;
   Object? foodError;
   Completer<void>? interactionsGate;
+
+  /// false: cửa sổ nhắc giả còn mở tới sau [screenNow] để các test cũ bấm Nhắc được;
+  /// true: đúng contract [giờ dự kiến + 30 phút, + 120 phút].
+  bool realWindow;
+  DateTime? windowStart;
+  int remaining;
+  String? sendDetail;
   int interactionCalls = 0;
   int sends = 0, statusCalls = 0, mealCalls = 0;
   static ScreenRepo? _active;
@@ -118,21 +129,34 @@ class ScreenRepo extends PatientMonitorRepository {
   Future<http.Response> _handle(http.Request r) async {
     if (r.url.path.endsWith('/dose-reminders/status')) {
       statusCalls++;
+      final at = DateTime.parse(r.url.queryParameters['scheduled_at']!);
       return _json({
         'patient_id': 'mother',
         'schedule_id': int.parse(r.url.queryParameters['schedule_id']!),
         'scheduled_at': r.url.queryParameters['scheduled_at'],
         'last_reminder': reminded ? _receipt() : null,
+        'reminders_sent': 3 - remaining,
+        'reminders_remaining': remaining,
+        'max_reminders': 3,
+        'reminder_window_start':
+            (windowStart ?? at.add(const Duration(minutes: 30)))
+                .toIso8601String(),
+        'reminder_window_end': (realWindow
+                ? at.add(const Duration(minutes: 120))
+                : screenNow.add(const Duration(hours: 1)))
+            .toIso8601String(),
       }, 200);
     }
     if (r.method == 'POST' && r.url.path.endsWith('/dose-reminders')) {
-      if (sendStatus == 429) {
+      if (sendStatus == 429 && sendDetail == null) {
         return http.Response(jsonEncode({'detail': 'cooldown'}), 429, headers: {
           'content-type': 'application/json',
           'retry-after': '600'
         });
       }
-      if (sendStatus >= 400) return _json({'detail': 'loi'}, sendStatus);
+      if (sendStatus >= 400) {
+        return _json({'detail': sendDetail ?? 'loi'}, sendStatus);
+      }
       sends++;
       reminded = true;
       return _json(_receipt(), 201);
@@ -504,6 +528,60 @@ void main() {
       expect(gardenMood(tester), GardenMood.missed);
     });
   }
+
+  testWidgets(
+      'liều bỏ lỡ quá 120 phút: nút Nhắc tắt, ghi nhận lịch sử, vẫn hiện Bỏ lỡ (AC8)',
+      (tester) async {
+    final repo = ScreenRepo(day: Day.missed, realWindow: true);
+    await pumpMonitor(tester, repo);
+    final button =
+        tester.widget<ButtonStyleButton>(find.byKey(const Key('nudge-button')));
+    expect(button.onPressed, isNull);
+    expect(
+        find.text('Đã qua thời gian nhắc. Liều được ghi nhận trong lịch sử.'),
+        findsOneWidget);
+    expect(find.text('Bỏ lỡ'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('quick-nudge')));
+    await tester.tap(find.byKey(const Key('nudge-button')),
+        warnIfMissed: false);
+    await tester.pump();
+    expect(repo.sends, 0);
+  });
+
+  testWidgets('đã nhắc đủ 3 lần: nút Nhắc tắt kèm lý do (AC8)', (tester) async {
+    final repo = ScreenRepo(day: Day.missed, reminded: true, remaining: 0);
+    await pumpMonitor(tester, repo);
+    expect(find.text('Đã nhắc đủ 3 lần cho liều này.'), findsOneWidget);
+    final button =
+        tester.widget<ButtonStyleButton>(find.byKey(const Key('nudge-button')));
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('chưa tới phút 30: nút Nhắc tắt, báo giờ có thể nhắc (AC8)',
+      (tester) async {
+    final repo = ScreenRepo(
+        day: Day.overdue,
+        windowStart: screenNow.add(const Duration(minutes: 10)));
+    await pumpMonitor(tester, repo);
+    expect(find.text('Có thể nhắc từ 09:10.'), findsOneWidget);
+    final button =
+        tester.widget<ButtonStyleButton>(find.byKey(const Key('nudge-button')));
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets(
+      'server trả 429 reminder_limit_reached: báo đủ số lần, không đếm ngược (AC8)',
+      (tester) async {
+    final repo = ScreenRepo(
+        day: Day.missed, sendStatus: 429, sendDetail: 'reminder_limit_reached');
+    await pumpMonitor(tester, repo);
+    await tester.tap(find.byKey(const Key('nudge-button')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Đã nhắc đủ 3 lần cho liều này.'), findsOneWidget);
+    expect(find.textContaining('Nhắc lại sau'), findsNothing);
+  });
 
   testWidgets(
       'R2d: uống bù — card xanh theo taken_at, chip Muộn, ăn mừng (AC5)',

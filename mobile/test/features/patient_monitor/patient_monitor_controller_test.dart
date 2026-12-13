@@ -157,6 +157,13 @@ String statusBody({bool reminded = false}) => jsonEncode({
               'status': 'dispatched',
             }
           : null,
+      'reminders_sent': reminded ? 1 : 0,
+      'reminders_remaining': reminded ? 2 : 3,
+      'max_reminders': 3,
+      'reminder_window_start':
+          losartanAt.add(const Duration(minutes: 30)).toIso8601String(),
+      'reminder_window_end':
+          losartanAt.add(const Duration(minutes: 120)).toIso8601String(),
     });
 
 Future<void> settle() async {

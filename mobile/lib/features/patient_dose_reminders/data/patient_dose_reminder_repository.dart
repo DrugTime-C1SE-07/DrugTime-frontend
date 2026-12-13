@@ -20,11 +20,27 @@ class ReminderReceipt {
           json['status'] as String);
 }
 
+/// Trạng thái nhắc của chính người thân cho một lần uống (`GET .../dose-reminders/status`).
+class ReminderState {
+  ReminderState(
+      {required this.last,
+      required this.sent,
+      required this.remaining,
+      required this.max,
+      required this.windowStart,
+      required this.windowEnd});
+  final ReminderReceipt? last;
+  final int sent, remaining, max;
+
+  /// Cửa sổ nhắc [giờ dự kiến + 30 phút, + 120 phút], cả hai mốc đều được gửi.
+  final DateTime windowStart, windowEnd;
+}
+
 class PatientDoseReminderRepository {
   PatientDoseReminderRepository(this.api);
   final ApiClient api;
 
-  Future<ReminderReceipt?> status(String patientId, OccurrenceKey key) async {
+  Future<ReminderState> status(String patientId, OccurrenceKey key) async {
     final json =
         await api.getJson('/patients/$patientId/dose-reminders/status', query: {
       'schedule_id': '${key.$1}',
@@ -36,9 +52,31 @@ class PatientDoseReminderRepository {
             key.$2.toUtc()) {
       throw const FormatException('Unexpected reminder state');
     }
-    return json['last_reminder'] == null
-        ? null
-        : _receipt(json['last_reminder'], patientId, key);
+    final sent = json['reminders_sent'],
+        remaining = json['reminders_remaining'],
+        max = json['max_reminders'],
+        start = json['reminder_window_start'],
+        end = json['reminder_window_end'];
+    if (sent is! int ||
+        remaining is! int ||
+        max is! int ||
+        sent < 0 ||
+        remaining < 0 ||
+        remaining > max ||
+        start is! String ||
+        end is! String) {
+      throw const FormatException('Unexpected reminder state');
+    }
+    return ReminderState(
+      last: json['last_reminder'] == null
+          ? null
+          : _receipt(json['last_reminder'], patientId, key),
+      sent: sent,
+      remaining: remaining,
+      max: max,
+      windowStart: DateTime.parse(start).toUtc(),
+      windowEnd: DateTime.parse(end).toUtc(),
+    );
   }
 
   ReminderReceipt _receipt(Object? json, String patientId, OccurrenceKey key) {
