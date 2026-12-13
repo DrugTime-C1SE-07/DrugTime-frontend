@@ -29,10 +29,19 @@ final class OpenReceivedReminder extends CaregiverReminderLaunch {
 /// Xác nhận "Đã uống" đi qua luồng nhắc thuốc có sẵn (outbox cục bộ, idempotent theo
 /// `(medication_schedule_id, scheduled_at)` và `client_uuid`); launcher không ghi liều.
 class CaregiverReminderLauncher {
-  CaregiverReminderLauncher({required this.repository, required this.store});
+  CaregiverReminderLauncher(
+      {required this.repository,
+      required this.store,
+      DateTime Function()? clock})
+      : clock = clock ?? DateTime.now;
+
+  /// Quá giờ dự kiến + 120 phút liều đã là bỏ lỡ (QD-03): chỉ còn trong lịch sử, không nhắc
+  /// lại bằng màn nhắc toàn màn hình (QD-26 không phát lại nhắc đã hết hạn).
+  static const reminderExpiry = Duration(minutes: 120);
 
   final PatientDoseReminderRepository repository;
   final LocalMedicationStore? store;
+  final DateTime Function() clock;
 
   Future<CaregiverReminderLaunch> prepare(int reminderId) async {
     final Map<String, dynamic> detail;
@@ -62,6 +71,9 @@ class CaregiverReminderLauncher {
       await repository.markRead(reminderId);
     } on ApiException {
       // Không chặn việc mở lời nhắc: hộp thư vẫn hiện "chưa đọc" và đánh dấu lại khi mở.
+    }
+    if (clock().toUtc().isAfter(scheduledAt.add(reminderExpiry))) {
+      return OpenReceivedReminder(reminderId, 'expired');
     }
 
     final local = store;

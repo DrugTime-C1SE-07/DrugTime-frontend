@@ -19,7 +19,7 @@ import '../core/notification/device_token_coordinator_test.dart'
 import '../features/reminder/notification_navigation_flow_test.dart'
     show FakeTestKeyguardPlatform;
 import '../features/patient_dose_reminders/caregiver_reminder_launcher_test.dart'
-    show FakeStore, losartan, scheduledAt;
+    show FakeStore, losartan;
 
 void main() {
   testWidgets(
@@ -31,7 +31,11 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    // App dùng đồng hồ thật: lần uống phải còn trong hạn 120 phút mới mở màn nhắc (AC9).
+    final scheduledAt =
+        DateTime.now().toUtc().subtract(const Duration(minutes: 40));
     final requests = <String>[];
+
     final api = ApiClient(
         baseUrl: Uri.parse('https://test.invalid'),
         httpClient: MockClient((r) async {

@@ -21,6 +21,7 @@ class DoseDetailView extends StatelessWidget {
     this.wait = Duration.zero,
     this.busy = false,
     this.message,
+    this.blockedText,
     this.onNudge,
   });
 
@@ -32,6 +33,9 @@ class DoseDetailView extends StatelessWidget {
   final bool canRemind, busy;
   final Duration wait;
   final String? message;
+
+  /// Lý do không thể nhắc (ngoài cửa sổ 30–120 phút hoặc đã đủ số lần); có thì tắt nút.
+  final String? blockedText;
   final VoidCallback? onNudge;
 
   static const _weekday = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -81,7 +85,9 @@ class DoseDetailView extends StatelessWidget {
           const SizedBox(height: 8),
           FilledButton.icon(
             key: const Key('detail-nudge'),
-            onPressed: busy || wait > Duration.zero ? null : onNudge,
+            onPressed: busy || wait > Duration.zero || blockedText != null
+                ? null
+                : onNudge,
             icon: const Icon(Icons.notifications_active_outlined),
             label: Text(busy
                 ? 'Đang gửi…'
@@ -91,7 +97,13 @@ class DoseDetailView extends StatelessWidget {
             style:
                 FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           ),
-          if (message != null)
+          if (blockedText != null)
+            Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(blockedText!,
+                    key: const Key('detail-nudge-blocked'),
+                    style: AppTextStyles.caption)),
+          if (message != null && message != blockedText)
             Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(message!, style: AppTextStyles.caption)),

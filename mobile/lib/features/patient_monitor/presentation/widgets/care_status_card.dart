@@ -21,6 +21,7 @@ class CareStatusCard extends StatelessWidget {
     this.wait = Duration.zero,
     this.busy = false,
     this.message,
+    this.blockedText,
     this.onNudge,
   });
 
@@ -34,7 +35,12 @@ class CareStatusCard extends StatelessWidget {
   final Duration wait;
   final bool busy;
   final String? message;
+
+  /// Lý do không thể nhắc (ngoài cửa sổ 30–120 phút hoặc đã đủ số lần); có thì tắt nút.
+  final String? blockedText;
   final VoidCallback? onNudge;
+
+  bool get _disabled => busy || wait > Duration.zero || blockedText != null;
 
   @override
   Widget build(BuildContext context) {
@@ -81,16 +87,16 @@ class CareStatusCard extends StatelessWidget {
           body: missed
               ? lateText
               : '$lateText\nCó thể đã uống nhưng điện thoại chưa đồng bộ.',
-          action: FilledButton.icon(
+          action: _withReason(FilledButton.icon(
             key: const Key('nudge-button'),
-            onPressed: busy || wait > Duration.zero ? null : onNudge,
+            onPressed: _disabled ? null : onNudge,
             icon: const Icon(Icons.notifications_active_outlined),
             label: Text(busy ? 'Đang gửi…' : 'Nhắc $name'),
             style: FilledButton.styleFrom(
                 backgroundColor:
                     missed ? const Color(0xFFB91C1C) : const Color(0xFFB4561E),
                 minimumSize: const Size.fromHeight(48)),
-          ),
+          )),
         );
       case CareMood.nudged:
         final r = receipt;
@@ -104,9 +110,9 @@ class CareStatusCard extends StatelessWidget {
               ? 'Đã nhắc $name'
               : 'Đã nhắc $name lúc ${monitorTime(r.requestedAt)}',
           body: 'Đang chờ $name bấm "Đã uống" cho liều $time',
-          action: FilledButton.tonalIcon(
+          action: _withReason(FilledButton.tonalIcon(
             key: const Key('nudge-button'),
-            onPressed: busy || wait > Duration.zero ? null : onNudge,
+            onPressed: _disabled ? null : onNudge,
             icon: const Icon(Icons.schedule),
             label: Text(wait > Duration.zero
                 ? 'Nhắc lại sau ${_countdown(wait)}'
@@ -115,7 +121,7 @@ class CareStatusCard extends StatelessWidget {
                     : 'Đã nhắc · ${formatDelay(ago)} trước · Nhắc lại'),
             style:
                 FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          ),
+          )),
         );
       case CareMood.recovered:
         final taken = dose.takenAt!;
@@ -134,6 +140,17 @@ class CareStatusCard extends StatelessWidget {
       case CareMood.ok:
         return const SizedBox.shrink();
     }
+  }
+
+  Widget _withReason(Widget button) {
+    final reason = blockedText;
+    if (reason == null) return button;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      button,
+      const SizedBox(height: 8),
+      Text(reason,
+          key: const Key('nudge-blocked'), style: AppTextStyles.caption),
+    ]);
   }
 
   static String _countdown(Duration d) {
