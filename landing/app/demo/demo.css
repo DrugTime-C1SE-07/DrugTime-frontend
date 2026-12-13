@@ -1,0 +1,8 @@
+.demo { padding-top: var(--space-xl); }
+.demo__inner { display: grid; gap: var(--space-md); max-width: 64rem; }
+.demo__video {
+  width: 100%; height: auto; aspect-ratio: 16 / 9; display: block;
+  background: var(--color-night); border-radius: var(--radius-card-lg); box-shadow: var(--shadow-float);
+}
+.demo__links { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-lg); }
+.demo__links a { padding-block: var(--space-2xs); color: var(--color-brand); text-decoration: underline; text-underline-offset: 0.2em; }
