@@ -30,7 +30,7 @@ export default function DemoPage() {
           controls
           playsInline
           preload="metadata"
-          aria-label="Video demo ứng dụng DrugTime, dài 2 phút 32 giây, không có tiếng"
+          aria-label="Video demo ứng dụng DrugTime, dài 2 phút 51 giây, có lời dẫn tiếng Việt"
         />
         <p className="demo__links">
           <a href={VIDEO_SRC}>Không xem được? Mở file video</a>
