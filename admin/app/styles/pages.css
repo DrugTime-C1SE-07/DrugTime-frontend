@@ -8,8 +8,7 @@
 
 .dashboard-page,
 .catalog-admin,
-.access-logs-page,
-.deletion-queue {
+.access-logs-page {
   display: grid;
   gap: var(--space-5);
   min-width: 0;
@@ -898,160 +897,6 @@
   font-size: var(--fs-secondary);
 }
 
-/* ================= Yêu cầu xóa dữ liệu ================= */
-
-.deletion-queue__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.deletion-queue__total {
-  color: var(--color-secondary-text);
-}
-
-.deletion-queue__total strong {
-  margin-left: 4px;
-  padding: 2px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
-  font-family: var(--font-mono);
-}
-
-.medication-table-card {
-  min-width: 0;
-  overflow: hidden;
-  overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.deletion-queue__table {
-  width: 100%;
-  min-width: 640px;
-  border-collapse: collapse;
-  font-size: var(--fs-body);
-  text-align: left;
-}
-
-.deletion-queue__caption {
-  padding: var(--space-4) var(--space-5) var(--space-3);
-  color: var(--color-muted);
-  font-size: var(--fs-meta);
-  text-align: left;
-}
-
-.deletion-queue__table thead th {
-  padding: var(--space-3) var(--space-5);
-  border-block: 1px solid var(--color-border);
-  background: var(--color-surface-muted);
-  color: var(--color-secondary-text);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.deletion-queue__table tbody td {
-  padding: var(--space-3) var(--space-5);
-  border-bottom: 1px solid var(--color-border-subtle);
-  font-variant-numeric: tabular-nums;
-}
-
-.deletion-queue__table tbody tr {
-  animation: rise-in var(--dur-reveal) var(--ease-out) both;
-  transition: background-color var(--dur-color) var(--ease-color);
-}
-
-.deletion-queue__table tbody tr:nth-child(2) { animation-delay: 30ms; }
-.deletion-queue__table tbody tr:nth-child(3) { animation-delay: 60ms; }
-.deletion-queue__table tbody tr:nth-child(4) { animation-delay: 90ms; }
-.deletion-queue__table tbody tr:nth-child(n + 5) { animation-delay: 120ms; }
-
-.deletion-queue__table tbody tr:hover {
-  background: var(--color-hover);
-}
-
-.deletion-queue__table tbody td:first-child,
-.deletion-queue__table time {
-  font-family: var(--font-mono);
-  font-size: var(--fs-secondary);
-}
-
-.deletion-queue__user-id {
-  color: var(--color-secondary-text);
-  font-family: var(--font-mono);
-  font-size: var(--fs-secondary);
-  overflow-wrap: anywhere;
-}
-
-.deletion-queue__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-}
-
-.deletion-queue__badge::before {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-warning-icon);
-  content: "";
-}
-
-.deletion-queue__pagination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  color: var(--color-secondary-text);
-  font-size: var(--fs-secondary);
-}
-
-.deletion-queue__pagination > span {
-  padding: 6px var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
-  font-family: var(--font-mono);
-  font-weight: 600;
-}
-
-.deletion-queue__status {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-3);
-  padding: var(--space-10) var(--space-6);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-  color: var(--color-secondary-text);
-  text-align: center;
-  animation: fade-in var(--dur-reveal) var(--ease-out) both;
-}
-
-.deletion-queue__status--error {
-  border-style: solid;
-  border-color: var(--color-danger-soft);
-  color: var(--color-danger);
-}
-
-.deletion-queue__status--error p {
-  font-weight: 600;
-}
-
 /* ================= Giảm chuyển động ================= */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1069,10 +914,8 @@
   .sync-donut__seg,
   .sync-chart__tooltip,
   .interaction-frame3-table tbody tr,
-  .deletion-queue__table tbody tr,
   .access-logs-error-banner,
-  .access-logs-validation-error,
-  .deletion-queue__status {
+  .access-logs-validation-error {
     animation: none;
   }
 }
@@ -1140,16 +983,15 @@
   box-shadow: inset 0 -1px 0 var(--color-border);
 }
 
-/* Nhật ký truy cập, yêu cầu xóa: cùng kiểu "chỉ thân bảng cuộn" như danh mục. */
+/* Nhật ký truy cập: cùng kiểu "chỉ thân bảng cuộn" như danh mục. */
 @media (min-width: 1024px) and (min-height: 640px) {
-  .access-logs-page,
-  .deletion-queue {
+  .access-logs-page {
     display: flex;
     flex-direction: column;
     height: calc(100dvh - var(--topbar-height) - var(--space-6) - var(--space-10));
   }
 
-  :is(.access-logs-page, .deletion-queue) > * {
+  .access-logs-page > * {
     flex: none;
   }
 
@@ -1171,17 +1013,9 @@
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
   }
-
-  .deletion-queue > .medication-table-card {
-    flex: 0 1 auto;
-    min-height: 200px;
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
 }
 
-.access-logs-page .interaction-frame3-table thead th,
-.deletion-queue__table thead th {
+.access-logs-page .interaction-frame3-table thead th {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -1190,11 +1024,6 @@
 .access-logs-page .interaction-frame3-table thead th {
   border-bottom: 0;
   box-shadow: inset 0 -1px 0 var(--color-border);
-}
-
-.deletion-queue__table thead th {
-  border-block: 0;
-  box-shadow: inset 0 1px 0 var(--color-border), inset 0 -1px 0 var(--color-border);
 }
 
 /* Tổng quan: bảng lần đồng bộ cuộn trong khung riêng, tiêu đề cột đứng yên. */
