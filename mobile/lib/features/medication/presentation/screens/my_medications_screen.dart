@@ -270,103 +270,121 @@ class _MyMedicationsScreenState extends State<MyMedicationsScreen>
       color: SimpleModeColors.surfaceMuted,
       child: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            Row(children: [
-              Expanded(
-                  child: Text('Thuốc của tôi',
-                      style:
-                          SimpleModeTextStyles.title.copyWith(fontSize: 32))),
-              IconButton.filled(
-                tooltip: 'Thêm thuốc',
-                style: IconButton.styleFrom(minimumSize: const Size.square(56)),
-                onPressed: _openAddMedication,
-                icon: const Icon(LucideIcons.plus),
-              ),
-            ]),
-            const SizedBox(height: 16),
-            if (controller.isLoading && controller.medications.isEmpty)
-              const Center(child: CircularProgressIndicator())
-            else if (controller.loadError != null)
-              TextButton(
-                  onPressed: controller.load,
-                  child: const Text('Không tải được thuốc · Thử lại'))
-            else if (controller.medications.isEmpty)
-              FilledButton(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Expanded(
+                    child: Text('Thuốc của tôi',
+                        style:
+                            SimpleModeTextStyles.title.copyWith(fontSize: 32))),
+                IconButton.filled(
+                  tooltip: 'Thêm thuốc',
+                  style:
+                      IconButton.styleFrom(minimumSize: const Size.square(56)),
                   onPressed: _openAddMedication,
-                  child: const Text('Thêm thuốc')),
-            if (interaction.hasError && controller.medications.isNotEmpty)
-              TextButton(
-                  onPressed: retry,
-                  child: const Text('Không tải được tương tác · Thử lại')),
-            for (final (label, items) in sections)
-              if (items.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 12),
-                  child: Semantics(
-                    header: true,
-                    child: Text(label, style: SimpleModeTextStyles.heading),
-                  ),
+                  icon: const Icon(LucideIcons.plus),
                 ),
-                for (final medication in items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Material(
-                      key: ValueKey('simple-medication-${medication.id}'),
-                      color: SimpleModeColors.surface,
-                      borderRadius: BorderRadius.circular(24),
-                      elevation: 2,
-                      shadowColor: Colors.black26,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(24),
-                        onTap: () => _openMedicationDetail(medication),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(children: [
-                                  MedicationAppearanceTile(
-                                      medication: medication, size: 56),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                      child: Column(
+              ]),
+              const SizedBox(height: 16),
+              Expanded(
+                  child: ListView(
+                padding: const EdgeInsets.only(bottom: 24),
+                children: [
+                  if (controller.isLoading && controller.medications.isEmpty)
+                    const Center(child: CircularProgressIndicator())
+                  else if (controller.loadError != null)
+                    TextButton(
+                        onPressed: controller.load,
+                        child: const Text('Không tải được thuốc · Thử lại'))
+                  else if (controller.medications.isEmpty)
+                    FilledButton(
+                        onPressed: _openAddMedication,
+                        child: const Text('Thêm thuốc')),
+                  if (interaction.hasError && controller.medications.isNotEmpty)
+                    TextButton(
+                        onPressed: retry,
+                        child:
+                            const Text('Không tải được tương tác · Thử lại')),
+                  for (final (label, items) in sections)
+                    if (items.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 12),
+                        child: Semantics(
+                          header: true,
+                          child:
+                              Text(label, style: SimpleModeTextStyles.heading),
+                        ),
+                      ),
+                      for (final medication in items)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Material(
+                            key: ValueKey('simple-medication-${medication.id}'),
+                            color: SimpleModeColors.surface,
+                            borderRadius: BorderRadius.circular(24),
+                            elevation: 2,
+                            shadowColor: Colors.black26,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(24),
+                              onTap: () => _openMedicationDetail(medication),
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(medication.name,
-                                          style: SimpleModeTextStyles.title),
-                                      const SizedBox(height: 4),
-                                      Text(simpleMedicationSummary(medication),
-                                          style: SimpleModeTextStyles.body),
-                                    ],
-                                  )),
-                                  const SizedBox(width: 8),
-                                  const Icon(LucideIcons.chevronRight,
-                                      size: 20),
-                                ]),
-                                if (medication.isActive &&
-                                    medication.isLowStock &&
-                                    (NotificationPreferencesScope.maybeOf(
-                                                context)
-                                            ?.reminders
-                                            .lowStockAlerts ??
-                                        true))
-                                  _simpleWarningLabel(
-                                      'Còn ${medication.stockRemaining} ${medication.unit} — sắp hết'),
-                                if (medication.isActive &&
-                                    simpleMedicationFindings(
-                                            interaction.data, medication)
-                                        .isNotEmpty)
-                                  _simpleWarningLabel('Có cảnh báo tương tác'),
-                              ]),
+                                      Row(children: [
+                                        MedicationAppearanceTile(
+                                            medication: medication, size: 56),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                            child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(medication.name,
+                                                style:
+                                                    SimpleModeTextStyles.title),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                                simpleMedicationSummary(
+                                                    medication),
+                                                style:
+                                                    SimpleModeTextStyles.body),
+                                          ],
+                                        )),
+                                        const SizedBox(width: 8),
+                                        const Icon(LucideIcons.chevronRight,
+                                            size: 20),
+                                      ]),
+                                      if (medication.isActive &&
+                                          medication.isLowStock &&
+                                          (NotificationPreferencesScope.maybeOf(
+                                                      context)
+                                                  ?.reminders
+                                                  .lowStockAlerts ??
+                                              true))
+                                        _simpleWarningLabel(
+                                            'Còn ${medication.stockRemaining} ${medication.unit} — sắp hết'),
+                                      if (medication.isActive &&
+                                          simpleMedicationFindings(
+                                                  interaction.data, medication)
+                                              .isNotEmpty)
+                                        _simpleWarningLabel(
+                                            'Có cảnh báo tương tác'),
+                                    ]),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
-              ],
-          ],
+                    ],
+                ],
+              )),
+            ],
+          ),
         ),
       ),
     );

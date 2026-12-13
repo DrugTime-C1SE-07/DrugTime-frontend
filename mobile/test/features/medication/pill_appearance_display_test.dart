@@ -1,4 +1,5 @@
 import 'package:drugtime_mobile/app/theme/app_theme.dart';
+import 'package:drugtime_mobile/features/home/presentation/widgets/home_dose_timeline.dart';
 import 'package:drugtime_mobile/features/medication/data/repositories/in_memory_medication_repository.dart';
 import 'package:drugtime_mobile/features/medication/domain/entities/medication.dart';
 import 'package:drugtime_mobile/features/medication/presentation/screens/medication_detail_screen.dart';
@@ -25,6 +26,29 @@ const _plain = Medication(
 
 void main() {
   final chosen = _plain.withAppearance(PillShape.capsule, PillColor.orange);
+
+  testWidgets('dose uses the same shape, color and fallback as My Medications',
+      (tester) async {
+    for (final medication in [
+      _plain,
+      chosen,
+      _plain.withAppearance(null, PillColor.red),
+      _plain.withAppearance(PillShape.softgel, null)
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: Column(children: [
+        MedicationCard(medication: medication, onTap: () {}),
+        DoseIcon(medication: medication),
+      ]))));
+      final tiles = tester
+          .widgetList<PillAppearanceTile>(find.byType(PillAppearanceTile))
+          .toList();
+      expect(tiles, hasLength(2));
+      expect((tiles.last.shape, tiles.last.color, tiles.last.dosageForm),
+          (tiles.first.shape, tiles.first.color, tiles.first.dosageForm));
+    }
+  });
 
   Future<void> pumpCard(WidgetTester tester, Medication m) =>
       tester.pumpWidget(MaterialApp(

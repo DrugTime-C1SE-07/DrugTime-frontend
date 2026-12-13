@@ -270,6 +270,7 @@ class _MealSetupSheetState extends State<MealSetupSheet> {
                 child: DietarySheet(
                   session: widget.plan.session,
                   showTitle: false,
+                  showUnknownOption: false,
                   onSubmit: _dietary,
                 ),
               ),

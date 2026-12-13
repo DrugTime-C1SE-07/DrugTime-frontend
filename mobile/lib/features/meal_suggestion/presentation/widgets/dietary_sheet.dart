@@ -34,14 +34,20 @@ const int kMaxPreferences = 5;
 enum _RestrictionMode { none, list, unknown }
 
 class DietarySheet extends StatefulWidget {
-  const DietarySheet(
-      {super.key, required this.session, this.onSubmit, this.showTitle = true});
+  const DietarySheet({
+    super.key,
+    required this.session,
+    this.onSubmit,
+    this.showTitle = true,
+    this.showUnknownOption = true,
+  });
 
   final DietarySession session;
 
   /// Khác `null`: sheet được nhúng (sheet "Dumi cần biết"), gọi callback thay vì đóng route.
   final ValueChanged<DietaryAnswer>? onSubmit;
   final bool showTitle;
+  final bool showUnknownOption;
 
   @override
   State<DietarySheet> createState() => _DietarySheetState();
@@ -297,8 +303,9 @@ class _DietarySheetState extends State<DietarySheet> {
                       'Tôi ăn được hầu hết các món'),
                   _modeCard(_RestrictionMode.list, '🥗', 'Có, tôi cần kiêng',
                       'Chọn những món bạn tránh'),
-                  _modeCard(_RestrictionMode.unknown, '🤔', 'Chưa biết',
-                      'Mình sẽ khai sau'),
+                  if (widget.showUnknownOption)
+                    _modeCard(_RestrictionMode.unknown, '🤔', 'Chưa biết',
+                        'Mình sẽ khai sau'),
                   _grow(
                     switch (_mode) {
                       _RestrictionMode.list => Padding(

@@ -367,68 +367,60 @@ class InteractionWarningDialog extends StatelessWidget {
                 horizontal: AppSpacing.md,
                 vertical: AppSpacing.xs + 4,
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        side: const BorderSide(color: AppColors.border),
-                      ),
-                      child: const Text(
-                        'Quay lại chỉnh sửa',
-                        style: TextStyle(
-                          color: AppColors.ink,
-                          fontWeight: FontWeight.w600,
-                          fontSize: _minFontSize,
-                        ),
-                      ),
+              child: WarningActions(
+                back: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    side: const BorderSide(color: AppColors.border),
+                  ),
+                  child: const Text(
+                    'Quay lại chỉnh sửa',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w600,
+                      fontSize: _minFontSize,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    flex: 3,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isContraindicated
-                            ? const Color(0xFFDC2626)
-                            : const Color(0xFF01554F),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.check, size: 16),
-                          const SizedBox(width: 4),
-                          // Flexible: chữ phóng to thì xuống dòng thay vì tràn nút.
-                          Flexible(
-                            child: Text(
-                              isContraindicated
-                                  ? 'Xác nhận & Tiếp tục'
-                                  : 'Đã hiểu & Tiếp tục',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: _minFontSize,
-                              ),
-                            ),
+                ),
+                proceed: ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isContraindicated
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF01554F),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.check, size: 16),
+                      const SizedBox(width: 4),
+                      // Flexible: chữ phóng to thì xuống dòng thay vì tràn nút.
+                      Flexible(
+                        child: Text(
+                          isContraindicated
+                              ? 'Xác nhận & Tiếp tục'
+                              : 'Đã hiểu & Tiếp tục',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: _minFontSize,
                           ),
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ],

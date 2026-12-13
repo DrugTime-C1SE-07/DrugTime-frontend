@@ -14,7 +14,8 @@ import '../../../adherence_history/presentation/widgets/dose_timeline_rail.dart'
     show DrawnCheck, DrawnCheckReplay;
 import '../../../medication/domain/entities/medication.dart';
 import '../../../medication/presentation/state/medication_controller.dart';
-import '../../../medication/presentation/widgets/pill_appearance_icon.dart';
+import '../../../medication/presentation/widgets/medication_card.dart'
+    show MedicationAppearanceTile;
 import '../home_schedule_controller.dart';
 
 const _green = Color(0xFF16A052);
@@ -90,7 +91,10 @@ class _HomeDoseTimelineState extends State<HomeDoseTimeline> {
               trailing: TextButton(
                   onPressed: controller.load, child: const Text('Thử lại'))));
     }
-    final doses = controller.day?.doses ?? const <HistoryDose>[];
+    final doses = (controller.day?.doses ?? const <HistoryDose>[])
+        .where((dose) => showScheduledDose(context, dose, now,
+            confirmed: controller.isPending(dose)))
+        .toList();
     if (doses.isEmpty) {
       return _EmptySchedule(onAdd: widget.onAdd, onScan: widget.onScan);
     }
@@ -493,16 +497,28 @@ class _DoseRowState extends State<_DoseRow>
   }
 }
 
-/// Thuốc của một liều để lấy hình/màu đã chọn. `medicationId` của liều được so với cả id thuốc
-/// của người bệnh lẫn id danh mục; chỉ dùng khi khớp đúng một thuốc, còn lại trả `null` (icon
-/// mặc định) để không vẽ nhầm hình của thuốc khác.
+bool showScheduledDose(BuildContext context, HistoryDose dose, DateTime now,
+        {bool confirmed = false}) =>
+    confirmed ||
+    dose.status != HistoryDoseStatus.pending ||
+    dose.takenAt != null ||
+    !dose.scheduledAt.isAfter(now) ||
+    medicationOfDose(context, dose)?.isActive != false;
+
+/// Mã lịch xác định đúng bản ghi dù người dùng thêm cùng thuốc nhiều lần.
 Medication? medicationOfDose(BuildContext context, HistoryDose dose) {
   final meds = context
           .dependOnInheritedWidgetOfExactType<MedicationScope>()
           ?.notifier
           ?.medications ??
       const <Medication>[];
-  final id = '${dose.medicationId}';
+  for (final medication in meds) {
+    if (medication.schedules
+        .any((schedule) => schedule.id == dose.scheduleId)) {
+      return medication;
+    }
+  }
+  final id = dose.medicationId.toString();
   final byOwnId = meds.where((m) => m.id == id).toList();
   if (byOwnId.length == 1) return byOwnId.single;
   final byCatalog = meds.where((m) => m.catalogId == id).toList();
@@ -512,38 +528,30 @@ Medication? medicationOfDose(BuildContext context, HistoryDose dose) {
 /// Ô vuông chứa viên thuốc dùng trong dòng liều: hình/màu người bệnh chọn nếu có, không thì
 /// viên nang cam/trắng mặc định.
 class DoseIcon extends StatelessWidget {
-  const DoseIcon({super.key, this.muted = false, this.medication});
+  const DoseIcon(
+      {super.key, this.muted = false, this.medication, this.size = 44});
+  final double size;
   final bool muted;
   final Medication? medication;
 
   @override
   Widget build(BuildContext context) {
     final m = medication;
-    if (m != null && (m.pillShape != null || m.pillColor != null)) {
-      return Container(
-        key: const Key('dose-icon-appearance'),
-        width: 44,
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-            color: muted ? const Color(0xFFE6F3EF) : const Color(0xFFFFF0DF),
-            borderRadius: BorderRadius.circular(12)),
-        child: Opacity(
-          opacity: muted ? 0.55 : 1,
-          child: PillAppearanceIcon(
-              shape: m.pillShape,
-              color: m.pillColor,
-              dosageForm: m.dosageForm,
-              size: 28),
-        ),
+    if (m != null) {
+      return MedicationAppearanceTile(
+        medication: m,
+        size: size,
+        tileKey: m.pillShape != null || m.pillColor != null
+            ? const Key('dose-icon-appearance')
+            : null,
       );
     }
     return _defaultIcon();
   }
 
   Widget _defaultIcon() => Container(
-        width: 44,
-        height: 44,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
             color: muted ? const Color(0xFFE6F3EF) : const Color(0xFFFFF0DF),
             borderRadius: BorderRadius.circular(12)),

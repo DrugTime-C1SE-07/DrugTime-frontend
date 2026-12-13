@@ -2,12 +2,16 @@ import '../../../adherence_history/domain/entities/adherence_history.dart';
 import '../../../adherence_history/presentation/utils/adherence_history_format.dart';
 import '../home_schedule_controller.dart';
 
-/// Lời chào theo giờ Việt Nam: trước 11h sáng, từ 18h tối, còn lại trưa.
+/// Lời chào theo phút trong ngày ở Việt Nam. Icon đêm giữ mốc 18:00.
 ({String text, bool night}) homeGreeting(DateTime now) {
-  final hour = HistoryFormat.vietnam(now).hour;
-  if (hour < 11) return (text: 'Chào buổi sáng', night: false);
-  if (hour >= 18) return (text: 'Chào buổi tối', night: true);
-  return (text: 'Chào buổi trưa', night: false);
+  final minute = HomePetSignals.minutesOf(now);
+  final text = switch (minute) {
+    <= 10 * 60 => 'Chào buổi sáng',
+    <= 12 * 60 => 'Chào buổi trưa',
+    <= 18 * 60 => 'Chào buổi chiều',
+    _ => 'Chào buổi tối',
+  };
+  return (text: text, night: minute >= 18 * 60);
 }
 
 /// Pha ngày đêm của pet theo giờ Việt Nam.

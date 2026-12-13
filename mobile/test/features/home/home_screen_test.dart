@@ -111,10 +111,9 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets(
-      'banner changes directly from morning to noon to night in Vietnam',
+  testWidgets('banner updates through all four greetings in Vietnam',
       (tester) async {
-    var now = DateTime.utc(2026, 11, 16, 3, 59);
+    var now = DateTime.utc(2026, 11, 16, 3);
     final schedule = HomeScheduleController(
       null,
       null,
@@ -129,14 +128,21 @@ void main() {
     await showHome(tester, profile, schedule: schedule);
     expect(find.textContaining('Chào buổi sáng'), findsOneWidget);
 
-    now = DateTime.utc(2026, 11, 16, 4);
+    now = DateTime.utc(2026, 11, 16, 3, 1);
     await tester.pump(const Duration(minutes: 1));
     expect(find.textContaining('Chào buổi trưa'), findsOneWidget);
 
+    now = DateTime.utc(2026, 11, 16, 5, 1);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.textContaining('Chào buổi chiều'), findsOneWidget);
+
     now = DateTime.utc(2026, 11, 16, 11);
     await tester.pump(const Duration(minutes: 1));
+    expect(find.textContaining('Chào buổi chiều'), findsOneWidget);
+
+    now = DateTime.utc(2026, 11, 16, 11, 1);
+    await tester.pump(const Duration(minutes: 1));
     expect(find.textContaining('Chào buổi tối'), findsOneWidget);
-    expect(find.textContaining('Chào buổi chiều'), findsNothing);
   });
 
   testWidgets('skeleton transitions to real name and empty schedule',

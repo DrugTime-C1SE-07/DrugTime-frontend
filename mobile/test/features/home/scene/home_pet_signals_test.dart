@@ -35,6 +35,25 @@ HomeScheduleController _controller(List<HistoryDose> doses) {
 }
 
 void main() {
+  test('lời chào đổi theo các mốc phút ở Việt Nam', () {
+    for (final (hour, minute, period) in [
+      (0, 0, 'sáng'),
+      (10, 0, 'sáng'),
+      (10, 1, 'trưa'),
+      (12, 0, 'trưa'),
+      (12, 1, 'chiều'),
+      (17, 0, 'chiều'),
+      (17, 1, 'chiều'),
+      (18, 0, 'chiều'),
+      (18, 1, 'tối'),
+      (23, 59, 'tối'),
+    ]) {
+      final instant = DateTime.utc(2026, 12, 13, hour - 7, minute);
+      expect(homeGreeting(instant).text, 'Chào buổi $period');
+      expect(homeGreeting(instant.toLocal()).text, 'Chào buổi $period');
+    }
+  });
+
   test(
       'pha đêm theo giờ Việt Nam, kể cả khi thời điểm truyền vào là giờ địa phương (AC12)',
       () {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
-import '../../../../shared/widgets/pill_icon.dart';
+import '../../../home/presentation/widgets/home_dose_timeline.dart'
+    show DoseIcon, medicationOfDose;
 import '../../domain/entities/adherence_history.dart';
 import '../utils/adherence_history_format.dart';
 import '../utils/reminder_palette.dart';
@@ -150,13 +151,15 @@ class DoseHistoryTile extends StatelessWidget {
                     child: prototypeStyle
                         ? _prototypeRow(
                             clock: clock,
+                            context: context,
                             state: state,
                             statusColor: color,
                             narrow: MediaQuery.sizeOf(context).width < 360,
                           )
                         : Row(
                             children: [
-                              const PillTile(colored: true),
+                              DoseIcon(
+                                  medication: medicationOfDose(context, dose)),
                               const SizedBox(width: 12),
                               Expanded(
                                   child: compact
@@ -199,6 +202,7 @@ class DoseHistoryTile extends StatelessWidget {
   }
 
   Widget _prototypeRow({
+    required BuildContext context,
     required String clock,
     required Widget state,
     required Color statusColor,
@@ -207,7 +211,9 @@ class DoseHistoryTile extends StatelessWidget {
     final info = details?.trim() ?? '';
     return Row(
       children: [
-        PillTile(colored: true, size: narrow ? 36 : 44),
+        DoseIcon(
+            medication: medicationOfDose(context, dose),
+            size: narrow ? 36 : 44),
         SizedBox(width: narrow ? 6 : 10),
         Expanded(
           child: Column(

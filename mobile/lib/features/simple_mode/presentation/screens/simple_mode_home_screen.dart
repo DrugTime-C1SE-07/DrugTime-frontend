@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../home/presentation/widgets/home_dose_timeline.dart'
+    show showScheduledDose;
 
 import '../../../../app/app_shell.dart';
 import '../../../../app/router.dart';
@@ -298,6 +300,8 @@ class _SimpleModeHomeScreenState extends State<SimpleModeHomeScreen> {
             ? _offlineDoses!
             : (schedule?.day?.doses ?? const <HistoryDose>[]))
         .where((dose) => _dayOf(dose.scheduledAt) == _viewDay)
+        .where((dose) => showScheduledDose(context, dose, now,
+            confirmed: schedule?.isPending(dose) ?? false))
         .toList()
       ..sort((a, b) {
         final byTime = a.scheduledAt.compareTo(b.scheduledAt);

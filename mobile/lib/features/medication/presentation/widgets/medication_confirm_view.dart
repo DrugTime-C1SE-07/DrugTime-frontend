@@ -241,7 +241,7 @@ class MedicationConfirmView extends StatelessWidget {
   final bool inUse;
   final bool simpleMode;
   final VoidCallback onInfo;
-  final VoidCallback onChangeAppearance;
+  final VoidCallback? onChangeAppearance;
 
   String get _unit => drug.unit.isEmpty ? 'viên' : drug.unit;
 
@@ -304,7 +304,7 @@ class MedicationConfirmView extends StatelessWidget {
           shape: shape,
           color: color,
           onInfo: onInfo,
-          actionLabel: 'Đổi',
+          actionLabel: onChangeAppearance == null ? null : 'Đổi',
           actionKey: const Key('change-pill-appearance'),
           onAction: onChangeAppearance,
         ),
