@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
-import '../../../../shared/widgets/pill_icon.dart';
+import '../../../home/presentation/widgets/home_dose_timeline.dart'
+    show DoseIcon, medicationOfDose;
+import '../../domain/entities/adherence_history.dart';
 import '../state/adherence_history_controller.dart';
 import '../utils/adherence_history_format.dart';
 import 'dose_history_tile.dart';
@@ -10,6 +12,12 @@ import 'history_inline_row.dart';
 class MedicationHistoryList extends StatelessWidget {
   const MedicationHistoryList({super.key, required this.controller});
   final AdherenceHistoryController controller;
+
+  Widget _groupIcon(BuildContext context, List<HistoryDose> doses) {
+    final medications =
+        doses.map((dose) => medicationOfDose(context, dose)).toSet();
+    return DoseIcon(size: 40, medication: medications.singleOrNull);
+  }
 
   @override
   Widget build(BuildContext context) => Column(children: [
@@ -39,8 +47,9 @@ class MedicationHistoryList extends StatelessWidget {
                               child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const ExcludeSemantics(
-                                        child: PillTile(size: 40)),
+                                    ExcludeSemantics(
+                                      child: _groupIcon(context, group.doses),
+                                    ),
                                     const SizedBox(width: AppSpacing.sm),
                                     Expanded(
                                         child: Column(

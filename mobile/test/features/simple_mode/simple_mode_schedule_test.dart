@@ -13,6 +13,9 @@ import 'package:drugtime_mobile/features/auth/data/repositories/in_memory_auth_r
 import 'package:drugtime_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:drugtime_mobile/features/auth/presentation/state/auth_controller.dart';
 import 'package:drugtime_mobile/features/medication/data/repositories/in_memory_medication_repository.dart';
+import 'package:drugtime_mobile/features/medication/domain/entities/medication.dart';
+import 'package:drugtime_mobile/features/medication/presentation/state/medication_controller.dart';
+import 'package:drugtime_mobile/features/medication/presentation/widgets/pill_appearance_icon.dart';
 import 'package:drugtime_mobile/features/simple_mode/data/simple_mode_store.dart';
 import 'package:drugtime_mobile/features/simple_mode/presentation/screens/simple_mode_schedule_screen.dart';
 import 'package:drugtime_mobile/features/simple_mode/presentation/state/simple_mode_controller.dart';
@@ -36,10 +39,11 @@ const _emptySummary = AdherenceSummary(
 );
 
 HistoryDose _dose(int id, String title, DateTime date, int utcHour,
-        HistoryDoseStatus status) =>
+        HistoryDoseStatus status,
+        {int? scheduleId}) =>
     HistoryDose(
       medicationId: id,
-      scheduleId: id,
+      scheduleId: scheduleId ?? id,
       medicationName: title,
       scheduledAt: date.add(Duration(hours: utcHour)),
       takenAt: switch (status) {
@@ -189,6 +193,90 @@ Future<void> _tapText(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('stopping hides only future unconfirmed doses', (tester) async {
+    final medication = sampleMedications.first.copyWith(id: '1');
+    final controller =
+        MedicationController(InMemoryMedicationRepository(seed: [medication]));
+    addTearDown(controller.dispose);
+    await controller.load();
+    final schedule = controller.medications.single.schedules.first.id;
+    await tester.pumpWidget(MedicationScope(
+      controller: controller,
+      child: MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SimpleModeScheduleDay(now: _now, doses: [
+              _dose(1, 'Đã đến giờ', _today, 2, HistoryDoseStatus.pending,
+                  scheduleId: schedule),
+              _dose(1, 'Chưa đến giờ', _today, 4, HistoryDoseStatus.pending,
+                  scheduleId: schedule),
+              _dose(1, 'Đã xác nhận sớm', _today, 5, HistoryDoseStatus.taken,
+                  scheduleId: schedule),
+            ]),
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Chưa đến giờ'), findsOneWidget);
+    await controller.setStopped(medication.id, true);
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa đến giờ'), findsNothing);
+    expect(find.text('Đã đến giờ'), findsOneWidget);
+    expect(find.text('Đã xác nhận sớm'), findsOneWidget);
+  });
+  testWidgets(
+      'today and past-day rows follow saved appearance by medication ID',
+      (tester) async {
+    final first = sampleMedications.first
+        .copyWith(id: '1')
+        .withAppearance(PillShape.capsule, PillColor.red);
+    final second = first
+        .copyWith(id: '2')
+        .withAppearance(PillShape.softgel, PillColor.blue);
+    final controller = MedicationController(
+        InMemoryMedicationRepository(seed: [first, second]));
+    addTearDown(controller.dispose);
+    await controller.load();
+    final firstSchedules =
+        controller.medications.firstWhere((m) => m.id == first.id).schedules;
+    final secondSchedules =
+        controller.medications.firstWhere((m) => m.id == second.id).schedules;
+    for (final day in [_today, _leapDay]) {
+      await tester.pumpWidget(MedicationScope(
+          controller: controller,
+          child: MaterialApp(
+              home: Scaffold(
+                  body: SingleChildScrollView(
+                      child: SimpleModeScheduleDay(
+            now: day == _today ? _now : null,
+            doses: [
+              _dose(1007, first.name, day, 0, HistoryDoseStatus.taken,
+                  scheduleId: firstSchedules.first.id),
+              _dose(1007, first.name, day, 1, HistoryDoseStatus.missed,
+                  scheduleId: secondSchedules.first.id),
+              _dose(1007, first.name, day, 6, HistoryDoseStatus.pending,
+                  scheduleId: firstSchedules.last.id),
+            ],
+          ))))));
+      expect(
+          tester
+              .widgetList<PillAppearanceTile>(find.byType(PillAppearanceTile))
+              .map((tile) => (tile.shape, tile.color)),
+          [
+            (PillShape.capsule, PillColor.red),
+            (PillShape.softgel, PillColor.blue),
+            (PillShape.capsule, PillColor.red),
+          ]);
+    }
+    await controller.update(
+        first, first.withAppearance(PillShape.roundTablet, PillColor.pink));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widgetList<PillAppearanceTile>(find.byType(PillAppearanceTile))
+            .map((tile) => tile.color),
+        [PillColor.pink, PillColor.blue, PillColor.pink]);
+  });
   testWidgets(
       'today groups distinct doses at the same hour and shows upcoming states',
       (tester) async {
@@ -221,6 +309,14 @@ void main() {
     await tester.scrollUntilVisible(lastDay, 220);
     await tester.pumpAndSettle();
     expect(lastDay.hitTestable(), findsOneWidget);
+    for (final label in [
+      'Lịch uống thuốc',
+      'Hôm nay',
+      '7 ngày qua',
+      'Xem lịch tháng'
+    ]) {
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    }
     final lastDayPosition = tester.getTopLeft(lastDay);
     await tester.tap(lastDay);
     await tester.pumpAndSettle();

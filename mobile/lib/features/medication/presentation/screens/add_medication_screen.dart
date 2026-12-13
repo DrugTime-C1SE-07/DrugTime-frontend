@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show Random;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -64,6 +65,18 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
   IntakeTiming _timing = IntakeTiming.afterMeal;
   PillShape? _pillShape;
   PillColor? _pillColor;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (SimpleModeScope.maybeOf(context)?.enabled == true &&
+        _pillShape == null &&
+        _pillColor == null) {
+      final random = Random();
+      _pillShape = PillShape.capsule;
+      _pillColor = PillColor.values[random.nextInt(PillColor.values.length)];
+    }
+  }
 
   bool _dirty = false;
   bool _showDrugError = false;
@@ -645,7 +658,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
 
   /// S07-M3, dùng chung cho luồng quét và luồng tìm tay.
   Widget _buildConfirmScaffold(DrugCatalogItem drug, bool inUse) {
-    final simple = _simpleOcr;
+    final simple = SimpleModeScope.maybeOf(context)?.enabled == true;
     final stack = simple &&
         (MediaQuery.sizeOf(context).width < 360 ||
             MediaQuery.textScalerOf(context).scale(18) > 23);
@@ -692,7 +705,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
           color: _pillColor,
           inUse: inUse,
           onInfo: _showInfo,
-          onChangeAppearance: _changeAppearance,
+          onChangeAppearance: simple ? null : _changeAppearance,
         ),
         bottomNavigationBar: AddFlowBottomBar(
           stacked: stack,
@@ -739,6 +752,8 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
           name: drug.name,
           subtitle: strengthAndForm(drug.strength, drug.dosageForm),
           dosageForm: drug.dosageForm,
+          shape: _pillShape,
+          color: _pillColor,
           onInfo: _showInfo,
         ),
         if (inUse)

@@ -4,8 +4,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../app/theme/simple_mode_theme.dart';
 import '../../../adherence_history/domain/entities/adherence_history.dart';
 import '../../../adherence_history/presentation/utils/adherence_history_format.dart';
-import '../../../medication/domain/entities/pill_appearance.dart';
-import '../../../medication/presentation/widgets/pill_appearance_icon.dart';
+import '../../../home/presentation/widgets/home_dose_timeline.dart'
+    show DoseIcon, medicationOfDose, showScheduledDose;
 
 abstract final class SimpleScheduleListStyle {
   static const canvas = Color(0xFFF7F8F6);
@@ -42,7 +42,13 @@ class SimpleModeScheduleDay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (doses.isEmpty) {
+    final visible = doses
+        .where((dose) =>
+            now == null ||
+            showScheduledDose(context, dose, now!,
+                confirmed: isConfirmed?.call(dose) ?? false))
+        .toList();
+    if (visible.isEmpty) {
       return Text(
         now == null
             ? 'Chưa có lịch sử dùng thuốc'
@@ -50,7 +56,8 @@ class SimpleModeScheduleDay extends StatelessWidget {
         style: SimpleModeTextStyles.body,
       );
     }
-    final sorted = [...doses]..sort((first, second) {
+    final sorted = visible
+      ..sort((first, second) {
         final time = first.scheduledAt.compareTo(second.scheduledAt);
         return time == 0 ? first.scheduleId.compareTo(second.scheduleId) : time;
       });
@@ -422,15 +429,8 @@ class _DoseCard extends StatelessWidget {
     const pillSize = 48.0;
     const iconGap = 12.0;
     const badgeGap = 8.0;
-    final pill = PillAppearanceTile(
-      shape: PillShape.capsule,
-      color: PillColor.green,
-      size: pillSize,
-      background: Color.alphaBlend(
-        PillColor.green.color.withAlpha(56),
-        SimpleModeColors.surface,
-      ),
-    );
+    final pill =
+        DoseIcon(medication: medicationOfDose(context, dose), size: pillSize);
     final label = DecoratedBox(
       decoration: BoxDecoration(
         color: status.background,

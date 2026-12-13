@@ -234,26 +234,36 @@ class _SimpleModeScheduleScreenState extends State<SimpleModeScheduleScreen>
         (context) => Scaffold(
               backgroundColor: SimpleScheduleListStyle.canvas,
               body: SafeArea(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  children: [
-                    const SimpleScheduleBack(),
-                    const SizedBox(height: 8),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                          HistoryFormat.dayHeading(date, today: _history.today),
-                          style: SimpleModeTextStyles.title),
-                    ),
-                    const SizedBox(height: 8),
-                    if (today)
-                      _todayContent(date, showSummary: true)
-                    else
-                      SimpleModeScheduleDay(
-                        doses: group?.doses ?? const [],
-                        summary: group?.summary,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SimpleScheduleBack(),
+                      const SizedBox(height: 8),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                            HistoryFormat.dayHeading(date,
+                                today: _history.today),
+                            style: SimpleModeTextStyles.title),
                       ),
-                  ],
+                      const SizedBox(height: 8),
+                      Expanded(
+                          child: ListView(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        children: [
+                          if (today)
+                            _todayContent(date, showSummary: true)
+                          else
+                            SimpleModeScheduleDay(
+                              doses: group?.doses ?? const [],
+                              summary: group?.summary,
+                            ),
+                        ],
+                      )),
+                    ],
+                  ),
                 ),
               ),
             ));
@@ -336,56 +346,68 @@ class _SimpleModeScheduleScreenState extends State<SimpleModeScheduleScreen>
         color: SimpleScheduleListStyle.canvas,
         child: SafeArea(
           bottom: false,
-          child: ListView(
-            key: PageStorageKey(
-                _week ? 'simple-schedule-week' : 'simple-schedule-today'),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-            children: [
-              Semantics(
-                header: true,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    'Lịch uống thuốc',
-                    style: SimpleModeTextStyles.display.copyWith(
-                      color: SimpleScheduleListStyle.ink,
-                      fontSize: 34,
-                      height: 40 / 34,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      'Lịch uống thuốc',
+                      style: SimpleModeTextStyles.display.copyWith(
+                        color: SimpleScheduleListStyle.ink,
+                        fontSize: 34,
+                        height: 40 / 34,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: SimpleScheduleListStyle.neutral,
-                  borderRadius: BorderRadius.circular(32),
-                  boxShadow: SimpleScheduleListStyle.shadow,
+                const SizedBox(height: 20),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: SimpleScheduleListStyle.neutral,
+                    borderRadius: BorderRadius.circular(32),
+                    boxShadow: SimpleScheduleListStyle.shadow,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Row(
+                      children: [
+                        Expanded(child: _segment('Hôm nay', false)),
+                        const SizedBox(width: 4),
+                        Expanded(child: _segment('7 ngày qua', true)),
+                      ],
+                    ),
+                  ),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Row(
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: _history.error?.removesAccess == true
+                        ? null
+                        : _openMonth,
+                    icon: const Icon(LucideIcons.calendar, size: 20),
+                    label: const Text('Xem lịch tháng',
+                        style: TextStyle(fontSize: 18)),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Expanded(
+                  child: ListView(
+                    key: PageStorageKey(_week
+                        ? 'simple-schedule-week'
+                        : 'simple-schedule-today'),
+                    padding: const EdgeInsets.only(bottom: 16),
                     children: [
-                      Expanded(child: _segment('Hôm nay', false)),
-                      const SizedBox(width: 4),
-                      Expanded(child: _segment('7 ngày qua', true)),
+                      if (_week) ..._weekContents() else _todayContent(_today),
                     ],
                   ),
                 ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed:
-                      _history.error?.removesAccess == true ? null : _openMonth,
-                  icon: const Icon(LucideIcons.calendar, size: 20),
-                  label: const Text('Xem lịch tháng',
-                      style: TextStyle(fontSize: 18)),
-                ),
-              ),
-              const SizedBox(height: 4),
-              if (_week) ..._weekContents() else _todayContent(_today),
-            ],
+              ],
+            ),
           ),
         ),
       );

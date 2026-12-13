@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../home/presentation/widgets/home_dose_timeline.dart'
+    show showScheduledDose;
 import 'package:flutter/services.dart';
 import '../../../../core/storage/local_db/local_models.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -421,7 +423,9 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
         }
       }
     }
-    return doses.isEmpty ? _periods.first : _timeSection(doses.first.scheduledAt);
+    return doses.isEmpty
+        ? _periods.first
+        : _timeSection(doses.first.scheduledAt);
   }
 
   /// Opens a period tab; the list slides in from the side of the new tab.
@@ -439,7 +443,10 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
   Widget build(BuildContext context) {
     final c = AdherenceHistoryScope.of(context);
     final group = c.selectedGroup;
-    final doses = List<HistoryDose>.of(group?.doses ?? const [])
+    final doses = (group?.doses ?? const <HistoryDose>[])
+        .where((dose) => showScheduledDose(context, dose, c.now,
+            confirmed: c.isHomeConfirmed(dose)))
+        .toList()
       ..sort((a, b) {
         final order = a.scheduledAt.compareTo(b.scheduledAt);
         return order != 0 ? order : a.scheduleId.compareTo(b.scheduleId);
@@ -478,8 +485,8 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
           style: IconButton.styleFrom(
             backgroundColor: ReminderPalette.surfaceTint,
             fixedSize: const Size.square(48),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           onPressed: blocked ? null : () => unawaited(_openPage()),
           icon: const Icon(Icons.calendar_month_outlined,
@@ -498,10 +505,9 @@ class _AdherenceHistoryScreenState extends State<AdherenceHistoryScreen>
       ),
       child: ReminderMonthGrid(controller: c),
     );
-    final top = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _daySwipe(c,
-          key: const Key('history-day-swipe-area'),
-          child: header),
+    final top =
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _daySwipe(c, key: const Key('history-day-swipe-area'), child: header),
       calendar,
       if (showDay)
         Padding(
@@ -754,8 +760,8 @@ class _PeriodTabs extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: tone.background,
                   borderRadius: BorderRadius.circular(11),
-                  border: Border.all(
-                      color: tone.foreground.withValues(alpha: .18)),
+                  border:
+                      Border.all(color: tone.foreground.withValues(alpha: .18)),
                   boxShadow: [
                     BoxShadow(
                       color: tone.foreground.withValues(alpha: .16),
@@ -769,8 +775,7 @@ class _PeriodTabs extends StatelessWidget {
           ),
         ),
         Row(children: [
-          for (final period in periods)
-            Expanded(child: _tab(period, duration)),
+          for (final period in periods) Expanded(child: _tab(period, duration)),
         ]),
       ]),
     );
@@ -819,8 +824,8 @@ class _PeriodTabs extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text('$done/$total',
-                      style: AppTextStyles.captionStrong.copyWith(
-                          fontSize: 10.5, color: color)),
+                      style: AppTextStyles.captionStrong
+                          .copyWith(fontSize: 10.5, color: color)),
                 ),
               ]),
             ),

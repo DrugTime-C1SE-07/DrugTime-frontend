@@ -11,6 +11,8 @@ import 'package:drugtime_mobile/features/interaction_check/domain/entities/inter
 import 'package:drugtime_mobile/features/medication/data/models/medication_api_mapper.dart';
 import 'package:drugtime_mobile/features/medication/data/repositories/in_memory_medication_repository.dart';
 import 'package:drugtime_mobile/features/medication/domain/entities/medication_failure.dart';
+import 'package:drugtime_mobile/features/medication/domain/entities/medication.dart';
+import 'package:drugtime_mobile/features/simple_mode/presentation/state/simple_mode_controller.dart';
 import 'package:drugtime_mobile/features/medication/presentation/screens/edit_medication_screen.dart';
 import 'package:drugtime_mobile/features/medication/presentation/screens/medication_detail_screen.dart';
 import 'package:drugtime_mobile/features/medication/presentation/screens/my_medications_screen.dart';
@@ -37,6 +39,15 @@ class _TestReminderScheduler implements ReminderScheduler {
     required DateTime scheduledAt,
     required DateTime remindAt,
   }) async {}
+}
+
+class _OfflineEditRepository extends RecordingRepository {
+  _OfflineEditRepository({required super.seed});
+
+  @override
+  Future<Medication> update(Medication before, Medication after) async {
+    throw const MedicationFailure(MedicationFailureKind.network);
+  }
 }
 
 class _PrefsStore implements ReminderPreferencesStore {
@@ -121,6 +132,45 @@ Future<void> tapVisibleIn(WidgetTester tester, Finder finder, Type screenType) a
 }
 
 void main() {
+  testWidgets(
+      'simple edit hides picker and a failed normal edit preserves the saved icon',
+      (tester) async {
+    final medication =
+        sampleMedications.first.withAppearance(PillShape.softgel, PillColor.orange);
+    final repo = _OfflineEditRepository(seed: [medication]);
+    final controller = MedicationController(repo);
+    final mode = SimpleModeController();
+    addTearDown(controller.dispose);
+    addTearDown(mode.dispose);
+    await controller.load();
+    await mode.setEnabled(true);
+    await tester.pumpWidget(SimpleModeScope(
+      controller: mode,
+      child: MedicationScope(
+        controller: controller,
+        child: MaterialApp(
+          home: EditMedicationScreen(medication: controller.medications.single),
+        ),
+      ),
+    ));
+    final change = find.byKey(const Key('edit-change-appearance'));
+    expect(change, findsNothing);
+    await mode.setEnabled(false);
+    await tester.pumpAndSettle();
+    await tester.tap(change);
+    await tester.pumpAndSettle();
+    final blue = find.byKey(const Key('pill-color-blue'));
+    await tester.ensureVisible(blue);
+    await tester.pumpAndSettle();
+    await tester.tap(blue);
+    await tester.tap(find.byKey(const Key('use-pill-appearance')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditMedicationScreen), findsOneWidget);
+    expect(controller.medications.single.pillColor, PillColor.orange);
+    expect((await repo.fetchAll()).single.pillColor, PillColor.orange);
+  });
   group('S06a · Xem chi tiết thuốc', () {
     testWidgets('chạm vào thẻ thuốc mở màn hình chi tiết', (tester) async {
       await pumpApp(tester);

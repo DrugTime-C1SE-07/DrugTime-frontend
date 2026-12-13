@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/storage/local_db/local_models.dart';
 import '../../../home/presentation/home_schedule_controller.dart';
+import '../../../home/presentation/widgets/home_dose_timeline.dart'
+    show DoseIcon, medicationOfDose;
 import '../../../medication/domain/entities/medication.dart';
 import '../../domain/entities/adherence_history.dart';
 import '../utils/adherence_history_format.dart';
@@ -194,296 +196,288 @@ class _DoseDetailScreenState extends State<DoseDetailScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-                  // 1. Hero Medication Card
-                  HeroMode(
-                    enabled: HistoryMotion.enabled(context),
-                    child: Hero(
-                      tag: DoseHeroTag(dose.scheduleId, dose.scheduledAt),
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE7F3F1),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFFE8D6),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Icon(
-                                  Icons.medication_outlined,
-                                  color: Color(0xFFD97706),
-                                  size: 32,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                dose.medicationName,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF211D1D),
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _heroSubtitle(),
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: Color(0xFF5B6169),
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 12),
-                              _buildStatusChip(dose, scheduledTime, upcoming),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // 2. Section: THÔNG TIN LIỀU DÙNG
-                  const Text(
-                    'THÔNG TIN LIỀU DÙNG',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                      color: Color(0xFF254A45),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
+            // 1. Hero Medication Card
+            HeroMode(
+              enabled: HistoryMotion.enabled(context),
+              child: Hero(
+                tag: DoseHeroTag(dose.scheduleId, dose.scheduledAt),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: const Color(0xFFE7F3F1),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE4E4E1)),
                     ),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.access_time,
-                                size: 20,
-                                color: Color(0xFF5B6169),
-                              ),
-                              const SizedBox(width: 10),
-                              const Expanded(
-                                child: Text(
-                                  'Giờ theo lịch',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Color(0xFF211D1D),
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                scheduledTime,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF211D1D),
-                                ),
-                              ),
-                            ],
-                          ),
+                        DoseIcon(
+                          size: 56,
+                          medication: medicationOfDose(context, dose) ??
+                              widget.medication,
                         ),
-                        const Divider(height: 1, color: Color(0xFFE4E4E1)),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
+                        const SizedBox(height: 12),
+                        Text(
+                          dose.medicationName,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF211D1D),
                           ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.restaurant_outlined,
-                                size: 20,
-                                color: Color(0xFF5B6169),
-                              ),
-                              const SizedBox(width: 10),
-                              const Expanded(
-                                child: Text(
-                                  'Hướng dẫn dùng',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Color(0xFF211D1D),
-                                  ),
-                                ),
-                              ),
-                              Flexible(
-                                child: Text(
-                                  _instructionText(),
-                                  textAlign: TextAlign.end,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF211D1D),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                          textAlign: TextAlign.center,
                         ),
-                        if (strength != null) ...[
-                          const Divider(height: 1, color: Color(0xFFE4E4E1)),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.science_outlined,
-                                  size: 20,
-                                  color: Color(0xFF5B6169),
-                                ),
-                                const SizedBox(width: 10),
-                                const Expanded(
-                                  child: Text(
-                                    'Hàm lượng',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: Color(0xFF211D1D),
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  strength,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF211D1D),
-                                  ),
-                                ),
-                              ],
-                            ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _heroSubtitle(),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF5B6169),
                           ),
-                        ],
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildStatusChip(dose, scheduledTime, upcoming),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
 
-                  // 3. Section: GHI CHÚ
-                  const Text(
-                    'GHI CHÚ',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                      color: Color(0xFF254A45),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE4E4E1)),
+            // 2. Section: THÔNG TIN LIỀU DÙNG
+            const Text(
+              'THÔNG TIN LIỀU DÙNG',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: Color(0xFF254A45),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE4E4E1)),
+              ),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.description_outlined,
+                        const Icon(
+                          Icons.access_time,
                           size: 20,
-                          color: noteText != null && noteText.isNotEmpty
-                              ? const Color(0xFF01554F)
-                              : const Color(0xFFA6A6A6),
+                          color: Color(0xFF5B6169),
                         ),
                         const SizedBox(width: 10),
-                        Expanded(
+                        const Expanded(
                           child: Text(
-                            noteText != null && noteText.isNotEmpty
-                                ? noteText
-                                : 'Chưa có ghi chú cho liều này',
+                            'Giờ theo lịch',
                             style: TextStyle(
-                              fontSize: 13,
-                              color: noteText != null && noteText.isNotEmpty
-                                  ? const Color(0xFF211D1D)
-                                  : const Color(0xFFA6A6A6),
+                              fontSize: 14,
+                              color: Color(0xFF211D1D),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          scheduledTime,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF211D1D),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1, color: Color(0xFFE4E4E1)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.restaurant_outlined,
+                          size: 20,
+                          color: Color(0xFF5B6169),
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            'Hướng dẫn dùng',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFF211D1D),
+                            ),
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            _instructionText(),
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF211D1D),
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
-
-                  // 4. Section: LỊCH SỬ GẦN ĐÂY
-                  const Text(
-                    'LỊCH SỬ GẦN ĐÂY',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                      color: Color(0xFF254A45),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE4E4E1)),
-                    ),
-                    child: recent.isEmpty
-                        ? const Padding(
-                            key: Key('dose-recent-history-empty'),
-                            padding: EdgeInsets.all(16),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.history,
-                                  size: 20,
-                                  color: Color(0xFFA6A6A6),
-                                ),
-                                SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'Chưa có lịch sử gần đây',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFFA6A6A6),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        : Column(
-                            children: [
-                              for (int i = 0; i < recent.length; i++) ...[
-                                _buildRecentRow(recent[i]),
-                                if (i < recent.length - 1)
-                                  const Divider(
-                                    height: 1,
-                                    color: Color(0xFFE4E4E1),
-                                  ),
-                              ],
-                            ],
+                  if (strength != null) ...[
+                    const Divider(height: 1, color: Color(0xFFE4E4E1)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.science_outlined,
+                            size: 20,
+                            color: Color(0xFF5B6169),
                           ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'Hàm lượng',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF211D1D),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            strength,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF211D1D),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // 3. Section: GHI CHÚ
+            const Text(
+              'GHI CHÚ',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: Color(0xFF254A45),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE4E4E1)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.description_outlined,
+                    size: 20,
+                    color: noteText != null && noteText.isNotEmpty
+                        ? const Color(0xFF01554F)
+                        : const Color(0xFFA6A6A6),
                   ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      noteText != null && noteText.isNotEmpty
+                          ? noteText
+                          : 'Chưa có ghi chú cho liều này',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: noteText != null && noteText.isNotEmpty
+                            ? const Color(0xFF211D1D)
+                            : const Color(0xFFA6A6A6),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // 4. Section: LỊCH SỬ GẦN ĐÂY
+            const Text(
+              'LỊCH SỬ GẦN ĐÂY',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: Color(0xFF254A45),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE4E4E1)),
+              ),
+              child: recent.isEmpty
+                  ? const Padding(
+                      key: Key('dose-recent-history-empty'),
+                      padding: EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.history,
+                            size: 20,
+                            color: Color(0xFFA6A6A6),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Chưa có lịch sử gần đây',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFFA6A6A6),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        for (int i = 0; i < recent.length; i++) ...[
+                          _buildRecentRow(recent[i]),
+                          if (i < recent.length - 1)
+                            const Divider(
+                              height: 1,
+                              color: Color(0xFFE4E4E1),
+                            ),
+                        ],
+                      ],
+                    ),
+            ),
           ],
         ),
       ),

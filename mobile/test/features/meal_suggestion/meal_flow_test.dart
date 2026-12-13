@@ -69,7 +69,7 @@ void main() {
     });
 
     testWidgets(
-        'thiếu consent + hạn chế: 2 bước; "Chưa biết" không gọi API (AC2)',
+        'thiết lập ẩn Chưa biết và chờ khai hạn chế trước khi gọi API',
         (tester) async {
       final h = FlowHarness(aiMeal: false, dietaryDeclared: false);
       await h.pump(tester);
@@ -79,14 +79,12 @@ void main() {
       await tester.tap(key('grant-ai-meal'));
       await tester.pumpAndSettle();
       expect(find.text('Bước 2/2 · chỉ hỏi một lần'), findsOneWidget);
-      await tester.tap(find.text('Chưa biết'));
-      await tester.pumpAndSettle();
-      await tester.tap(key('dietary-submit'));
-      await tester.pumpAndSettle();
-      expect(key('dietary-unknown-note'), findsOneWidget);
+      expect(find.text('Chưa biết'), findsNothing);
+      expect(find.text('Mình sẽ khai sau'), findsNothing);
+      expect(find.text('Không có'), findsOneWidget);
+      expect(find.text('Có, tôi cần kiêng'), findsOneWidget);
       expect(h.repository.calls, isEmpty);
 
-      // Đổi sang "Không có" thì đi tiếp vào màn chờ.
       await tester.tap(find.text('Không có'));
       await tester.pumpAndSettle();
       await tester.tap(key('dietary-submit'));

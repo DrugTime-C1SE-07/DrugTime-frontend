@@ -398,51 +398,46 @@ class FoodWarningDialog extends StatelessWidget {
             // 4. Thanh nút tác vụ
             Padding(
               padding: const EdgeInsets.all(AppSpacing.page),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      key: const Key('food_warning_back_button'),
-                      onPressed: () => Navigator.of(context).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.field),
-                        ),
-                        side: const BorderSide(color: AppColors.border),
-                      ),
-                      child: const Text(
-                        'Quay lại chỉnh sửa',
-                        style: TextStyle(
-                          color: AppColors.ink,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+              child: WarningActions(
+                back: OutlinedButton(
+                  key: const Key('food_warning_back_button'),
+                  onPressed: () => Navigator.of(context).pop(false),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.field),
+                    ),
+                    side: const BorderSide(color: AppColors.border),
+                  ),
+                  child: const Text(
+                    'Quay lại chỉnh sửa',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: ElevatedButton(
-                      key: const Key('food_warning_proceed_button'),
-                      onPressed: () => Navigator.of(context).pop(true),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: hasContraindication
-                            ? const Color(0xFFDC2626)
-                            : const Color(0xFF01554F),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.field),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        'Tôi đã hiểu và tiếp tục',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                ),
+                proceed: ElevatedButton(
+                  key: const Key('food_warning_proceed_button'),
+                  onPressed: () => Navigator.of(context).pop(true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: hasContraindication
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF01554F),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.field),
                     ),
+                    elevation: 0,
                   ),
-                ],
+                  child: const Text(
+                    'Tôi đã hiểu và tiếp tục',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
               ),
             ),
           ],

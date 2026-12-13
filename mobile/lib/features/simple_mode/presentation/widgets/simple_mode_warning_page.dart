@@ -103,23 +103,24 @@ class SimpleModeWarningPage extends StatelessWidget {
                         children: [
                           const Divider(height: 1),
                           const SizedBox(height: 12),
-                          OutlinedButton(
-                            key: const Key('simple-warning-back'),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(52),
-                              padding: const EdgeInsets.all(12),
+                          WarningActions(
+                            back: OutlinedButton(
+                              key: const Key('simple-warning-back'),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(52),
+                                padding: const EdgeInsets.all(12),
+                              ),
+                              onPressed: () => navigator.pop(false),
+                              child: const Text('Quay lại chỉnh sửa',
+                                  style: SimpleModeTextStyles.bodyStrong,
+                                  textAlign: TextAlign.center),
                             ),
-                            onPressed: () => navigator.pop(false),
-                            child: const Text('Quay lại chỉnh sửa',
-                                style: SimpleModeTextStyles.bodyStrong,
-                                textAlign: TextAlign.center),
-                          ),
-                          const SizedBox(height: 8),
-                          SimpleModeActionButton(
-                            key: const Key('simple-warning-continue'),
-                            label: proceedLabel,
-                            backgroundColor: proceedColor,
-                            onPressed: () => navigator.pop(true),
+                            proceed: SimpleModeActionButton(
+                              key: const Key('simple-warning-continue'),
+                              label: proceedLabel,
+                              backgroundColor: proceedColor,
+                              onPressed: () => navigator.pop(true),
+                            ),
                           ),
                         ],
                       ),
@@ -133,6 +134,31 @@ class SimpleModeWarningPage extends StatelessWidget {
       ),
     );
   }
+}
+
+class WarningActions extends StatelessWidget {
+  const WarningActions({super.key, required this.back, required this.proceed});
+
+  final Widget back;
+  final Widget proceed;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(18) / 18;
+          if (constraints.maxWidth < 400 * scale) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [back, const SizedBox(height: 8), proceed],
+            );
+          }
+          return Row(children: [
+            Expanded(child: back),
+            const SizedBox(width: 12),
+            Expanded(child: proceed),
+          ]);
+        },
+      );
 }
 
 class _Notice extends StatelessWidget {
