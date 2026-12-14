@@ -49,10 +49,7 @@
   --color-focus: #ED871F;
 
   /* Brand logo colours (third-party marks — not part of the palette) */
-  --logo-gp-blue: #4285F4;
-  --logo-gp-green: #34A853;
-  --logo-gp-yellow: #FBBC04;
-  --logo-gp-red: #EA4335;
+  --logo-android: #3DDC84;
 
   /* Type — Inter, Foundation "Standard Mode" (body floor 17px for older users) */
   /* --font-inter is set by next/font in app/layout.tsx */

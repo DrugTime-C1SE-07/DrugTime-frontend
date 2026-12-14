@@ -21,7 +21,7 @@ export default function StoreButtons({ center = false, onDark = false }: Props) 
         rel="noopener noreferrer"
         data-magnetic
       >
-        <svg className="store__logo" aria-hidden="true"><use href="#logo-google-play" /></svg>
+        <svg className="store__logo" aria-hidden="true"><use href="#logo-android" /></svg>
         <span className="store__text"><small>Tải về cho </small><strong>Android (APK)</strong></span>
       </a>
     </div>
