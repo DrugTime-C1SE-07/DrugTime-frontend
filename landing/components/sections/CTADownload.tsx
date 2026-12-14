@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import StoreButtons from '@/components/ui/StoreButtons';
-import { assets } from '@/lib/seo/metadata';
+import { assets, siteConfig } from '@/lib/seo/metadata';
 
 export default function CTADownload() {
   return (
@@ -15,7 +15,7 @@ export default function CTADownload() {
         <Image className="cta__mascot" src={assets.mascotHappy} alt="" width={1303} height={1207} sizes="180px" />
         <div className="cta__copy">
           <h2 className="cta__title" id="cta-title" data-split>Bắt đầu nhắc thuốc cho cả nhà</h2>
-          <p className="cta__lead">Sắp ra mắt trên iOS &amp; Android.</p>
+          <p className="cta__lead">Miễn phí trên iOS &amp; Android — phiên bản v{siteConfig.appVersion}.</p>
           <StoreButtons center onDark />
         </div>
       </div>
