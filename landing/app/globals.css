@@ -127,10 +127,8 @@ main > :first-child:not(.hero) { margin-top: var(--nav-offset); }
 .store--dark .store__logo { fill: currentColor; }
 .store__text { display: grid; line-height: 1.15; text-align: left; }
 .store__text small { font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.02em; opacity: 0.75; }
-.store--light .store__text small { text-transform: uppercase; } /* Google's badge style; the accessible name keeps sentence case */
 .store__text strong { font-size: 1.1875rem; font-weight: 700; }
-.gp-blue { fill: var(--logo-gp-blue); } .gp-green { fill: var(--logo-gp-green); }
-.gp-yellow { fill: var(--logo-gp-yellow); } .gp-red { fill: var(--logo-gp-red); }
+.android-brand { fill: var(--logo-android); }
 
 /* ───────── Navbar (floating pill) ───────── */
 .site-header {
