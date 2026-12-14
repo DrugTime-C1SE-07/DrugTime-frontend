@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { getDownloadConfig } from "../download/config";
+
+const downloadConfig = getDownloadConfig();
 
 /**
  * Cấu hình chung của site.
- * Link cửa hàng ứng dụng chính thức sẽ cập nhật khi phát hành trên App Store / Google Play.
+ * Link tải ứng dụng lấy từ GitHub Releases (có thể ghi đè qua NEXT_PUBLIC_*_DOWNLOAD_URL).
  */
 export const siteConfig = {
   name: "DrugTime",
+  appVersion: downloadConfig.version,
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://drugtime.vn",
   title: "DrugTime — Nhắc uống thuốc đúng giờ cho người Việt",
   description:
@@ -13,6 +17,9 @@ export const siteConfig = {
   themeColor: "#01554F",
   links: {
     download: "/download",
+    androidDownload: downloadConfig.androidUrl,
+    iosDownload: downloadConfig.iosUrl,
+    releases: downloadConfig.releasesUrl,
     contactEmail: "mailto:drugtime@gmail.com",
     supportEmail: "drugtime@gmail.com",
   },

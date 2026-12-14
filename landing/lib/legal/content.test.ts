@@ -8,6 +8,10 @@ describe("Landing metadata & legal content", () => {
     expect(serialized).not.toContain("freefire");
     expect(serialized).not.toContain("phucnguyenngoc2005");
     expect(siteConfig.links.download).toBe("/download");
+    expect(siteConfig.links.androidDownload).toMatch(/^https:\/\/.+\.apk$/);
+    expect(siteConfig.links.iosDownload).toMatch(/^https:\/\/.+\.ipa$/);
+    expect(siteConfig.links.releases).toMatch(/^https:\/\/github\.com\/DrugTime-C1SE-07\/DrugTime-frontend\/releases/);
+    expect(siteConfig.appVersion).toBeTruthy();
     expect(siteConfig.links.contactEmail).toBe("mailto:drugtime@gmail.com");
     expect(siteConfig.links.supportEmail).toBe("drugtime@gmail.com");
   });

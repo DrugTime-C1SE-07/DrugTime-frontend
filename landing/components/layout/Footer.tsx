@@ -12,7 +12,7 @@ export default function Footer() {
             <Link href="/privacy-policy">Chính sách riêng tư</Link>
             <Link href="/terms">Điều khoản sử dụng</Link>
             <Link href="/privacy-policy#dong-y">Thông tin đồng ý theo mục đích</Link>
-            <Link href={siteConfig.links.download}>Tải ứng dụng (Sắp ra mắt)</Link>
+            <Link href={siteConfig.links.download}>Tải ứng dụng</Link>
             <a href={siteConfig.links.contactEmail}>Liên hệ ({siteConfig.links.supportEmail})</a>
           </nav>
         </div>
